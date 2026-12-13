@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dalafin/core/providers.dart';
+import 'package:dalafin/core/storage/app_database.dart';
+import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/main.dart';
+import 'test_db.dart';
+
+/// Everything a widget test needs: an in-memory DB, mock prefs and a clock.
+class TestHarness {
+  TestHarness(this.db, this.prefs, this.now);
+  final AppDatabase db;
+  final SharedPreferences prefs;
+  DateTime now;
+
+  List<Override> get overrides => [
+        databaseProvider.overrideWithValue(db),
+        sharedPrefsProvider.overrideWithValue(prefs),
+        clockProvider.overrideWithValue(() => now),
+        appThemeProvider.overrideWithValue(ThemeData.light()),
+      ];
+
+  /// sqflite keeps one shared in-memory database per path, and closing it
+  /// inside a widget test never completes, so each harness wipes it instead.
+  static Future<TestHarness> create(WidgetTester tester, {DateTime? now, BudgetSettings? settings}) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = await openTestDb();
+    final raw = await db.db;
+    for (final t in ['transactions', 'day_closes', 'wishlist_items', 'category_limits', 'reflections', 'accounts']) {
+      await raw.delete(t);
+    }
+    final h = TestHarness(db, prefs, now ?? DateTime(2026, 11, 10, 12));
+    if (settings != null) {
+      await ProviderContainer(overrides: h.overrides).read(settingsProvider.notifier).save(settings);
+    }
+    return h;
+  }
+
+  /// Settings of an onboarded user starting on the harness's date.
+  BudgetSettings onboardedSettings({int income = 60000, int fixed = 15000}) => BudgetSettings(
+      monthlyIncomeCents: income,
+      fixedExpensesCents: fixed,
+      onboarded: true,
+      startDate: DateTime(now.year, now.month, now.day));
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(overrides: overrides, child: const DalafinApp()));
+    await tester.pumpAndSettle();
+  }
+}

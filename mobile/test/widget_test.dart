@@ -1,9 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dalafin/main.dart';
+import 'package:dalafin/domain/models.dart';
+import 'helpers/test_app.dart';
 
 void main() {
-  testWidgets('Dalafin App smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(const DalafinApp());
-    expect(find.text('Dalafin'), findsWidgets);
+  testWidgets('onboarded_user_sees_main_tabs', (tester) async {
+    final h = await TestHarness.create(tester,
+        settings: BudgetSettings(
+            monthlyIncomeCents: 60000, fixedExpensesCents: 15000, onboarded: true, startDate: DateTime(2026, 11, 10)));
+    await h.pumpApp(tester);
+    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Wishlist'), findsWidgets);
+    expect(find.text('Reports'), findsWidgets);
   });
 }

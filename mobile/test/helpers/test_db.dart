@@ -12,9 +12,12 @@ void _initFfi() {
 }
 
 /// A fresh, empty in-memory database at the current schema version.
+///
+/// sqflite shares one open in-memory database per path, so callers must
+/// close it when done (widget tests: TestHarness does this).
 Future<AppDatabase> openTestDb() async {
   _initFfi();
-  final db = AppDatabase(factory: databaseFactoryFfi, path: inMemoryDatabasePath);
+  final db = AppDatabase(factory: databaseFactoryFfiNoIsolate, path: inMemoryDatabasePath);
   await db.db;
   return db;
 }
