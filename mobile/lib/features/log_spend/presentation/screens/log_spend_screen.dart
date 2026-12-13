@@ -1,106 +1,127 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/money/money.dart';
+import '../../../../core/providers.dart';
 import '../../../../core/utils/tariff_calculator.dart';
+import '../../../../domain/models.dart';
+import '../../../../domain/wishlist_rules.dart';
 
-class LogSpendScreen extends StatefulWidget {
-  const LogSpendScreen({super.key});
+const List<String> expenseCategories = [
+  'Food & Dining',
+  'Entertainment',
+  'Shopping',
+  'Transport',
+  'Bills & Utilities',
+  'Health & Fitness',
+  'Other',
+];
+
+/// Expenses at or above this (outside Bills) trigger the Emergency Pause.
+const int emergencyPauseThresholdCents = 5000;
+const int minJustificationChars = 20;
+
+class LogSpendScreen extends ConsumerStatefulWidget {
+  const LogSpendScreen({super.key, this.editing, this.prefillName, this.prefillCents, this.fromWishlistId});
+
+  /// When set, the screen edits this expense instead of creating one.
+  final Txn? editing;
+  final String? prefillName;
+  final int? prefillCents;
+
+  /// Wishlist item to mark `purchased` once the expense is saved.
+  final String? fromWishlistId;
 
   @override
-  State<LogSpendScreen> createState() => _LogSpendScreenState();
+  ConsumerState<LogSpendScreen> createState() => _LogSpendScreenState();
 }
 
-class _LogSpendScreenState extends State<LogSpendScreen> {
+class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
   String _amountStr = '';
   final _noteController = TextEditingController();
-
-  String _selectedCategory = 'Food & Dining';
+  String _selectedCategory = expenseCategories.first;
   String? _selectedAccountId;
-  String _selectedAccountName = 'USD Cash';
-  String _selectedTariff = 'none';
-
   bool _showBeforeYouBuy = false;
-  final double _monthlyIncome = 600.00;
-  List<Map<String, dynamic>> _accounts = [];
-
-  final List<String> _categories = [
-    'Food & Dining',
-    'Entertainment',
-    'Shopping',
-    'Transport',
-    'Bills & Utilities',
-    'Health & Fitness',
-    'Other'
-  ];
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _loadAccounts();
-  }
-
-  Future<void> _loadAccounts() async {
-    // Temporary stub until Task 7 rewires Log Spend to repositories.
-    final List<Map<String, dynamic>> accs = [];
-    if (accs.isNotEmpty) {
-      setState(() {
-        _accounts = accs;
-        _selectedAccountId = accs.first['id'] as String;
-        _selectedAccountName = accs.first['name'] as String;
-        _selectedTariff = accs.first['fee_tariff_type'] as String;
-      });
-    }
-  }
-
-  void _handleKeyPress(String key) {
-    if (key == '.') {
-      if (_amountStr.contains('.')) return;
-      if (_amountStr.isEmpty) _amountStr = '0';
-    }
-    if (_amountStr.length >= 7) return;
-    setState(() {
-      _amountStr += key;
-    });
-  }
-
-  void _handleDelete() {
-    if (_amountStr.isNotEmpty) {
-      setState(() {
-        _amountStr = _amountStr.substring(0, _amountStr.length - 1);
-      });
+    final e = widget.editing;
+    if (e != null) {
+      _amountStr = _centsToInput(e.amountCents);
+      _noteController.text = e.note ?? '';
+      _selectedCategory = e.category ?? expenseCategories.last;
+      _selectedAccountId = e.accountId;
+    } else {
+      if (widget.prefillCents != null) _amountStr = _centsToInput(widget.prefillCents!);
+      if (widget.prefillName != null) _noteController.text = widget.prefillName!;
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final amount = double.tryParse(_amountStr) ?? 0.0;
-    final tariff = TariffCalculator.calculate(parseToCents(_amountStr) ?? 0, TariffType.fromKey(_selectedTariff));
-    final fee = tariff.feeCents / 100.0;
-    final totalDeducted = tariff.totalCents / 100.0;
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
 
-    final hourlyRate = _monthlyIncome / 160.0;
-    final hoursWorked = amount > 0 ? (amount / hourlyRate) : 0.0;
-    final futureValue5Yr = amount * 1.4025;
+  static String _centsToInput(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+
+  int get _amountCents => parseToCents(_amountStr) ?? 0;
+
+  void _handleKeyPress(String key) {
+    var next = _amountStr;
+    if (key == '.') {
+      if (next.contains('.')) return;
+      if (next.isEmpty) next = '0';
+    }
+    next += key;
+    if (next.length > 9 || parseToCents(next) == null) return; // max 2 decimals
+    setState(() => _amountStr = next);
+  }
+
+  void _handleDelete() {
+    if (_amountStr.isEmpty) return;
+    setState(() => _amountStr = _amountStr.substring(0, _amountStr.length - 1));
+  }
+
+  AccountWithBalance? _selectedAccount(List<AccountWithBalance> accounts) {
+    if (accounts.isEmpty) return null;
+    return accounts.firstWhere((a) => a.account.id == _selectedAccountId, orElse: () => accounts.first);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
+    final account = _selectedAccount(accounts);
+    final income = ref.watch(settingsProvider).monthlyIncomeCents;
+
+    final amountCents = _amountCents;
+    final tariff = TariffCalculator.calculate(amountCents, account?.account.tariff ?? TariffType.none);
+    final hourlyRateCents = income / 160.0;
+    final hoursWorked = hourlyRateCents > 0 ? amountCents / hourlyRateCents : 0.0;
+    final futureValue5YrCents = (amountCents * 1.4025).round(); // 7% p.a. for 5 years
+    final canSave = amountCents > 0 && account != null && !_saving;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text("Log Expense", style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
+        title: Text(widget.editing == null ? 'Log Expense' : 'Edit Expense',
+            style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                const Text("\$", style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                const Text('\$', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                 Text(
-                  _amountStr.isEmpty ? "0" : _amountStr,
+                  _amountStr.isEmpty ? '0' : _amountStr,
                   style: TextStyle(
                     fontSize: 56,
                     fontWeight: FontWeight.bold,
@@ -110,65 +131,25 @@ class _LogSpendScreenState extends State<LogSpendScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 12),
-
-            if (amount > 0 && !_showBeforeYouBuy)
+            if (amountCents > 0 && !_showBeforeYouBuy && income > 0)
               TextButton.icon(
                 onPressed: () => setState(() => _showBeforeYouBuy = true),
                 icon: const Icon(Icons.calculate_outlined, color: AppColors.infoIndigo, size: 18),
-                label: const Text(
-                  "Show Purchase Analysis",
-                  style: TextStyle(color: AppColors.infoIndigo, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
+                label: const Text('Show Purchase Analysis',
+                    style: TextStyle(color: AppColors.infoIndigo, fontWeight: FontWeight.bold, fontSize: 13)),
                 style: TextButton.styleFrom(
                   backgroundColor: AppColors.infoIndigo.withValues(alpha: 0.1),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                 ),
               ),
-
-            if (_showBeforeYouBuy && amount > 0) ...[
+            if (_showBeforeYouBuy && amountCents > 0) ...[
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.glassBorder),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("Costs in Labor Hours:", style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                        Text("${hoursWorked.toStringAsFixed(1)} hrs", style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.warningOrange)),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("5-Yr Opportunity Cost:", style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                        Text("\$${futureValue5Yr.toStringAsFixed(2)}", style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.safeGreen)),
-                      ],
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () => setState(() => _showBeforeYouBuy = false),
-                        child: const Text("Hide Analysis", style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                      ),
-                    )
-                  ],
-                ),
-              )
+              _beforeYouBuyCard(hoursWorked, futureValue5YrCents),
             ],
-
             const SizedBox(height: 16),
-
-            if (amount > 0 && fee > 0)
+            if (tariff.feeCents > 0)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
@@ -179,115 +160,136 @@ class _LogSpendScreenState extends State<LogSpendScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text("Tariff Fee: +\$${fee.toStringAsFixed(2)}", style: const TextStyle(color: AppColors.warningOrange, fontWeight: FontWeight.bold, fontSize: 13)),
-                    Text("Total: \$${totalDeducted.toStringAsFixed(2)}", style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text('Tariff Fee: +${formatCents(tariff.feeCents)}',
+                        style: const TextStyle(color: AppColors.warningOrange, fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text('Total: ${formatCents(tariff.totalCents)}',
+                        style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
                   ],
                 ),
               ),
-
             const SizedBox(height: 20),
-
             TextField(
               controller: _noteController,
               decoration: InputDecoration(
                 labelText: "What's this for? (optional)",
-                hintText: "e.g., Coffee, Lunch, Groceries",
+                hintText: 'e.g., Coffee, Lunch, Groceries',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
                 filled: true,
                 fillColor: AppColors.surface,
               ),
             ),
-
             const SizedBox(height: 20),
-
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text("Pay From Account", style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary, fontSize: 13)),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: _accounts.map((acc) {
-                final isSelected = _selectedAccountId == acc['id'];
-                return ChoiceChip(
-                  label: Text(acc['name'] as String),
-                  selected: isSelected,
-                  selectedColor: AppColors.textPrimary,
-                  backgroundColor: AppColors.surface,
-                  labelStyle: TextStyle(color: isSelected ? Colors.white : AppColors.textPrimary, fontWeight: FontWeight.bold),
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() {
-                        _selectedAccountId = acc['id'] as String;
-                        _selectedAccountName = acc['name'] as String;
-                        _selectedTariff = acc['fee_tariff_type'] as String;
-                      });
-                    }
-                  },
-                );
-              }).toList(),
-            ),
-
-            const SizedBox(height: 20),
-
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text("Category", style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary, fontSize: 13)),
-            ),
+            _sectionLabel('Pay From Account'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: _categories.map((cat) {
-                final isSelected = _selectedCategory == cat;
-                return ChoiceChip(
-                  label: Text(cat),
-                  selected: isSelected,
-                  selectedColor: AppColors.infoIndigo,
-                  backgroundColor: AppColors.surface,
-                  labelStyle: TextStyle(color: isSelected ? Colors.white : AppColors.textPrimary, fontSize: 13),
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() => _selectedCategory = cat);
-                    }
-                  },
-                );
-              }).toList(),
+              children: [
+                for (final a in accounts)
+                  ChoiceChip(
+                    label: Text(a.account.name),
+                    selected: a.account.id == account?.account.id,
+                    selectedColor: AppColors.textPrimary,
+                    backgroundColor: AppColors.surface,
+                    labelStyle: TextStyle(
+                        color: a.account.id == account?.account.id ? Colors.white : AppColors.textPrimary,
+                        fontWeight: FontWeight.bold),
+                    onSelected: (s) {
+                      if (s) setState(() => _selectedAccountId = a.account.id);
+                    },
+                  ),
+              ],
             ),
-
+            const SizedBox(height: 20),
+            _sectionLabel('Category'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final cat in expenseCategories)
+                  ChoiceChip(
+                    label: Text(cat),
+                    selected: _selectedCategory == cat,
+                    selectedColor: AppColors.primaryEmerald,
+                    backgroundColor: AppColors.surface,
+                    labelStyle: TextStyle(
+                        color: _selectedCategory == cat ? Colors.white : AppColors.textPrimary,
+                        fontWeight: FontWeight.w600),
+                    onSelected: (s) {
+                      if (s) setState(() => _selectedCategory = cat);
+                    },
+                  ),
+              ],
+            ),
             const SizedBox(height: 24),
-
-            _buildReactKeypadGrid(),
-
+            _keypad(),
             const SizedBox(height: 24),
-
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: amount <= 0 ? null : () {
-                  if (amount >= 50.0 && _selectedCategory != 'Bills & Utilities') {
-                    _showEmergencyPauseDialog(context, amount, fee, totalDeducted);
-                  } else {
-                    _saveTransaction(fee, totalDeducted, null);
-                  }
-                },
+                key: const Key('save_expense'),
+                onPressed: canSave ? () => _onSavePressed(account, tariff) : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.textPrimary,
+                  disabledBackgroundColor: AppColors.glassBorder,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
-                child: const Text("Save Expense", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                child: Text(widget.editing == null ? 'Save Expense' : 'Save Changes',
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
               ),
-            )
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildReactKeypadGrid() {
-    final keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'DEL'];
+  Widget _sectionLabel(String text) => Align(
+        alignment: Alignment.centerLeft,
+        child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary, fontSize: 13)),
+      );
 
+  Widget _beforeYouBuyCard(double hoursWorked, int futureValue5YrCents) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.glassBorder),
+        ),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Costs in Labor Hours:', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                Text('${hoursWorked.toStringAsFixed(1)} hrs',
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.warningOrange)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('5-Yr Opportunity Cost:', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                Text(formatCents(futureValue5YrCents),
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.safeGreen)),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => setState(() => _showBeforeYouBuy = false),
+                child: const Text('Hide Analysis', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _keypad() {
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'DEL'];
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -301,13 +303,8 @@ class _LogSpendScreenState extends State<LogSpendScreen> {
       itemBuilder: (ctx, idx) {
         final k = keys[idx];
         return InkWell(
-          onTap: () {
-            if (k == 'DEL') {
-              _handleDelete();
-            } else {
-              _handleKeyPress(k);
-            }
-          },
+          key: Key('key_$k'),
+          onTap: () => k == 'DEL' ? _handleDelete() : _handleKeyPress(k),
           borderRadius: BorderRadius.circular(12),
           child: Container(
             decoration: BoxDecoration(
@@ -326,90 +323,194 @@ class _LogSpendScreenState extends State<LogSpendScreen> {
     );
   }
 
-  void _showEmergencyPauseDialog(BuildContext context, double amount, double fee, double totalDeducted) {
-    final reasonController = TextEditingController();
-    showDialog(
+  void _onSavePressed(AccountWithBalance account, TariffResult tariff) {
+    final needsPause = widget.editing == null &&
+        _amountCents >= emergencyPauseThresholdCents &&
+        _selectedCategory != 'Bills & Utilities';
+    if (needsPause) {
+      _showEmergencyPauseDialog(account, tariff);
+    } else {
+      _save(account, tariff, null);
+    }
+  }
+
+  Future<void> _showEmergencyPauseDialog(AccountWithBalance account, TariffResult tariff) async {
+    final choice = await showDialog<_PauseChoice>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.pause_circle_filled, color: AppColors.dangerRed),
-            SizedBox(width: 8),
-            Text("Emergency Pause", style: TextStyle(color: AppColors.dangerRed, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "This purchase is \$${amount.toStringAsFixed(2)}. To prevent impulse buys, please write a brief justification (min 10 chars).",
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              maxLines: 3,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: const InputDecoration(
-                hintText: "Why do you really need this right now?",
-                hintStyle: TextStyle(color: AppColors.textMuted),
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel Purchase", style: TextStyle(color: AppColors.textMuted)),
+      builder: (ctx) => _EmergencyPauseDialog(amountCents: _amountCents),
+    );
+    if (choice == null || !mounted) return;
+    if (choice.wait) {
+      await _waitInstead();
+    } else {
+      await _save(account, tariff, choice.reason);
+    }
+  }
+
+  Future<void> _waitInstead() async {
+    final now = ref.read(clockProvider)();
+    final note = _noteController.text.trim();
+    await ref.read(wishlistRepositoryProvider).add(WishlistItem(
+          id: const Uuid().v4(),
+          name: note.isNotEmpty ? note : _selectedCategory,
+          priceCents: _amountCents,
+          cooldownDays: pauseCooldownDays,
+          addedAt: now,
+        ));
+    ref.read(dataVersionProvider.notifier).state++;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Paused for 24 hours. Find it in your Wishlist.'),
+      backgroundColor: AppColors.infoIndigo,
+    ));
+    _finish();
+  }
+
+  Future<void> _save(AccountWithBalance account, TariffResult tariff, String? emergencyReason) async {
+    setState(() => _saving = true);
+    final actions = ref.read(transactionActionsProvider);
+    final note = _noteController.text.trim().isEmpty ? null : _noteController.text.trim();
+    final editing = widget.editing;
+    if (editing != null) {
+      await actions.update(Txn(
+        id: editing.id,
+        type: TxnType.expense,
+        accountId: account.account.id,
+        amountCents: _amountCents,
+        feeCents: tariff.feeCents,
+        category: _selectedCategory,
+        occurredAt: editing.occurredAt,
+        isImpulse: editing.isImpulse,
+        note: note,
+        emergencyReason: editing.emergencyReason,
+      ));
+    } else {
+      await actions.add(Txn(
+        id: const Uuid().v4(),
+        type: TxnType.expense,
+        accountId: account.account.id,
+        amountCents: _amountCents,
+        feeCents: tariff.feeCents,
+        category: _selectedCategory,
+        occurredAt: ref.read(clockProvider)(),
+        isImpulse: emergencyReason != null,
+        note: note,
+        emergencyReason: emergencyReason,
+      ));
+    }
+    final wishlistId = widget.fromWishlistId;
+    if (wishlistId != null) {
+      await ref.read(wishlistRepositoryProvider).setStatus(wishlistId, 'purchased', ref.read(clockProvider)());
+      ref.read(dataVersionProvider.notifier).state++;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('Logged ${formatCents(tariff.totalCents)} from ${account.account.name}'),
+      backgroundColor: AppColors.safeGreen,
+    ));
+    _finish();
+  }
+
+  /// Pop when pushed; on the Log tab, reset the form instead.
+  void _finish() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _amountStr = '';
+      _noteController.clear();
+      _selectedCategory = expenseCategories.first;
+      _showBeforeYouBuy = false;
+      _saving = false;
+    });
+  }
+}
+
+class _PauseChoice {
+  const _PauseChoice.wait()
+      : wait = true,
+        reason = null;
+  const _PauseChoice.override(this.reason) : wait = false;
+  final bool wait;
+  final String? reason;
+}
+
+/// Owns its text controller so it outlives the dialog's exit animation.
+class _EmergencyPauseDialog extends StatefulWidget {
+  const _EmergencyPauseDialog({required this.amountCents});
+  final int amountCents;
+
+  @override
+  State<_EmergencyPauseDialog> createState() => _EmergencyPauseDialogState();
+}
+
+class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final length = _reason.text.trim().length;
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Row(
+        children: [
+          Icon(Icons.pause_circle_filled, color: AppColors.dangerRed),
+          SizedBox(width: 8),
+          Text('Emergency Pause', style: TextStyle(color: AppColors.dangerRed, fontWeight: FontWeight.bold)),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'This purchase is ${formatCents(widget.amountCents)}. Wait 24 hours, or write why you need it now '
+            '(at least $minJustificationChars characters).',
+            style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (reasonController.text.length >= 10) {
-                Navigator.pop(ctx);
-                _saveTransaction(fee, totalDeducted, reasonController.text);
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.dangerRed),
-            child: const Text("Override & Save", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('pause_reason'),
+            controller: _reason,
+            maxLines: 3,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'Why do you really need this right now?',
+              hintStyle: const TextStyle(color: AppColors.textMuted),
+              border: const OutlineInputBorder(),
+              counterText: '$length/$minJustificationChars',
+            ),
           ),
         ],
       ),
-    );
-  }
-
-  Future<void> _saveTransaction(double fee, double totalDeducted, String? emergencyReason) async {
-    final amount = double.tryParse(_amountStr) ?? 0.0;
-    final txId = const Uuid().v4();
-    final nowIso = DateTime.now().toIso8601String();
-
-    // Temporary stub until Task 7: nothing is persisted.
-    final _ = ({
-      'id': txId,
-      'account_id': _selectedAccountId,
-      'amount': amount,
-      'fee_amount': fee,
-      'total_deducted': totalDeducted,
-      'category': _selectedCategory,
-      'date': nowIso,
-      'is_impulse': emergencyReason != null ? 1 : 0,
-      'is_pacing_flag': 0,
-      'note': _noteController.text.isNotEmpty ? _noteController.text : null,
-      'emergency_reason': emergencyReason,
-      'is_synced': 0,
-    });
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Logged \$${amount.toStringAsFixed(2)} from $_selectedAccountName! 🎉"),
-          backgroundColor: AppColors.safeGreen,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
         ),
-      );
-      Navigator.pop(context);
-    }
+        OutlinedButton(
+          key: const Key('pause_wait'),
+          onPressed: () => Navigator.pop(context, const _PauseChoice.wait()),
+          child: const Text('Wait 24h', style: TextStyle(color: AppColors.safeGreen, fontWeight: FontWeight.bold)),
+        ),
+        ElevatedButton(
+          key: const Key('pause_override'),
+          onPressed: length >= minJustificationChars
+              ? () => Navigator.pop(context, _PauseChoice.override(_reason.text.trim()))
+              : null,
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.dangerRed),
+          child: const Text('Override & Save', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        ),
+      ],
+    );
   }
 }

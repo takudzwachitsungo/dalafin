@@ -53,4 +53,16 @@ class TestHarness {
     await tester.pumpWidget(ProviderScope(overrides: overrides, child: const DalafinApp()));
     await tester.pumpAndSettle();
   }
+
+  /// Pumps a single screen (not the whole app) with the harness overrides.
+  Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.5;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(theme: ThemeData.light(), home: screen),
+    ));
+    await tester.pumpAndSettle();
+  }
 }
