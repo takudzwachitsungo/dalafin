@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/account_repository.dart';
+import '../data/backup_service.dart';
 import '../data/day_close_service.dart';
 import '../data/settings_repository.dart';
 import '../data/transaction_repository.dart';
@@ -44,6 +45,9 @@ class SettingsNotifier extends StateNotifier<BudgetSettings> {
     await _repo.save(settings);
     state = settings;
   }
+
+  /// Re-reads settings after something else wrote them (e.g. a restore).
+  void reload() => state = _repo.load();
 }
 
 final settingsProvider = StateNotifierProvider<SettingsNotifier, BudgetSettings>(
@@ -98,3 +102,9 @@ class TransactionActions {
 }
 
 final transactionActionsProvider = Provider((ref) => TransactionActions(ref));
+
+final backupServiceProvider = Provider((ref) => BackupService(
+      ref.watch(databaseProvider),
+      ref.watch(settingsRepositoryProvider),
+      ref.watch(dayCloseServiceProvider),
+    ));
