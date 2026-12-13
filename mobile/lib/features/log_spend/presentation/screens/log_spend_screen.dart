@@ -3,7 +3,6 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/utils/tariff_calculator.dart';
-import '../../../../core/storage/app_database.dart';
 
 class LogSpendScreen extends StatefulWidget {
   const LogSpendScreen({super.key});
@@ -42,7 +41,8 @@ class _LogSpendScreenState extends State<LogSpendScreen> {
   }
 
   Future<void> _loadAccounts() async {
-    final accs = await AppDatabase.instance.getAccounts();
+    // Temporary stub until Task 7 rewires Log Spend to repositories.
+    final List<Map<String, dynamic>> accs = [];
     if (accs.isNotEmpty) {
       setState(() {
         _accounts = accs;
@@ -386,7 +386,8 @@ class _LogSpendScreenState extends State<LogSpendScreen> {
     final txId = const Uuid().v4();
     final nowIso = DateTime.now().toIso8601String();
 
-    await AppDatabase.instance.insertTransaction({
+    // Temporary stub until Task 7: nothing is persisted.
+    final _ = ({
       'id': txId,
       'account_id': _selectedAccountId,
       'amount': amount,

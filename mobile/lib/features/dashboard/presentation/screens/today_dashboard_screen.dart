@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/storage/app_database.dart';
 import '../../../../core/storage/preferences_helper.dart';
 import '../../../../core/utils/spend_velocity_tracker.dart';
 import '../../../reflections/presentation/screens/nightly_reflection_dialog.dart';
@@ -37,8 +36,9 @@ class _TodayDashboardScreenState extends State<TodayDashboardScreen> {
     final rollover = await PreferencesHelper.getRolloverBudget();
     final streak = await PreferencesHelper.getStreakDays();
 
-    final dbAccounts = await AppDatabase.instance.getAccounts();
-    final transactions = await AppDatabase.instance.getTransactions();
+    // Temporary stub until Task 10 rewires the dashboard to providers.
+    final List<Map<String, dynamic>> dbAccounts = [];
+    final List<Map<String, dynamic>> transactions = [];
 
     final todayStr = DateTime.now().toIso8601String().split('T')[0];
     double spentSum = 0.0;
