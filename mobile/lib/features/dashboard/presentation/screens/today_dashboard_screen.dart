@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/storage/preferences_helper.dart';
 import '../../../../core/utils/spend_velocity_tracker.dart';
 import '../../../reflections/presentation/screens/nightly_reflection_dialog.dart';
 
@@ -31,10 +30,10 @@ class _TodayDashboardScreenState extends State<TodayDashboardScreen> {
   }
 
   Future<void> _loadOfflineData() async {
-    await PreferencesHelper.initDefaults();
-    final limit = await PreferencesHelper.getDailyLimit();
-    final rollover = await PreferencesHelper.getRolloverBudget();
-    final streak = await PreferencesHelper.getStreakDays();
+    // Temporary stub until Task 10 rewires the dashboard to providers.
+    const limit = 15.00;
+    const rollover = 0.00;
+    const streak = 1;
 
     // Temporary stub until Task 10 rewires the dashboard to providers.
     final List<Map<String, dynamic>> dbAccounts = [];

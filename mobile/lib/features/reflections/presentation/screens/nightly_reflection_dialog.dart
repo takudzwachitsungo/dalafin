@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/network/api_client.dart';
-import '../../../../core/storage/preferences_helper.dart';
 
 class NightlyReflectionDialog extends StatefulWidget {
   const NightlyReflectionDialog({super.key});
@@ -190,7 +189,6 @@ class _NightlyReflectionDialogState extends State<NightlyReflectionDialog> {
         },
       );
 
-      await PreferencesHelper.incrementStreak();
 
       if (mounted) {
         setState(() {
@@ -207,7 +205,6 @@ class _NightlyReflectionDialogState extends State<NightlyReflectionDialog> {
         });
       }
     } catch (_) {
-      await PreferencesHelper.incrementStreak();
       if (mounted) {
         setState(() => _isLoadingAi = false);
         Navigator.pop(context);
