@@ -6,6 +6,7 @@ import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
 import '../../domain/models.dart';
+import '../history/history_screen.dart';
 import 'money_movement_sheet.dart';
 
 class WalletsScreen extends ConsumerWidget {
@@ -13,20 +14,25 @@ class WalletsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
-    final usdTotal =
-        accounts.where((a) => a.account.currency == 'USD').fold<int>(0, (sum, a) => sum + a.balanceCents);
+    final accounts =
+        ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
+    final usdTotal = accounts
+        .where((a) => a.account.currency == 'USD')
+        .fold<int>(0, (sum, a) => sum + a.balanceCents);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Wallets', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
+        title: const Text('Wallets',
+            style: TextStyle(
+                color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             key: const Key('add_wallet'),
             tooltip: 'Add wallet',
             icon: const Icon(Icons.add_card, color: AppColors.textPrimary),
-            onPressed: () => showDialog<void>(context: context, builder: (_) => const _AddWalletDialog()),
+            onPressed: () => showDialog<void>(
+                context: context, builder: (_) => const _AddWalletDialog()),
           ),
         ],
       ),
@@ -43,13 +49,17 @@ class WalletsScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Total (USD wallets)', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                const Text('Total (USD wallets)',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 13)),
                 const SizedBox(height: 6),
                 Text(formatCents(usdTotal),
                     style: TextStyle(
                         fontSize: 32,
                         fontWeight: FontWeight.bold,
-                        color: usdTotal < 0 ? AppColors.dangerRed : AppColors.textPrimary)),
+                        color: usdTotal < 0
+                            ? AppColors.dangerRed
+                            : AppColors.textPrimary)),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -58,7 +68,8 @@ class WalletsScreen extends ConsumerWidget {
                         key: const Key('add_income'),
                         icon: Icons.south_west,
                         label: 'Add income',
-                        onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
+                        onTap: () => MoneyMovementSheet.show(
+                            context, const MoneyMovementSheet.income()),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -67,7 +78,8 @@ class WalletsScreen extends ConsumerWidget {
                         key: const Key('transfer'),
                         icon: Icons.swap_horiz,
                         label: 'Transfer',
-                        onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
+                        onTap: () => MoneyMovementSheet.show(
+                            context, const MoneyMovementSheet.transfer()),
                       ),
                     ),
                   ],
@@ -82,15 +94,22 @@ class WalletsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _actionButton({required Key key, required IconData icon, required String label, required VoidCallback onTap}) =>
+  Widget _actionButton(
+          {required Key key,
+          required IconData icon,
+          required String label,
+          required VoidCallback onTap}) =>
       OutlinedButton.icon(
         key: key,
         onPressed: onTap,
         icon: Icon(icon, size: 18, color: AppColors.textPrimary),
-        label: Text(label, style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
+        label: Text(label,
+            style: const TextStyle(
+                color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       );
 }
@@ -108,29 +127,43 @@ class _WalletCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final negative = wallet.balanceCents < 0;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: negative ? AppColors.dangerRed.withValues(alpha: 0.4) : AppColors.glassBorder),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppColors.surfaceLight,
-            child: Icon(_icon, color: AppColors.textPrimary, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(wallet.account.name,
-                style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-          ),
-          Text(formatMoney(wallet.balanceCents, wallet.account.currency),
-              style: TextStyle(
-                  fontWeight: FontWeight.bold, color: negative ? AppColors.dangerRed : AppColors.textPrimary)),
-        ],
+    return GestureDetector(
+      onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => HistoryScreen(accountId: wallet.account.id))),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: negative
+                  ? AppColors.dangerRed.withValues(alpha: 0.4)
+                  : AppColors.glassBorder),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: AppColors.surfaceLight,
+              child: Icon(_icon, color: AppColors.textPrimary, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(wallet.account.name,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary)),
+            ),
+            Text(formatMoney(wallet.balanceCents, wallet.account.currency),
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: negative
+                        ? AppColors.dangerRed
+                        : AppColors.textPrimary)),
+          ],
+        ),
       ),
     );
   }
@@ -159,7 +192,8 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final opening = _opening.text.trim().isEmpty ? 0 : parseToCents(_opening.text.trim());
+    final opening =
+        _opening.text.trim().isEmpty ? 0 : parseToCents(_opening.text.trim());
     final valid = _name.text.trim().isNotEmpty && opening != null;
     return AlertDialog(
       title: const Text('Add wallet'),
@@ -176,7 +210,8 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
               decoration: const InputDecoration(labelText: 'Type'),
               items: const [
                 DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                DropdownMenuItem(value: 'mobile_money', child: Text('Mobile money')),
+                DropdownMenuItem(
+                    value: 'mobile_money', child: Text('Mobile money')),
                 DropdownMenuItem(value: 'bank', child: Text('Bank / card')),
               ],
               onChanged: (v) => setState(() => _type = v ?? 'cash'),
@@ -185,10 +220,16 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
               initialValue: _tariff,
               decoration: const InputDecoration(labelText: 'Fees'),
               items: const [
-                DropdownMenuItem(value: TariffType.none, child: Text('No fees')),
-                DropdownMenuItem(value: TariffType.ecocashUsd, child: Text('EcoCash USD tariff')),
-                DropdownMenuItem(value: TariffType.ecocashZig, child: Text('EcoCash ZiG (2.5%)')),
-                DropdownMenuItem(value: TariffType.imtt2Percent, child: Text('2% IMTT')),
+                DropdownMenuItem(
+                    value: TariffType.none, child: Text('No fees')),
+                DropdownMenuItem(
+                    value: TariffType.ecocashUsd,
+                    child: Text('EcoCash USD tariff')),
+                DropdownMenuItem(
+                    value: TariffType.ecocashZig,
+                    child: Text('EcoCash ZiG (2.5%)')),
+                DropdownMenuItem(
+                    value: TariffType.imtt2Percent, child: Text('2% IMTT')),
               ],
               onChanged: (v) => setState(() => _tariff = v ?? TariffType.none),
             ),
@@ -203,7 +244,8 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
             ),
             TextField(
               controller: _opening,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: 'Balance now'),
               onChanged: (_) => setState(() {}),
             ),
@@ -211,7 +253,9 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel')),
         ElevatedButton(
           onPressed: valid
               ? () async {

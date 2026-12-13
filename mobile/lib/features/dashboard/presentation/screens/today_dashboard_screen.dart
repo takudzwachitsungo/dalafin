@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../history/history_screen.dart';
 import '../../../../core/utils/spend_velocity_tracker.dart';
 import '../../../reflections/presentation/screens/nightly_reflection_dialog.dart';
 
@@ -470,7 +471,14 @@ class _TodayDashboardScreenState extends State<TodayDashboardScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            key: const Key('see_all_history'),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
+            child: const Text('See all', style: TextStyle(color: AppColors.infoIndigo, fontWeight: FontWeight.bold)),
+          ),
+        ),
         if (todayTransactions.isNotEmpty)
           Column(
             children: todayTransactions.map((tx) {

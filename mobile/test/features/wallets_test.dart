@@ -100,4 +100,13 @@ void main() {
     await h.pumpScreen(tester, const WalletsScreen());
     expect(find.text(r'-$3.00'), findsOneWidget);
   });
+
+  testWidgets('tap_wallet_opens_history', (tester) async {
+    final h = await setup(tester);
+    await TransactionRepository(h.db).add(testTxn('x', TxnType.expense, 'eco', amount: 300, at: h.now));
+    await h.pumpScreen(tester, const WalletsScreen());
+    await tester.tap(find.text('eco'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('txn_x')), findsOneWidget);
+  });
 }
