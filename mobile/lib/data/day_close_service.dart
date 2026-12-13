@@ -53,6 +53,13 @@ class DayCloseService {
     );
   }
 
+  /// The latest [count] closed days, newest first.
+  Future<List<DayClose>> recentCloses(int count) async {
+    final db = await _app.db;
+    final rows = await db.query('day_closes', orderBy: 'date DESC', limit: count);
+    return rows.map(DayClose.fromMap).toList();
+  }
+
   Future<void> _rebuild({required String? from, required bool deleteExisting}) async {
     final settings = _settings.load();
     final start = settings.startDate;

@@ -101,6 +101,12 @@ void main() {
     expect((await service.today()).streak, 2);
   });
 
+  test('recent_closes_newest_first', () async {
+    await service.catchUp();
+    final recent = await service.recentCloses(3);
+    expect(recent.map((c) => c.date), ['2026-12-12', '2026-12-11', '2026-12-10']);
+  });
+
   test('actions_recompute_on_backdated_write', () async {
     final container = ProviderContainer(overrides: [
       databaseProvider.overrideWithValue(app),

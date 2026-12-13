@@ -103,4 +103,13 @@ void main() {
     expect(back.onboarded, isTrue);
     expect(back.startDate, DateTime(2026, 12, 13));
   });
+
+  test('category_limits_set_and_clear', () async {
+    await txns.setCategoryLimit('Shopping', 8000);
+    await txns.setCategoryLimit('Food & Dining', 18000);
+    expect(await txns.getCategoryLimits(), {'Shopping': 8000, 'Food & Dining': 18000});
+    await txns.setCategoryLimit('Shopping', 9000);
+    await txns.setCategoryLimit('Food & Dining', 0);
+    expect(await txns.getCategoryLimits(), {'Shopping': 9000});
+  });
 }

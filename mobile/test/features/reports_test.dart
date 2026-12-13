@@ -1,0 +1,44 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/data/account_repository.dart';
+import 'package:dalafin/data/transaction_repository.dart';
+import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/features/reports/presentation/screens/trends_reports_screen.dart';
+import '../helpers/test_app.dart';
+import '../helpers/test_db.dart';
+
+Future<TestHarness> setup(WidgetTester tester) async {
+  final h = await TestHarness.create(tester,
+      now: DateTime(2026, 11, 20, 12),
+      settings: BudgetSettings(
+          monthlyIncomeCents: 60000, fixedExpensesCents: 15000, onboarded: true, startDate: DateTime(2026, 11, 12)));
+  await AccountRepository(h.db).create(testAccount('cash', opening: 50000));
+  final txns = TransactionRepository(h.db);
+  await txns.add(testTxn('s', TxnType.expense, 'cash', amount: 7000, category: 'Shopping', at: DateTime(2026, 11, 15, 9)));
+  await txns.add(testTxn('f', TxnType.expense, 'cash', amount: 700, at: DateTime(2026, 11, 16, 9)));
+  return h;
+}
+
+void main() {
+  testWidgets('screen_shows_real_numbers', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    expect(find.text('6 / 7'), findsOneWidget, reason: r'Nov 15: $70 spent vs $60 available ($15 + $45 rollover)');
+    expect(find.text('Shopping'), findsOneWidget);
+    expect(find.byKey(const Key('heat_2026-11-15')), findsOneWidget);
+    expect(find.text('Download Excel Report'), findsNothing);
+  });
+
+  testWidgets('edit_category_limit', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    await tester.tap(find.text('Shopping'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('limit_field')), '20');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await TransactionRepository(h.db).getCategoryLimits(), {'Shopping': 2000});
+    expect(find.text(r'$70.00 / $20.00'), findsOneWidget);
+  });
+}

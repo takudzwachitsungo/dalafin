@@ -1,3 +1,4 @@
+import 'package:sqflite/sqflite.dart';
 import '../core/storage/app_database.dart';
 import '../domain/models.dart';
 
@@ -60,5 +61,22 @@ class TransactionRepository {
       [from.toIso8601String(), to.toIso8601String()],
     );
     return {for (final r in rows) r['c'] as String: r['s'] as int};
+  }
+
+  Future<Map<String, int>> getCategoryLimits() async {
+    final db = await _app.db;
+    final rows = await db.query('category_limits');
+    return {for (final r in rows) r['category'] as String: r['monthly_limit_cents'] as int};
+  }
+
+  /// Sets a monthly limit; 0 or less removes it.
+  Future<void> setCategoryLimit(String category, int monthlyLimitCents) async {
+    final db = await _app.db;
+    if (monthlyLimitCents <= 0) {
+      await db.delete('category_limits', where: 'category = ?', whereArgs: [category]);
+      return;
+    }
+    await db.insert('category_limits', {'category': category, 'monthly_limit_cents': monthlyLimitCents},
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 }
