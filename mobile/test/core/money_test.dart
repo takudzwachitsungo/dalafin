@@ -23,4 +23,10 @@ void main() {
     expect(formatCents(0), r'$0.00');
     expect(formatCents(123456), r'$1,234.56');
   });
+
+  test('format_with_currency', () {
+    expect(formatMoney(1025, 'USD'), r'$10.25');
+    expect(formatMoney(-1025, 'ZWG'), 'ZiG -10.25');
+    expect(formatMoney(123456, 'ZWG'), 'ZiG 1,234.56');
+  });
 }

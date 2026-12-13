@@ -11,6 +11,7 @@ import 'features/dashboard/presentation/screens/today_dashboard_screen.dart';
 import 'features/log_spend/presentation/screens/log_spend_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/reports/presentation/screens/trends_reports_screen.dart';
+import 'features/wallets/wallets_screen.dart';
 import 'features/wishlist/presentation/screens/wishlist_screen.dart';
 
 /// Overridable so widget tests don't fetch Google Fonts.
@@ -83,6 +84,7 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
         ),
       ),
       const LogSpendScreen(),
+      const WalletsScreen(),
       const WishlistScreen(),
       const TrendsReportsScreen(),
     ];
@@ -96,6 +98,7 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.today), label: 'Today'),
           BottomNavigationBarItem(icon: Icon(Icons.add_circle_outline), label: 'Log Spend'),
+          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet_outlined), label: 'Wallets'),
           BottomNavigationBarItem(icon: Icon(Icons.favorite_border), label: 'Wishlist'),
           BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Reports'),
         ],

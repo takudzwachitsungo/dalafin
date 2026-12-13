@@ -11,5 +11,6 @@ void main() {
     expect(find.text('Today'), findsWidgets);
     expect(find.text('Wishlist'), findsWidgets);
     expect(find.text('Reports'), findsWidgets);
+    expect(find.text('Wallets'), findsWidgets);
   });
 }
