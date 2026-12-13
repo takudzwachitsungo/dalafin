@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/money/money.dart';
 import '../../../../core/utils/tariff_calculator.dart';
 import '../../../../core/storage/app_database.dart';
 
@@ -74,9 +75,9 @@ class _LogSpendScreenState extends State<LogSpendScreen> {
   @override
   Widget build(BuildContext context) {
     final amount = double.tryParse(_amountStr) ?? 0.0;
-    final feeData = TariffCalculator.calculateFee(amount, _selectedTariff);
-    final fee = feeData['fee']!;
-    final totalDeducted = feeData['total']!;
+    final tariff = TariffCalculator.calculate(parseToCents(_amountStr) ?? 0, TariffType.fromKey(_selectedTariff));
+    final fee = tariff.feeCents / 100.0;
+    final totalDeducted = tariff.totalCents / 100.0;
 
     final hourlyRate = _monthlyIncome / 160.0;
     final hoursWorked = amount > 0 ? (amount / hourlyRate) : 0.0;

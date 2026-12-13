@@ -1,0 +1,32 @@
+// Money helpers. All amounts in the app are integer cents.
+
+final RegExp _amountPattern = RegExp(r'^\d+(\.\d{0,2})?$');
+
+/// Parses user input like "12", "12.5", "0.05" into cents.
+/// Returns null for anything that is not a non-negative amount with at most
+/// two decimals. Uses integer math only.
+int? parseToCents(String input) {
+  if (!_amountPattern.hasMatch(input)) return null;
+  final parts = input.split('.');
+  final whole = int.parse(parts[0]);
+  var frac = parts.length > 1 ? parts[1] : '';
+  frac = frac.padRight(2, '0');
+  return whole * 100 + int.parse(frac);
+}
+
+/// Formats cents as "$1,234.56" (negative: "-$0.50").
+String formatCents(int cents) {
+  final negative = cents < 0;
+  final abs = cents.abs();
+  final whole = (abs ~/ 100).toString();
+  final frac = (abs % 100).toString().padLeft(2, '0');
+  final buf = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) buf.write(',');
+    buf.write(whole[i]);
+  }
+  return '${negative ? '-' : ''}\$$buf.$frac';
+}
+
+/// Converts cents to a double for display-only maths (e.g. charts, ratios).
+double centsToDouble(int cents) => cents / 100.0;
