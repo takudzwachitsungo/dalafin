@@ -87,4 +87,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit transfer'), findsOneWidget);
   });
+
+  testWidgets('history_groups_by_day', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const HistoryScreen());
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('Sun 8 Nov'), findsOneWidget);
+  });
 }

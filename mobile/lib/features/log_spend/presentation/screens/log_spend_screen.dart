@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/ui/kit.dart';
 import '../../../../core/providers.dart';
@@ -334,7 +333,6 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
       content: Text('Paused for 24 hours. Find it in your Wishlist.'),
-      backgroundColor: AppColors.infoIndigo,
     ));
     _finish();
   }
@@ -379,7 +377,6 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text('Logged ${formatMoney(tariff.totalCents, account.account.currency)} from ${account.account.name}'),
-      backgroundColor: AppColors.safeGreen,
     ));
     _finish();
   }

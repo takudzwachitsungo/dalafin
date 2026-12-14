@@ -65,10 +65,11 @@ void main() {
     final h = await setup(tester);
     await WishlistRepository(h.db).add(item('b', 'Watch', 9000, 30, DateTime(2026, 11, 10)));
     await h.pumpScreen(tester, const WishlistScreen());
-    expect(find.text(r'Saved by letting go: $0.00'), findsOneWidget);
+    String saved() => tester.widget<Text>(find.descendant(of: find.byKey(const Key('icebox_saved')), matching: find.byType(Text))).data!;
+    expect(saved(), r'$0.00');
     await tester.tap(find.byKey(const Key('letgo_b')));
     await tester.pumpAndSettle();
-    expect(find.text(r'Saved by letting go: $90.00'), findsOneWidget);
+    expect(saved(), r'$90.00');
     expect(find.text('Watch'), findsNothing);
     final back = (await WishlistRepository(h.db).list()).single;
     expect(back.status, 'let_go');

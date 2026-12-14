@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/ui/kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/providers.dart';
@@ -23,112 +23,65 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: DT.surfaceHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DT.rCard)),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.infoIndigo.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.nightlight_round, color: AppColors.infoIndigo, size: 24),
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  "Nightly Reflection",
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              "How do you feel about your spending decisions today?",
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
-            ),
-            const SizedBox(height: 16),
-
-            // MOOD SELECTOR
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: _moods.map((mood) {
-                final isSelected = _selectedMood == mood;
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedMood = mood),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppColors.infoIndigo.withValues(alpha: 0.2) : AppColors.surfaceLight,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isSelected ? AppColors.infoIndigo : AppColors.glassBorder,
-                        width: isSelected ? 2 : 1,
+            const IconTile(icon: Icons.nightlight_round, color: DT.purple, size: 48),
+            const SizedBox(height: 14),
+            const Text('Nightly Reflection', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
+            const SizedBox(height: 6),
+            const Text('How do you feel about your spending today?', style: TextStyle(color: DT.text2, fontSize: 14)),
+            const SizedBox(height: 18),
+            Row(children: [
+              for (final mood in _moods)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: GestureDetector(
+                      onTap: () => setState(() => _selectedMood = mood),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _selectedMood == mood ? DT.purple.withValues(alpha: 0.18) : DT.surface,
+                          borderRadius: BorderRadius.circular(DT.rSmall),
+                          border: Border.all(color: _selectedMood == mood ? DT.purple : DT.stroke, width: _selectedMood == mood ? 1.6 : 1),
+                        ),
+                        child: Text(mood, style: const TextStyle(fontSize: 28)),
                       ),
                     ),
-                    child: Text(mood, style: const TextStyle(fontSize: 28)),
                   ),
-                );
-              }).toList(),
-            ),
-
-            const SizedBox(height: 20),
-
-            // REGRET OR PROUD NOTE
-            TextField(
+                ),
+            ]),
+            const SizedBox(height: 18),
+            DTextField(
               key: const Key('reflection_regret'),
               controller: _regretController,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: const InputDecoration(
-                labelText: "Any regretful or proud purchase today?",
-                labelStyle: TextStyle(color: AppColors.textSecondary),
-                hintText: "e.g. Spent \$12 on fast food when stressed",
-                hintStyle: TextStyle(color: AppColors.textMuted),
-                border: OutlineInputBorder(),
-              ),
+              label: 'A purchase you regret, or are proud of?',
+              hint: r'e.g. $12 on fast food when stressed',
             ),
-
-            const SizedBox(height: 16),
-
-            // GENERAL REFLECTION NOTES
-            TextField(
+            const SizedBox(height: 12),
+            DTextField(
               key: const Key('reflection_notes'),
               controller: _notesController,
+              label: 'Anything you learned today?',
               maxLines: 2,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: const InputDecoration(
-                labelText: "General learnings or thoughts",
-                labelStyle: TextStyle(color: AppColors.textSecondary),
-                hintText: "What did you learn today?",
-                hintStyle: TextStyle(color: AppColors.textMuted),
-                border: OutlineInputBorder(),
+            ),
+            const SizedBox(height: 18),
+            PrimaryButton(label: 'Complete Reflection', onPressed: _saving ? null : _submitReflection),
+            const SizedBox(height: 6),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Skip', style: TextStyle(color: DT.text3)),
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            // ACTION BUTTONS
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("Skip", style: TextStyle(color: AppColors.textMuted)),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: _saving ? null : _submitReflection,
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryEmerald),
-                  child: const Text("Complete Reflection", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            )
           ],
         ),
       ),
@@ -162,7 +115,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text('Reflection saved 🌙'), backgroundColor: AppColors.primaryEmerald),
+      const SnackBar(content: Text('Reflection saved 🌙'), backgroundColor: DT.surfaceHigh),
     );
   }
 }
