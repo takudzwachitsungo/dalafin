@@ -41,4 +41,29 @@ void main() {
     expect(await TransactionRepository(h.db).getCategoryLimits(), {'Shopping': 2000});
     expect(find.text(r'$70.00 / $20.00'), findsOneWidget);
   });
+
+  testWidgets('week_toggle_changes_totals', (tester) async {
+    final h = await TestHarness.create(tester,
+        now: DateTime(2026, 11, 25, 12),
+        settings: BudgetSettings(monthlyIncomeCents: 60000, onboarded: true, startDate: DateTime(2026, 11, 1)));
+    await AccountRepository(h.db).create(testAccount('cash', opening: 50000));
+    final txns = TransactionRepository(h.db);
+    await txns.add(testTxn('a', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 11, 25, 9)));
+    await txns.add(testTxn('b', TxnType.expense, 'cash', amount: 4000, at: DateTime(2026, 11, 5, 9)));
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    String total() => tester.widget<Text>(find.descendant(of: find.byKey(const Key('ring_total')), matching: find.byType(Text))).data!;
+    expect(total(), r'$50.00');
+    await tester.tap(find.byKey(const Key('period_week')));
+    await tester.pumpAndSettle();
+    expect(total(), r'$10.00');
+  });
+
+  testWidgets('empty_month_ring', (tester) async {
+    final h = await TestHarness.create(tester,
+        now: DateTime(2026, 11, 25, 12),
+        settings: BudgetSettings(monthlyIncomeCents: 60000, onboarded: true, startDate: DateTime(2026, 11, 25)));
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    expect(find.text('No spending yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
