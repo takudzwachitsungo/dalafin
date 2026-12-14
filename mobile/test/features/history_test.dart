@@ -77,7 +77,7 @@ void main() {
     await h.pumpScreen(tester, const HistoryScreen());
     await tester.tap(find.text('Lunch'));
     await tester.pumpAndSettle();
-    expect(find.text('Edit Expense'), findsOneWidget);
+    expect(find.text('Edit expense'), findsOneWidget);
   });
 
   testWidgets('tap_transfer_opens_sheet', (tester) async {
