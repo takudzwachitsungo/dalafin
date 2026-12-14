@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
@@ -19,8 +19,8 @@ class MoneyMovementSheet extends ConsumerStatefulWidget {
   static Future<void> show(BuildContext context, MoneyMovementSheet sheet) => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: AppColors.background,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        backgroundColor: DT.surface,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(DT.rHero))),
         builder: (_) => sheet,
       );
 
@@ -103,10 +103,23 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              _isTransfer ? (widget.editing == null ? 'Transfer' : 'Edit Transfer') : (widget.editing == null ? 'Add Income' : 'Edit Income'),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            Center(
+              child: Container(
+                  width: 40, height: 4, decoration: BoxDecoration(color: DT.stroke, borderRadius: BorderRadius.circular(2))),
             ),
+            const SizedBox(height: 16),
+            Row(children: [
+              IconTile(
+                icon: _isTransfer ? Icons.swap_horiz_rounded : Icons.south_west_rounded,
+                color: _isTransfer ? DT.sky : DT.lime,
+                size: 40,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                _isTransfer ? (widget.editing == null ? 'Transfer' : 'Edit transfer') : (widget.editing == null ? 'Add income' : 'Edit income'),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text),
+              ),
+            ]),
             const SizedBox(height: 16),
             _field('mm_amount', _amount, 'Amount', onChanged: (_) => setState(() => _refreshFee(accounts))),
             if (_isTransfer) ...[
@@ -126,28 +139,20 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
             if (_isTransfer && _fromId != null && _fromId == _toId)
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
-                child: Text('Choose two different wallets.', style: TextStyle(color: AppColors.dangerRed)),
+                child: Text('Choose two different wallets.', style: TextStyle(color: DT.danger, fontSize: 13)),
               ),
             if (crossCurrency)
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
                 child: Text('Transfers need two wallets in the same currency (USD↔ZiG arrives with exchange rates in v2).',
-                    style: TextStyle(color: AppColors.dangerRed)),
+                    style: TextStyle(color: DT.danger, fontSize: 13)),
               ),
             _field('mm_note', _note, 'Note (optional)', money: false),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                key: const Key('mm_save'),
-                onPressed: valid && !_saving ? () => _save(amount, fee) : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.textPrimary,
-                  disabledBackgroundColor: AppColors.glassBorder,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-                child: const Text('Save', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
+            const SizedBox(height: 4),
+            PrimaryButton(
+              buttonKey: const Key('mm_save'),
+              label: 'Save',
+              onPressed: valid && !_saving ? () => _save(amount, fee) : null,
             ),
           ],
         ),
@@ -157,23 +162,19 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
 
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary, fontSize: 13)),
+        child: Text(text.toUpperCase(), style: DT.caption.copyWith(letterSpacing: 1.1, fontSize: 11, fontWeight: FontWeight.w700)),
       );
 
   Widget _field(String key, TextEditingController c, String label, {bool money = true, ValueChanged<String>? onChanged}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(
+        child: DTextField(
           key: Key(key),
           controller: c,
+          label: label,
+          prefix: money ? r'$ ' : null,
           onChanged: onChanged,
           keyboardType: money ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-          decoration: InputDecoration(
-            labelText: label,
-            filled: true,
-            fillColor: AppColors.surface,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-          ),
         ),
       );
 
@@ -183,17 +184,13 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
         runSpacing: 8,
         children: [
           for (final a in accounts)
-            ChoiceChip(
+            SelectPill(
               key: Key('${prefix}_${a.account.id}'),
-              label: Text(a.account.name),
+              label: a.account.name,
+              icon: Icons.account_balance_wallet_rounded,
               selected: a.account.id == selected,
-              selectedColor: AppColors.textPrimary,
-              backgroundColor: AppColors.surface,
-              labelStyle: TextStyle(
-                  color: a.account.id == selected ? Colors.white : AppColors.textPrimary, fontWeight: FontWeight.bold),
-              onSelected: (s) {
-                if (s) onPick(a.account.id);
-              },
+              color: _isTransfer && prefix == 'from' ? DT.coral : DT.lime,
+              onTap: () => onPick(a.account.id),
             ),
         ],
       );

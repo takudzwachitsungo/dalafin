@@ -123,4 +123,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('txn_x')), findsOneWidget);
   });
+
+  testWidgets('settings_reachable_from_wallets', (tester) async {
+    final h = await setup(tester);
+    await h.prefsSave(tester);
+    await h.pumpScreen(tester, const WalletsScreen());
+    await tester.tap(find.byKey(const Key('open_settings_wallets')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings_income')), findsOneWidget);
+  });
+
+  testWidgets('long_wallet_name_no_overflow', (tester) async {
+    final h = await setup(tester);
+    await AccountRepository(h.db).create(Account(
+        id: 'long', name: 'My very long savings wallet name for testing', accountType: 'bank',
+        openingBalanceCents: 123456789, createdAt: DateTime(2026, 1, 5)));
+    await h.pumpScreen(tester, const WalletsScreen());
+    expect(tester.takeException(), isNull);
+  });
 }

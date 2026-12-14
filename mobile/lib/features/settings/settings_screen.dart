@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../data/backup_service.dart';
@@ -61,88 +61,99 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final draft = _draft();
     final now = ref.watch(clockProvider)();
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Settings', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          _heading('Budget'),
-          _moneyField('settings_income', _income, 'Monthly income'),
-          _moneyField('settings_fixed', _fixed, 'Fixed bills each month'),
-          _moneyField('settings_savings', _savings, 'Savings target each month'),
-          Text(
-            draft == null ? 'Enter a monthly income.' : 'Safe daily spend: ${formatCents(dailyLimitCents(draft, now))}',
-            style: const TextStyle(color: AppColors.safeGreen, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton(
-            key: const Key('settings_save'),
-            onPressed: draft == null || _busy ? null : () => _saveBudget(draft),
-            style: _primary(),
-            child: const Text('Save budget', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-          const SizedBox(height: 32),
-          _heading('Your data'),
-          const Text(
-            'Everything stays on this phone. Back up to a file you keep somewhere safe (Drive, email, WhatsApp to yourself).',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          _actionTile(const Key('backup_export'), Icons.backup_outlined, 'Back up', 'Save a backup file and share it', _backup),
-          _actionTile(const Key('backup_restore'), Icons.restore, 'Restore', 'Replace this phone\'s data from a backup', _restore),
-          _actionTile(const Key('csv_export'), Icons.table_chart_outlined, 'Export CSV', 'All transactions, for Excel or Sheets', _exportCsv),
-        ],
+      backgroundColor: DT.bg,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          children: [
+            Row(children: [
+              if (Navigator.of(context).canPop())
+                RoundIconButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
+              const SizedBox(width: 12),
+              const Text('Settings', style: DT.title),
+            ]),
+            const SizedBox(height: 24),
+            _heading('Monthly budget'),
+            DCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _moneyField('settings_income', _income, 'Monthly income'),
+                _moneyField('settings_fixed', _fixed, 'Fixed bills each month'),
+                _moneyField('settings_savings', _savings, 'Savings target each month'),
+                const SizedBox(height: 4),
+                Row(children: [
+                  const Expanded(child: Text('Safe daily spend', style: DT.caption)),
+                  Text(
+                    draft == null ? 'Enter a monthly income.' : formatCents(dailyLimitCents(draft, now)),
+                    style: DT.bodyStrong.copyWith(color: DT.lime, fontSize: 18),
+                  ),
+                ]),
+                const SizedBox(height: 16),
+                PrimaryButton(
+                  buttonKey: const Key('settings_save'),
+                  label: 'Save budget',
+                  onPressed: draft == null || _busy ? null : () => _saveBudget(draft),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 28),
+            _heading('Your data'),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Everything stays on this phone. Back up to a file you keep somewhere safe (Drive, email, WhatsApp to yourself).',
+                style: TextStyle(color: DT.text2, fontSize: 13, height: 1.4),
+              ),
+            ),
+            _actionTile(const Key('backup_export'), Icons.cloud_upload_rounded, DT.lime, 'Back up',
+                'Save a backup file and share it', _backup),
+            _actionTile(const Key('backup_restore'), Icons.settings_backup_restore_rounded, DT.amber, 'Restore',
+                'Replace this phone\'s data from a backup', _restore),
+            _actionTile(const Key('csv_export'), Icons.table_chart_rounded, DT.sky, 'Export CSV',
+                'All transactions, for Excel or Sheets', _exportCsv),
+          ],
+        ),
       ),
     );
   }
 
-  ButtonStyle _primary() => ElevatedButton.styleFrom(
-        backgroundColor: AppColors.textPrimary,
-        disabledBackgroundColor: AppColors.glassBorder,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      );
-
   Widget _heading(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+        padding: const EdgeInsets.only(bottom: 12, left: 4),
+        child: Text(text.toUpperCase(), style: DT.caption.copyWith(letterSpacing: 1.1, fontSize: 11, fontWeight: FontWeight.w700)),
       );
 
   Widget _moneyField(String key, TextEditingController c, String label) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(
+        child: DTextField(
           key: Key(key),
           controller: c,
+          label: label,
+          prefix: r'$ ',
           onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: label,
-            prefixText: r'$ ',
-            filled: true,
-            fillColor: AppColors.surface,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          ),
         ),
       );
 
-  Widget _actionTile(Key key, IconData icon, String title, String subtitle, Future<void> Function() onTap) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Material(
-          color: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: AppColors.glassBorder),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
+  Widget _actionTile(Key key, IconData icon, Color color, String title, String subtitle, Future<void> Function() onTap) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Opacity(
+          opacity: _busy ? 0.5 : 1,
+          child: DCard(
             key: key,
-            enabled: !_busy,
-            leading: Icon(icon, color: AppColors.textPrimary),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-            onTap: () => _guard(onTap),
+            padding: const EdgeInsets.all(14),
+            onTap: _busy ? null : () => _guard(onTap),
+            child: Row(children: [
+              IconTile(icon: icon, color: color, size: 42),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: DT.label.copyWith(fontSize: 15)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: DT.caption),
+                ]),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: DT.text3),
+            ]),
           ),
         ),
       );
@@ -164,7 +175,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(message),
-      backgroundColor: error ? AppColors.dangerRed : AppColors.safeGreen,
+      backgroundColor: error ? DT.danger : DT.lime,
     ));
   }
 
@@ -205,7 +216,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Replace', style: TextStyle(color: AppColors.dangerRed)),
+            child: const Text('Replace', style: TextStyle(color: DT.danger)),
           ),
         ],
       ),

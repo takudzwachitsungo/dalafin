@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
 import '../../domain/models.dart';
 import '../history/history_screen.dart';
+import '../settings/settings_screen.dart';
 import 'money_movement_sheet.dart';
 
 class WalletsScreen extends ConsumerWidget {
@@ -14,159 +15,158 @@ class WalletsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts =
-        ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
-    final usdTotal = accounts
-        .where((a) => a.account.currency == 'USD')
-        .fold<int>(0, (sum, a) => sum + a.balanceCents);
+    final accounts = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
+    final usd = accounts.where((a) => a.account.currency == 'USD').toList();
+    final usdTotal = usd.fold<int>(0, (sum, a) => sum + a.balanceCents);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Wallets',
-            style: TextStyle(
-                color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
-        actions: [
-          IconButton(
-            key: const Key('add_wallet'),
-            tooltip: 'Add wallet',
-            icon: const Icon(Icons.add_card, color: AppColors.textPrimary),
-            onPressed: () => showDialog<void>(
-                context: context, builder: (_) => const _AddWalletDialog()),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.glassBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Total (USD wallets)',
-                    style: TextStyle(
-                        color: AppColors.textSecondary, fontSize: 13)),
+      backgroundColor: DT.bg,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+          children: [
+            Row(children: [
+              const Expanded(child: Text('Wallets', style: DT.title)),
+              RoundIconButton(
+                key: const Key('open_settings_wallets'),
+                icon: Icons.tune_rounded,
+                tooltip: 'Settings',
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              ),
+            ]),
+            const SizedBox(height: 20),
+            DCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Total across ${usd.length} USD wallet${usd.length == 1 ? '' : 's'}', style: DT.caption),
                 const SizedBox(height: 6),
-                Text(formatCents(usdTotal),
-                    style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: usdTotal < 0
-                            ? AppColors.dangerRed
-                            : AppColors.textPrimary)),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _actionButton(
-                        key: const Key('add_income'),
-                        icon: Icons.south_west,
-                        label: 'Add income',
-                        onTap: () => MoneyMovementSheet.show(
-                            context, const MoneyMovementSheet.income()),
-                      ),
+                MoneyText(usdTotal, style: DT.hero, color: usdTotal < 0 ? DT.danger : DT.text),
+                const SizedBox(height: 18),
+                Row(children: [
+                  Expanded(
+                    child: GhostButton(
+                      buttonKey: const Key('add_income'),
+                      icon: Icons.south_west_rounded,
+                      label: 'Income',
+                      color: DT.lime,
+                      onPressed: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _actionButton(
-                        key: const Key('transfer'),
-                        icon: Icons.swap_horiz,
-                        label: 'Transfer',
-                        onTap: () => MoneyMovementSheet.show(
-                            context, const MoneyMovementSheet.transfer()),
-                      ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: GhostButton(
+                      buttonKey: const Key('transfer'),
+                      icon: Icons.swap_horiz_rounded,
+                      label: 'Transfer',
+                      color: DT.sky,
+                      onPressed: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ]),
+              ]),
             ),
-          ),
-          const SizedBox(height: 20),
-          for (final a in accounts) _WalletCard(wallet: a),
-        ],
+            const SizedBox(height: 24),
+            const SectionHeader('Your wallets'),
+            for (final a in accounts) ...[_WalletCard(wallet: a), const SizedBox(height: 10)],
+            _AddWalletTile(onTap: () => showDialog<void>(context: context, builder: (_) => const _AddWalletDialog())),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _actionButton(
-          {required Key key,
-          required IconData icon,
-          required String label,
-          required VoidCallback onTap}) =>
-      OutlinedButton.icon(
-        key: key,
-        onPressed: onTap,
-        icon: Icon(icon, size: 18, color: AppColors.textPrimary),
-        label: Text(label,
-            style: const TextStyle(
-                color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+class _AddWalletTile extends StatelessWidget {
+  const _AddWalletTile({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        key: const Key('add_wallet'),
+        onTap: onTap,
+        child: CustomPaint(
+          painter: _DashedBorder(),
+          child: const SizedBox(
+            height: 64,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.add_rounded, color: DT.text2, size: 20),
+              SizedBox(width: 8),
+              Text('Add wallet', style: TextStyle(color: DT.text2, fontWeight: FontWeight.w600)),
+            ]),
+          ),
         ),
       );
+}
+
+class _DashedBorder extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(DT.rCard));
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = DT.stroke
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 10) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _WalletCard extends StatelessWidget {
   const _WalletCard({required this.wallet});
   final AccountWithBalance wallet;
 
-  IconData get _icon => switch (wallet.account.accountType) {
-        'cash' => Icons.payments_outlined,
-        'mobile_money' => Icons.phone_android,
-        _ => Icons.credit_card,
+  (IconData, Color) get _look => switch (wallet.account.accountType) {
+        'cash' => (Icons.payments_rounded, DT.lime),
+        'mobile_money' => (Icons.phone_iphone_rounded, DT.sky),
+        _ => (Icons.credit_card_rounded, DT.purple),
       };
 
   @override
   Widget build(BuildContext context) {
     final negative = wallet.balanceCents < 0;
-    return GestureDetector(
-      onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) => HistoryScreen(accountId: wallet.account.id))),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: negative
-                  ? AppColors.dangerRed.withValues(alpha: 0.4)
-                  : AppColors.glassBorder),
+    final (icon, color) = _look;
+    return DCard(
+      padding: const EdgeInsets.all(16),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(accountId: wallet.account.id))),
+      child: Row(children: [
+        IconTile(icon: icon, color: color, size: 44),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(wallet.account.name, style: DT.label.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 4),
+            Text(_tariffLabel(wallet.account.tariff), style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ]),
         ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: AppColors.surfaceLight,
-              child: Icon(_icon, color: AppColors.textPrimary, size: 20),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(formatMoney(wallet.balanceCents, wallet.account.currency),
+                  style: DT.bodyStrong.copyWith(fontSize: 16, color: negative ? DT.danger : DT.text)),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(wallet.account.name,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary)),
-            ),
-            Text(formatMoney(wallet.balanceCents, wallet.account.currency),
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: negative
-                        ? AppColors.dangerRed
-                        : AppColors.textPrimary)),
-          ],
+            const SizedBox(height: 4),
+            DChip(wallet.account.currency == 'ZWG' ? 'ZiG' : 'USD', color: wallet.account.currency == 'ZWG' ? DT.amber : DT.text2),
+          ]),
         ),
-      ),
+      ]),
     );
   }
+
+  static String _tariffLabel(TariffType t) => switch (t) {
+        TariffType.none => 'No fees',
+        TariffType.ecocashUsd => 'EcoCash USD tariff',
+        TariffType.ecocashZig => 'EcoCash ZiG · 2.5%',
+        TariffType.imtt2Percent => 'IMTT · 2%',
+      };
 }
 
 class _AddWalletDialog extends ConsumerStatefulWidget {
@@ -196,15 +196,13 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
         _opening.text.trim().isEmpty ? 0 : parseToCents(_opening.text.trim());
     final valid = _name.text.trim().isNotEmpty && opening != null;
     return AlertDialog(
-      title: const Text('Add wallet'),
+      title: const Text('Add wallet', style: TextStyle(fontWeight: FontWeight.w700, color: DT.text)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-                controller: _name,
-                decoration: const InputDecoration(labelText: 'Name'),
-                onChanged: (_) => setState(() {})),
+            DTextField(controller: _name, label: 'Name', onChanged: (_) => setState(() {})),
+            const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               initialValue: _type,
               decoration: const InputDecoration(labelText: 'Type'),
@@ -242,11 +240,12 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
               ],
               onChanged: (v) => setState(() => _currency = v ?? 'USD'),
             ),
-            TextField(
+            const SizedBox(height: 10),
+            DTextField(
               controller: _opening,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Balance now'),
+              label: 'Balance now',
+              prefix: r'$ ',
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
             ),
           ],
@@ -255,8 +254,9 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: const Text('Cancel', style: TextStyle(color: DT.text2))),
         ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: DT.lime, foregroundColor: DT.onLime, shape: const StadiumBorder()),
           onPressed: valid
               ? () async {
                   await ref.read(accountRepositoryProvider).create(Account(
