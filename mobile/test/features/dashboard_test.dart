@@ -5,6 +5,7 @@ import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/data/wishlist_repository.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/features/dashboard/presentation/screens/today_dashboard_screen.dart';
+import 'package:dalafin/features/wishlist/presentation/screens/wishlist_screen.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_db.dart';
 
@@ -46,13 +47,12 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('spent_today'))).data, r'$10.25');
   });
 
-  testWidgets('wallet_balances_and_impulses_avoided', (tester) async {
+  testWidgets('impulses_avoided_chip', (tester) async {
     final h = await setup(tester);
     final wl = WishlistRepository(h.db);
     await wl.add(WishlistItem(id: 'a', name: 'Shoes', priceCents: 4000, cooldownDays: 14, addedAt: DateTime(2026, 11, 1)));
     await wl.setStatus('a', 'let_go', DateTime(2026, 11, 5));
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    expect(find.text(r'$50.00'), findsOneWidget);
     expect(find.text('1 impulses avoided'), findsOneWidget);
   });
 
@@ -66,5 +66,39 @@ void main() {
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('spent_today'))).data, r'$5.00');
+  });
+
+  testWidgets('over_budget_shows_over_badge', (tester) async {
+    final h = await setup(tester);
+    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 1500, at: DateTime(2026, 11, 9, 9)));
+    await TransactionRepository(h.db).add(testTxn('t', TxnType.expense, 'cash', amount: 2000, at: DateTime(2026, 11, 10, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(find.descendant(of: find.byKey(const Key('over_badge')), matching: find.textContaining(r'Over by $5.00')),
+        findsOneWidget);
+  });
+
+  testWidgets('hero_shows_left_today', (tester) async {
+    final h = await setup(tester);
+    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 1500, at: DateTime(2026, 11, 9, 9)));
+    await TransactionRepository(h.db).add(testTxn('t', TxnType.expense, 'cash', amount: 400, at: DateTime(2026, 11, 10, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(tester.widget<Text>(find.descendant(of: find.byKey(const Key('hero_left')), matching: find.byType(Text))).data,
+        r'$11.00');
+  });
+
+  testWidgets('quick_action_icebox_opens_wishlist', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    await tester.tap(find.byKey(const Key('qa_icebox')));
+    await tester.pumpAndSettle();
+    expect(find.byType(WishlistScreen), findsOneWidget);
+  });
+
+  testWidgets('large_available_fits', (tester) async {
+    final h = await TestHarness.create(tester,
+        now: DateTime(2026, 11, 10, 12),
+        settings: BudgetSettings(monthlyIncomeCents: 9000000000, onboarded: true, startDate: DateTime(2026, 11, 10)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(tester.takeException(), isNull);
   });
 }
