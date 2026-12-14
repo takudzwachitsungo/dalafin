@@ -1,6 +1,7 @@
 // Money helpers. All amounts in the app are integer cents.
 
-final RegExp _amountPattern = RegExp(r'^\d+(\.\d{0,2})?$');
+/// Up to 12 whole digits (< $1 trillion) so cents never overflow.
+final RegExp _amountPattern = RegExp(r'^\d{1,12}(\.\d{0,2})?$');
 
 /// Parses user input like "12", "12.5", "0.05" into cents.
 /// Returns null for anything that is not a non-negative amount with at most

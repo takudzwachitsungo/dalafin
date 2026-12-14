@@ -41,6 +41,7 @@ All core behavioral mechanics have been ported and expanded into the Flutter Mob
 ## 8. Wallets, Transfers & Income 👛
 - Wallets tab with balances (computed from transactions; negative balances shown in red).
 - Transfers charge the sending wallet's tariff (editable); income credits any wallet. Neither counts as daily spending.
+- ZiG wallets track their own balance only: the daily budget, Emergency Pause and reports are in USD, and USD↔ZiG transfers wait for exchange rates in v2.
 
 ## 9. Backup & Export 💾
 - Settings → Back up shares a JSON file; Restore replaces all data after confirmation (invalid files are rejected and nothing changes).

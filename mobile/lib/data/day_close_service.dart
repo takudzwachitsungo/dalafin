@@ -73,13 +73,20 @@ class DayCloseService {
     final prevRows = await db.query('day_closes', where: 'date < ?', whereArgs: [day], orderBy: 'date DESC', limit: 1);
     var rolloverIn = prevRows.isEmpty ? 0 : DayClose.fromMap(prevRows.first).rolloverOutCents;
 
+    // A day already closed keeps the limit it was closed with; only days
+    // closing for the first time use the current settings.
+    final keptLimits = {
+      for (final r in await db.query('day_closes', columns: ['date', 'limit_cents'], where: 'date >= ?', whereArgs: [day]))
+        r['date'] as String: r['limit_cents'] as int,
+    };
+
     // Compute outside the write transaction (sqflite transactions must not
     // be interleaved with queries on the outer database handle).
     final newCloses = <DayClose>[];
     while (day.compareTo(todayKey) < 0) {
       final close = closeDay(
         date: day,
-        limitCents: dailyLimitCents(settings, DateTime.parse(day)),
+        limitCents: keptLimits[day] ?? dailyLimitCents(settings, DateTime.parse(day)),
         spentCents: await _txns.expenseSpentOn(day),
         rolloverInCents: rolloverIn,
       );

@@ -86,7 +86,24 @@ void main() {
         ],
       },
     };
+    Map<String, dynamic> withRow(String table, Map<String, Object?> Function(Map<String, dynamic>) edit) {
+      final rows = ((good['tables'] as Map)[table] as List).cast<Map<String, dynamic>>();
+      return {
+        ...good,
+        'tables': {
+          ...(good['tables'] as Map),
+          table: [edit({...rows.first}), ...rows.skip(1)],
+        },
+      };
+    }
+
     for (final input in [
+      jsonEncode(withRow('transactions', (r) => r..['amount_cents'] = 12.5)),
+      jsonEncode(withRow('transactions', (r) => r..['occurred_at'] = 'yesterday')),
+      jsonEncode(withRow('accounts', (r) => r..['opening_balance_cents'] = 'abc')),
+      jsonEncode(withRow('day_closes', (r) => r..['was_safe'] = 'yes')),
+      jsonEncode(withRow('category_limits', (r) => r..['monthly_limit_cents'] = '80')),
+      jsonEncode({...good, 'settings': {'monthly_income_cents': 'lots'}}),
       '{}',
       'not json',
       '[]',

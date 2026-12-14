@@ -63,6 +63,20 @@ class BackupService {
     if (start != null) await _closes.recomputeFrom(dayKey(start));
   }
 
+  /// Parsing each row through its model catches wrong types (SQLite would
+  /// accept them and the app would break after the data was replaced).
+  static final Map<String, void Function(Map<String, Object?>)> _rowParsers = {
+    'accounts': Account.fromMap,
+    'transactions': Txn.fromMap,
+    'wishlist_items': WishlistItem.fromMap,
+    'day_closes': DayClose.fromMap,
+    'category_limits': (r) {
+      r['category'] as String;
+      r['monthly_limit_cents'] as int;
+    },
+    'reflections': Reflection.fromMap,
+  };
+
   (BudgetSettings, Map<String, List<Map<String, Object?>>>) _validate(String json) {
     final Object? decoded;
     try {
@@ -90,6 +104,13 @@ class BackupService {
         throw BackupFormatException('This backup is incomplete (missing $t).');
       }
       data[t] = rows.cast<Map<String, dynamic>>();
+      for (final row in data[t]!) {
+        try {
+          _rowParsers[t]!(row);
+        } catch (_) {
+          throw BackupFormatException('This backup has a damaged $t entry.');
+        }
+      }
     }
     try {
       return (BudgetSettings.fromMap(rawSettings), data);

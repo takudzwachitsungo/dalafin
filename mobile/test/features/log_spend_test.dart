@@ -124,4 +124,33 @@ void main() {
     expect(back.feeCents, 5);
     expect(back.occurredAt, DateTime(2026, 11, 10, 9), reason: 'edit keeps the original time');
   });
+
+  testWidgets('wishlist_purchase_skips_pause', (tester) async {
+    final h = await setup(tester);
+    await WishlistRepository(h.db).add(WishlistItem(
+        id: 'w', name: 'Jacket', priceCents: 6000, cooldownDays: 14, addedAt: DateTime(2026, 10, 1)));
+    await h.pumpScreen(tester, const LogSpendScreen(prefillName: 'Jacket', prefillCents: 6000, fromWishlistId: 'w'));
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    expect(find.text('Emergency Pause'), findsNothing, reason: 'the icebox already made them wait');
+    expect((await WishlistRepository(h.db).list()).single.status, 'purchased');
+    expect(await balance(h), 10000 - 6000 - 185);
+  });
+
+  testWidgets('zig_wallet_shows_zig_and_skips_pause', (tester) async {
+    final h = await setup(tester);
+    await AccountRepository(h.db).create(Account(
+        id: 'zig', name: 'EcoCash ZiG', accountType: 'mobile_money', currency: 'ZWG',
+        openingBalanceCents: 100000, createdAt: DateTime(2026, 1, 3)));
+    await h.pumpScreen(tester, const LogSpendScreen());
+    await tester.tap(find.text('EcoCash ZiG'));
+    await tester.pump();
+    await typeAmount(tester, '500');
+    expect(find.text('ZiG'), findsOneWidget, reason: 'amount shown in the wallet currency');
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    expect(find.text('Emergency Pause'), findsNothing, reason: 'the \$50 threshold is a USD amount');
+    final zig = (await AccountRepository(h.db).listWithBalances()).firstWhere((a) => a.account.id == 'zig');
+    expect(zig.balanceCents, 100000 - 50000);
+  });
 }

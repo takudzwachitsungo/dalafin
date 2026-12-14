@@ -101,6 +101,19 @@ void main() {
     expect((await service.today()).streak, 2);
   });
 
+  test('recompute_keeps_historical_limits', () async {
+    await service.catchUp(); // Dec 3..12 closed at (600-150)/31 = 1451
+    await settings.save(settings.load().copyWith(monthlyIncomeCents: 300000));
+    await txns.add(testTxn('e', TxnType.expense, 'A', amount: 5000, at: DateTime(2026, 12, 5, 9)));
+    await service.recomputeFrom('2026-12-05');
+    final c = await closes();
+    expect(c.map((x) => x.limitCents).toSet(), {1451}, reason: 'closed days keep the limit they had');
+    expect(c.firstWhere((x) => x.date == '2026-12-05').wasSafe, isFalse, reason: '50.00 > 14.51 + 29.02 rollover');
+    now = DateTime(2026, 12, 14, 12);
+    await service.catchUp();
+    expect((await closes()).last.limitCents, (300000 - 15000) ~/ 31, reason: 'new settings apply to newly closed days');
+  });
+
   test('recent_closes_newest_first', () async {
     await service.catchUp();
     final recent = await service.recentCloses(3);

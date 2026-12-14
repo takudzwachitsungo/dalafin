@@ -10,7 +10,7 @@ void main() {
   });
 
   test('parse_rejects_junk', () {
-    for (final s in ['', '.', 'abc', '1.234', '-3', ' 1']) {
+    for (final s in ['', '.', 'abc', '1.234', '-3', ' 1', '99999999999999999999', '1234567890123.00']) {
       expect(parseToCents(s), isNull, reason: s);
     }
     expect(parseToCents('0'), 0);

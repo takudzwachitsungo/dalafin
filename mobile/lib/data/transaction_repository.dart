@@ -39,25 +39,28 @@ class TransactionRepository {
     return rows.map(Txn.fromMap).toList();
   }
 
-  /// Sum of expense `amount + fee` on a local calendar day (`yyyy-MM-dd`).
+  /// Sum of USD expense `amount + fee` on a local calendar day (`yyyy-MM-dd`).
+  /// The budget is in USD; ZiG wallets are excluded until v2 adds a rate.
   Future<int> expenseSpentOn(String day) async {
     final start = DateTime.parse(day);
     final end = DateTime(start.year, start.month, start.day + 1);
     final db = await _app.db;
     final rows = await db.rawQuery(
-      "SELECT COALESCE(SUM(amount_cents + fee_cents), 0) AS s FROM transactions "
-      "WHERE type = 'expense' AND occurred_at >= ? AND occurred_at < ?",
+      "SELECT COALESCE(SUM(t.amount_cents + t.fee_cents), 0) AS s FROM transactions t "
+      "JOIN accounts a ON a.id = t.account_id "
+      "WHERE t.type = 'expense' AND a.currency = 'USD' AND t.occurred_at >= ? AND t.occurred_at < ?",
       [start.toIso8601String(), end.toIso8601String()],
     );
     return rows.first['s'] as int;
   }
 
-  /// Expense totals (`amount + fee`) per category for `from <= t < to`.
+  /// USD expense totals (`amount + fee`) per category for `from <= t < to`.
   Future<Map<String, int>> expenseByCategory(DateTime from, DateTime to) async {
     final db = await _app.db;
     final rows = await db.rawQuery(
-      "SELECT COALESCE(category, 'Other') AS c, SUM(amount_cents + fee_cents) AS s FROM transactions "
-      "WHERE type = 'expense' AND occurred_at >= ? AND occurred_at < ? GROUP BY c",
+      "SELECT COALESCE(t.category, 'Other') AS c, SUM(t.amount_cents + t.fee_cents) AS s FROM transactions t "
+      "JOIN accounts a ON a.id = t.account_id "
+      "WHERE t.type = 'expense' AND a.currency = 'USD' AND t.occurred_at >= ? AND t.occurred_at < ? GROUP BY c",
       [from.toIso8601String(), to.toIso8601String()],
     );
     return {for (final r in rows) r['c'] as String: r['s'] as int};

@@ -88,7 +88,13 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
 
     final amount = parseToCents(_amount.text.trim()) ?? 0;
     final fee = _isTransfer ? parseToCents(_fee.text.trim().isEmpty ? '0' : _fee.text.trim()) : 0;
-    final valid = amount > 0 && fee != null && (!_isTransfer || (_fromId != null && _toId != null && _fromId != _toId));
+    String? currencyOf(String? id) => accounts.where((a) => a.account.id == id).firstOrNull?.account.currency;
+    // No exchange rate until v2, so transfers stay within one currency.
+    final crossCurrency = _isTransfer && _fromId != _toId && currencyOf(_fromId) != currencyOf(_toId);
+    final valid = amount > 0 &&
+        fee != null &&
+        !crossCurrency &&
+        (!_isTransfer || (_fromId != null && _toId != null && _fromId != _toId));
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
@@ -121,6 +127,12 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
                 child: Text('Choose two different wallets.', style: TextStyle(color: AppColors.dangerRed)),
+              ),
+            if (crossCurrency)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text('Transfers need two wallets in the same currency (USD↔ZiG arrives with exchange rates in v2).',
+                    style: TextStyle(color: AppColors.dangerRed)),
               ),
             _field('mm_note', _note, 'Note (optional)', money: false),
             SizedBox(

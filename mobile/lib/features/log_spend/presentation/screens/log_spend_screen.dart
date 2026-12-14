@@ -103,6 +103,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     final hoursWorked = hourlyRateCents > 0 ? amountCents / hourlyRateCents : 0.0;
     final futureValue5YrCents = (amountCents * 1.4025).round(); // 7% p.a. for 5 years
     final canSave = amountCents > 0 && account != null && !_saving;
+    // The budget, pause and purchase analysis are in USD; ZiG wallets only track balances in v1.
+    final isUsd = (account?.account.currency ?? 'USD') == 'USD';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -119,7 +121,9 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                const Text('\$', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                Text(isUsd ? '\$' : 'ZiG',
+                    style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                if (!isUsd) const SizedBox(width: 8),
                 Text(
                   _amountStr.isEmpty ? '0' : _amountStr,
                   style: TextStyle(
@@ -132,7 +136,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            if (amountCents > 0 && !_showBeforeYouBuy && income > 0)
+            if (amountCents > 0 && !_showBeforeYouBuy && income > 0 && isUsd)
               TextButton.icon(
                 onPressed: () => setState(() => _showBeforeYouBuy = true),
                 icon: const Icon(Icons.calculate_outlined, color: AppColors.infoIndigo, size: 18),
@@ -144,7 +148,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                 ),
               ),
-            if (_showBeforeYouBuy && amountCents > 0) ...[
+            if (_showBeforeYouBuy && amountCents > 0 && isUsd) ...[
               const SizedBox(height: 8),
               _beforeYouBuyCard(hoursWorked, futureValue5YrCents),
             ],
@@ -324,7 +328,10 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
   }
 
   void _onSavePressed(AccountWithBalance account, TariffResult tariff) {
+    // Edits and icebox purchases have already been thought through.
     final needsPause = widget.editing == null &&
+        widget.fromWishlistId == null &&
+        account.account.currency == 'USD' &&
         _amountCents >= emergencyPauseThresholdCents &&
         _selectedCategory != 'Bills & Utilities';
     if (needsPause) {
@@ -405,7 +412,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Logged ${formatCents(tariff.totalCents)} from ${account.account.name}'),
+      content: Text('Logged ${formatMoney(tariff.totalCents, account.account.currency)} from ${account.account.name}'),
       backgroundColor: AppColors.safeGreen,
     ));
     _finish();

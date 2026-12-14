@@ -70,6 +70,14 @@ void main() {
     expect(await txns.expenseSpentOn('2026-12-13'), 1225);
   });
 
+  test('zig_expenses_not_in_usd_spend', () async {
+    await accounts.create(testAccount('Z').copyWith(currency: 'ZWG'));
+    await txns.add(testTxn('u', TxnType.expense, 'A', amount: 1000, at: DateTime(2026, 12, 13, 9)));
+    await txns.add(testTxn('z', TxnType.expense, 'Z', amount: 50000, at: DateTime(2026, 12, 13, 9)));
+    expect(await txns.expenseSpentOn('2026-12-13'), 1000);
+    expect(await txns.expenseByCategory(DateTime(2026, 12, 1), DateTime(2027, 1, 1)), {'Food & Dining': 1000});
+  });
+
   test('in_range_and_by_category', () async {
     await txns.add(testTxn('e1', TxnType.expense, 'A', amount: 1000, fee: 25, at: DateTime(2026, 12, 1)));
     await txns.add(testTxn('e2', TxnType.expense, 'A', amount: 300, category: 'Transport', at: DateTime(2026, 12, 2)));
