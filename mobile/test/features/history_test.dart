@@ -85,6 +85,6 @@ void main() {
     await h.pumpScreen(tester, const HistoryScreen());
     await tester.tap(find.byKey(const Key('txn_move')));
     await tester.pumpAndSettle();
-    expect(find.text('Edit Transfer'), findsOneWidget);
+    expect(find.text('Edit transfer'), findsOneWidget);
   });
 }
