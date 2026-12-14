@@ -36,13 +36,15 @@ void main() {
   testWidgets('charts_handle_empty', (tester) async {
     await pumpIn(
       tester,
-      SingleChildScrollView(child: Column(children: [
-        const SpendLine(values: []),
-        const SpendLine(values: [0, 0, 0]),
-        const SpendLine(values: [500]),
-        BudgetRing(segments: const [], center: const Text('x')),
-        BudgetRing(segments: const [(DT.coral, 0)], center: const Text('y')),
-      ])),
+      const SingleChildScrollView(
+        child: Column(children: [
+          SpendLine(values: []),
+          SpendLine(values: [0, 0, 0]),
+          SpendLine(values: [500]),
+          BudgetRing(segments: [], center: Text('x')),
+          BudgetRing(segments: [(DT.coral, 0)], center: Text('y')),
+        ]),
+      ),
     );
     expect(tester.takeException(), isNull);
   });
