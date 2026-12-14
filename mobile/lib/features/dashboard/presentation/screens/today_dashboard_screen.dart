@@ -198,7 +198,7 @@ class TodayDashboardScreen extends ConsumerWidget {
     String name(String? id) => wallets.where((w) => w.account.id == id).firstOrNull?.account.name ?? 'Wallet';
     final currency = wallets.where((w) => w.account.id == t.accountId).firstOrNull?.account.currency ?? 'USD';
     final when = _when(t.occurredAt, now);
-    final open = () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()));
+    void open() => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()));
     return switch (t.type) {
       TxnType.expense => TxnRow(
           title: (t.note?.trim().isNotEmpty ?? false) ? t.note!.trim() : (t.category ?? 'Expense'),
