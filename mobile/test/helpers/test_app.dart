@@ -39,6 +39,10 @@ class TestHarness {
     return h;
   }
 
+  /// Saves [onboardedSettings] for screens that need an onboarded user.
+  Future<void> prefsSave(WidgetTester tester) =>
+      ProviderContainer(overrides: overrides).read(settingsProvider.notifier).save(onboardedSettings());
+
   /// Settings of an onboarded user starting on the harness's date.
   BudgetSettings onboardedSettings({int income = 60000, int fixed = 15000}) => BudgetSettings(
       monthlyIncomeCents: income,
