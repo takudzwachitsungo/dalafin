@@ -1,285 +1,269 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/money/money.dart';
+import '../../../../core/providers.dart';
+import '../../../../core/ui/kit.dart';
+import '../../../../domain/budget_engine.dart';
+import '../../../../domain/reports_engine.dart';
+import '../../../log_spend/presentation/screens/log_spend_screen.dart';
 
-class TrendsReportsScreen extends StatefulWidget {
+enum ReportPeriod { week, month }
+
+class ReportData {
+  const ReportData(this.wins, this.heat, this.categories, {required this.budgetSoFarCents});
+  final WeeklyWins wins;
+  final List<(String, HeatStatus)> heat; // oldest first
+  final List<CategoryProgress> categories;
+
+  /// Daily limit × days in the period so far (the ring's "of $X").
+  final int budgetSoFarCents;
+
+  int get spentCents => categories.fold(0, (a, c) => a + c.spentCents);
+}
+
+final reportPeriodProvider = StateProvider<ReportPeriod>((ref) => ReportPeriod.month);
+
+final reportProvider = FutureProvider.family<ReportData, ReportPeriod>((ref, period) async {
+  ref.watch(dataVersionProvider);
+  await ref.watch(todayBudgetProvider.future); // closes missed days first
+  final now = ref.watch(clockProvider)();
+  final today = DateTime(now.year, now.month, now.day);
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  final from = period == ReportPeriod.month ? DateTime(now.year, now.month) : DateTime(now.year, now.month, now.day - 6);
+  // The budget only accrues from the day the user started, not from before onboarding.
+  final start = ref.watch(settingsProvider).startDate;
+  final budgetFrom = start != null && DateTime(start.year, start.month, start.day).isAfter(from)
+      ? DateTime(start.year, start.month, start.day)
+      : from;
+  final days = tomorrow.difference(budgetFrom).inDays.clamp(0, 31);
+  final closes = await ref.watch(dayCloseServiceProvider).recentCloses(30);
+  final items = await ref.watch(wishlistRepositoryProvider).list();
+  final txns = ref.watch(transactionRepositoryProvider);
+  final spent = {
+    for (final c in expenseCategories) c: 0,
+    ...await txns.expenseByCategory(from, tomorrow),
+  };
+  final limits = period == ReportPeriod.month ? await txns.getCategoryLimits() : const <String, int>{};
+  return ReportData(
+    weeklyWins(last14NewestFirst: closes.take(14).toList(), items: items, now: now),
+    heatMap(closes.reversed.toList()),
+    categoryProgress(spent, limits),
+    budgetSoFarCents: dailyLimitCents(ref.watch(settingsProvider), today) * days,
+  );
+});
+
+class TrendsReportsScreen extends ConsumerWidget {
   const TrendsReportsScreen({super.key});
 
   @override
-  State<TrendsReportsScreen> createState() => _TrendsReportsScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final period = ref.watch(reportPeriodProvider);
+    final data = ref.watch(reportProvider(period)).valueOrNull;
+    return Scaffold(
+      backgroundColor: DT.bg,
+      body: SafeArea(
+        bottom: false,
+        child: data == null
+            ? const Center(child: CircularProgressIndicator(color: DT.lime))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+                children: [
+                  const Text('Budget', style: DT.title),
+                  const SizedBox(height: 16),
+                  SegmentedPills(
+                    keyPrefix: 'period',
+                    options: const ['Week', 'Month'],
+                    selected: period.index,
+                    onChanged: (i) => ref.read(reportPeriodProvider.notifier).state = ReportPeriod.values[i],
+                  ),
+                  const SizedBox(height: 24),
+                  Center(child: _ring(data)),
+                  const SizedBox(height: 24),
+                  DCard(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    child: Column(children: [
+                      for (final c in data.categories)
+                        CategoryBar(
+                          category: c.category,
+                          spentCents: c.spentCents,
+                          limitCents: c.limitCents,
+                          maxCents: data.categories.first.spentCents,
+                          onTap: period == ReportPeriod.month ? () => _editLimit(context, ref, c) : null,
+                        ),
+                    ]),
+                  ),
+                  if (period == ReportPeriod.month)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8, left: 4),
+                      child: Text('Tap a category to set a monthly limit.', style: DT.caption),
+                    ),
+                  const SizedBox(height: 24),
+                  const SectionHeader('Last 7 days'),
+                  _winsCard(data.wins),
+                  const SizedBox(height: 24),
+                  const SectionHeader('30-day pattern'),
+                  DCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      HeatGrid(days: data.heat),
+                      const SizedBox(height: 14),
+                      const Wrap(spacing: 14, runSpacing: 6, children: [
+                        _Legend(color: DT.lime, label: 'Under'),
+                        _Legend(color: DT.amber, label: 'Close'),
+                        _Legend(color: DT.danger, label: 'Over'),
+                      ]),
+                    ]),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _ring(ReportData data) {
+    final spent = data.spentCents;
+    final budget = data.budgetSoFarCents;
+    final percent = budget <= 0 ? 0 : (spent * 100 / budget).round();
+    final onTrack = spent <= budget;
+    return BudgetRing(
+      size: 220,
+      segments: [for (final c in data.categories) (DT.categoryColor(c.category), c.spentCents)],
+      center: spent == 0
+          ? const Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.donut_large_rounded, color: DT.text3, size: 28),
+              SizedBox(height: 6),
+              Text('No spending yet', style: DT.caption, textAlign: TextAlign.center),
+            ])
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Spent of ${formatCents(budget)}', style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              KeyedSubtree(key: const Key('ring_total'), child: MoneyText(spent, style: DT.hero.copyWith(fontSize: 32))),
+              const SizedBox(height: 8),
+              DChip('$percent% · ${onTrack ? 'on track' : 'over'}', color: onTrack ? DT.lime : DT.danger),
+            ]),
+    );
+  }
+
+  Widget _winsCard(WeeklyWins w) {
+    final change = w.percentChange;
+    return DCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('Spent this week', style: DT.caption)),
+          if (change != null)
+            DChip(
+              change <= 0 ? '▼ ${change.abs()}% vs last week' : '▲ $change% vs last week',
+              color: change <= 0 ? DT.lime : DT.coral,
+            ),
+        ]),
+        const SizedBox(height: 4),
+        MoneyText(w.spentThisWeekCents, style: DT.cardNumber),
+        const SizedBox(height: 18),
+        Row(children: [
+          _Stat(label: 'Safe days', value: '${w.safeDays} / 7'),
+          _Stat(label: 'Impulses blocked', value: '${w.impulsesResisted}'),
+          _Stat(label: 'Saved', value: formatCents(w.savedCents)),
+        ]),
+      ]),
+    );
+  }
+
+  Future<void> _editLimit(BuildContext context, WidgetRef ref, CategoryProgress progress) async {
+    final cents = await showDialog<int>(
+      context: context,
+      builder: (_) => _LimitDialog(category: progress.category, current: progress.limitCents),
+    );
+    if (cents == null) return;
+    await ref.read(transactionRepositoryProvider).setCategoryLimit(progress.category, cents);
+    ref.read(dataVersionProvider.notifier).state++;
+  }
 }
 
-class _TrendsReportsScreenState extends State<TrendsReportsScreen> {
-  String _selectedPeriod = 'weekly';
+class _LimitDialog extends StatefulWidget {
+  const _LimitDialog({required this.category, this.current});
+  final String category;
+  final int? current;
+
+  @override
+  State<_LimitDialog> createState() => _LimitDialogState();
+}
+
+class _LimitDialogState extends State<_LimitDialog> {
+  late final _field = TextEditingController(
+      text: widget.current == null ? '' : '${widget.current! ~/ 100}.${(widget.current! % 100).toString().padLeft(2, '0')}');
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text("Weekly Report", style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text("Last 7 days", style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-            const SizedBox(height: 16),
-
-            // 1. WEEKLY WINS SUMMARY CARD
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF059669), Color(0xFF2563EB)],
-                ),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.emoji_events, color: Colors.amber, size: 24),
-                      SizedBox(width: 8),
-                      Text("Weekly Wins 🎉", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-                    ],
-                  ),
-                  SizedBox(height: 12),
-                  Text("Saved 18% more this week compared to last week!", style: TextStyle(color: Colors.white70, fontSize: 14)),
-                  SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _WinStatItem(label: "Safe Days", value: "6 / 7"),
-                      _WinStatItem(label: "Impulses Blocked", value: "3"),
-                      _WinStatItem(label: "Saved", value: "\$24.50"),
-                    ],
-                  )
-                ],
-              ),
+    final text = _field.text.trim();
+    final cents = text.isEmpty ? 0 : parseToCents(text);
+    return Dialog(
+      backgroundColor: DT.surfaceHigh,
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          IconTile(icon: DT.categoryIcon(widget.category), color: DT.categoryColor(widget.category), size: 44),
+          const SizedBox(height: 12),
+          Text('${widget.category} limit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
+          const SizedBox(height: 4),
+          const Text('Monthly. Leave empty to remove.', style: DT.caption),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('limit_field'),
+            controller: _field,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: DT.cardNumber.copyWith(fontSize: 22),
+            cursorColor: DT.lime,
+            decoration: InputDecoration(
+              prefixText: r'$ ',
+              prefixStyle: DT.cardNumber.copyWith(fontSize: 22, color: DT.text2),
+              filled: true,
+              fillColor: DT.surface,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(DT.rSmall), borderSide: BorderSide.none),
             ),
-
-            const SizedBox(height: 24),
-
-            // 2. 30-DAY SPENDING HEAT MAP
-            const Text("30-Day Spending Pattern", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.glassBorder),
-              ),
-              child: Column(
-                children: [
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 7,
-                      crossAxisSpacing: 6,
-                      mainAxisSpacing: 6,
-                    ),
-                    itemCount: 30,
-                    itemBuilder: (ctx, index) {
-                      Color tileColor = AppColors.safeGreen.withValues(alpha: 0.3);
-                      if (index == 4 || index == 12 || index == 21) {
-                        tileColor = AppColors.dangerRed.withValues(alpha: 0.8);
-                      } else if (index == 8 || index == 19) {
-                        tileColor = AppColors.warningOrange.withValues(alpha: 0.7);
-                      }
-
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: tileColor,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          "${index + 1}",
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _LegendItem(color: AppColors.safeGreen, label: "Under Cap"),
-                      _LegendItem(color: AppColors.warningOrange, label: "80-100% Cap"),
-                      _LegendItem(color: AppColors.dangerRed, label: "Over Cap"),
-                    ],
-                  )
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // 3. CATEGORY SPENDING LIMITS
-            const Text("Category Limits", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-            const SizedBox(height: 12),
-            _buildCategoryLimitItem("Food & Dining", 120.00, 180.00, AppColors.safeGreen),
-            _buildCategoryLimitItem("Entertainment", 45.00, 50.00, AppColors.warningOrange),
-            _buildCategoryLimitItem("Shopping", 85.00, 80.00, AppColors.dangerRed),
-
-            const SizedBox(height: 24),
-
-            // 4. EXCEL REPORT EXPORTER (MATCHING REACT UI)
-            const Text("Export Reports", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.safeBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.safeGreen.withValues(alpha: 0.3)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.file_download_outlined, color: AppColors.safeGreen, size: 24),
-                      SizedBox(width: 10),
-                      Text("Download Excel Report", style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const Text("Get a formatted spreadsheet with income, expenses, and insights", style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                  const SizedBox(height: 16),
-                  const Text("Report Period", style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary, fontSize: 13)),
-                  const SizedBox(height: 8),
-                  GridView.count(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisCount: 2,
-                    childAspectRatio: 3.2,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    children: ['weekly', 'monthly', 'quarterly', 'yearly'].map((period) {
-                      final isSelected = _selectedPeriod == period;
-                      return InkWell(
-                        onTap: () => setState(() => _selectedPeriod = period),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: isSelected ? AppColors.safeGreen : AppColors.surface,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isSelected ? AppColors.safeGreen : AppColors.glassBorder),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            period.toUpperCase(),
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : AppColors.textPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text("Exporting ${_selectedPeriod.toUpperCase()} Excel Report... 📊"),
-                            backgroundColor: AppColors.safeGreen,
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.download, color: Colors.white),
-                      label: Text("Download ${_selectedPeriod.toUpperCase()} Report", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.safeGreen,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  )
-                ],
-              ),
-            )
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryLimitItem(String name, double spent, double limit, Color color) {
-    final progress = (spent / limit).clamp(0.0, 1.0);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-              Text("\$${spent.toStringAsFixed(0)} / \$${limit.toStringAsFixed(0)}", style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-            ],
           ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: AppColors.surfaceLight,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
-          )
-        ],
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(child: GhostButton(label: 'Cancel', color: DT.text2, onPressed: () => Navigator.pop(context))),
+            const SizedBox(width: 10),
+            Expanded(child: PrimaryButton(label: 'Save', onPressed: cents == null ? null : () => Navigator.pop(context, cents))),
+          ]),
+        ]),
       ),
     );
   }
 }
 
-class _WinStatItem extends StatelessWidget {
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value});
   final String label;
   final String value;
-  const _WinStatItem({required this.label, required this.value});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-        const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: DT.bodyStrong.copyWith(fontSize: 18))),
+          const SizedBox(height: 2),
+          Text(label, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ]),
+      );
 }
 
-class _LegendItem extends StatelessWidget {
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
   final Color color;
   final String label;
-  const _LegendItem({required this.color, required this.label});
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
-      ],
-    );
-  }
+        Text(label, style: DT.caption),
+      ]);
 }

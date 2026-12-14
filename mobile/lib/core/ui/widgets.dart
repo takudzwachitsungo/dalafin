@@ -1,0 +1,617 @@
+import 'package:flutter/material.dart';
+import '../money/money.dart';
+import 'tokens.dart';
+
+/// Dark surface card with a hairline border.
+class DCard extends StatelessWidget {
+  const DCard({super.key, required this.child, this.padding = const EdgeInsets.all(20), this.onTap, this.color});
+  final Widget child;
+  final EdgeInsets padding;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(DT.rCard);
+    return Material(
+      color: color ?? DT.surface,
+      shape: RoundedRectangleBorder(borderRadius: radius, side: const BorderSide(color: DT.stroke)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+    );
+  }
+}
+
+/// The one lime card per screen.
+class HeroCard extends StatelessWidget {
+  const HeroCard({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(22, 20, 22, 20)});
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(DT.rHero),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFD6F76A), DT.lime, Color(0xFFB4E03A)],
+          ),
+        ),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: DT.onLime),
+          child: IconTheme.merge(
+              data: const IconThemeData(color: DT.onLime), child: Padding(padding: padding, child: child)),
+        ),
+      );
+}
+
+/// Money in the app's style; shrinks to fit rather than overflowing.
+class MoneyText extends StatelessWidget {
+  const MoneyText(this.cents, {super.key, this.currency = 'USD', this.style, this.signed = false, this.color});
+  final int cents;
+  final String currency;
+  final TextStyle? style;
+  final bool signed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = formatMoney(cents, currency);
+    final shown = signed && cents > 0 ? '+$text' : text;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(shown, maxLines: 1, style: (style ?? DT.cardNumber).copyWith(color: color)),
+    );
+  }
+}
+
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.title, {super.key, this.action, this.onAction, this.actionKey});
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+  final Key? actionKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(children: [
+          Expanded(child: Text(title, style: DT.label.copyWith(fontSize: 15))),
+          if (action != null)
+            GestureDetector(
+              key: actionKey,
+              behavior: HitTestBehavior.opaque,
+              onTap: onAction,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(action!, style: DT.caption.copyWith(color: DT.lime, fontWeight: FontWeight.w600)),
+              ),
+            ),
+        ]),
+      );
+}
+
+class PillNavItem {
+  const PillNavItem(this.icon, this.label);
+  final IconData icon;
+  final String label;
+}
+
+/// Floating pill tab bar plus a separate round lime "+" button.
+class PillNav extends StatelessWidget {
+  const PillNav({super.key, required this.index, required this.items, required this.onTap, required this.onAdd});
+  final int index;
+  final List<PillNavItem> items;
+  final ValueChanged<int> onTap;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    // The bar's size is fixed by design; a large system font would only push it off screen.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.0,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: DT.surfaceHigh.withValues(alpha: 0.96),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: DT.stroke),
+                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8))],
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < items.length; i++) i == index ? Flexible(child: _item(i)) : _item(i),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Semantics(
+            button: true,
+            label: 'Log spend',
+            child: GestureDetector(
+              key: const Key('nav_add'),
+              onTap: onAdd,
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: DT.lime,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: Color(0x55C8F04B), blurRadius: 20, offset: Offset(0, 6))],
+                ),
+                child: const Icon(Icons.add_rounded, color: DT.onLime, size: 30),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _item(int i) {
+    final item = items[i];
+    final active = i == index;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: item.label,
+      child: GestureDetector(
+        key: Key('nav_${item.label.toLowerCase()}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTap(i),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          height: 44,
+          padding: EdgeInsets.symmetric(horizontal: active ? 14 : 12),
+          decoration:
+              BoxDecoration(color: active ? DT.lime : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(item.icon, size: 20, color: active ? DT.onLime : DT.text2),
+            if (active) ...[
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: DT.onLime, fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Round dark tile with a coloured icon and a caption underneath.
+class ActionButton extends StatelessWidget {
+  const ActionButton({super.key, required this.icon, required this.label, required this.color, required this.onTap});
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: DT.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: DT.stroke),
+            ),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          const SizedBox(height: 8),
+          Text(label, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ]),
+      );
+}
+
+class SegmentedPills extends StatelessWidget {
+  const SegmentedPills(
+      {super.key, required this.options, required this.selected, required this.onChanged, this.keyPrefix});
+  final List<String> options;
+  final int selected;
+  final ValueChanged<int> onChanged;
+  final String? keyPrefix;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: DT.surface,
+          borderRadius: BorderRadius.circular(DT.rSmall),
+          border: Border.all(color: DT.stroke),
+        ),
+        child: Row(children: [
+          for (var i = 0; i < options.length; i++)
+            Expanded(
+              child: GestureDetector(
+                key: keyPrefix == null ? null : Key('${keyPrefix}_${options[i].toLowerCase()}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    color: i == selected ? DT.surfaceHigh : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(options[i],
+                      style: DT.caption.copyWith(
+                          color: i == selected ? DT.text : DT.text2,
+                          fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500)),
+                ),
+              ),
+            ),
+        ]),
+      );
+}
+
+class PrimaryButton extends StatelessWidget {
+  const PrimaryButton(
+      {super.key,
+      this.buttonKey,
+      required this.label,
+      this.onPressed,
+      this.icon,
+      this.color = DT.lime,
+      this.foreground = DT.onLime});
+
+  /// Key placed on the inner [ElevatedButton] (tests read its `onPressed`).
+  final Key? buttonKey;
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final Color color;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: ElevatedButton(
+        key: buttonKey,
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          elevation: 0,
+          backgroundColor: color,
+          foregroundColor: foreground,
+          disabledBackgroundColor: DT.surfaceHigh,
+          disabledForegroundColor: DT.text3,
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 20, color: enabled ? foreground : DT.text3), const SizedBox(width: 8)],
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+        ]),
+      ),
+    );
+  }
+}
+
+class GhostButton extends StatelessWidget {
+  const GhostButton({super.key, this.buttonKey, required this.label, this.icon, this.onPressed, this.color = DT.text});
+
+  /// Key placed on the inner [TextButton].
+  final Key? buttonKey;
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 50,
+        child: TextButton(
+          key: buttonKey,
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            backgroundColor: DT.surfaceHigh,
+            foregroundColor: color,
+            disabledForegroundColor: DT.text3,
+            shape: const StadiumBorder(side: BorderSide(color: DT.stroke)),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+          ]),
+        ),
+      );
+}
+
+class DTextField extends StatelessWidget {
+  const DTextField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.prefix,
+    this.keyboardType,
+    this.onChanged,
+    this.maxLines = 1,
+    this.hint,
+    this.autofocus = false,
+  });
+  final TextEditingController controller;
+  final String label;
+  final String? prefix;
+  final String? hint;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
+  final int maxLines;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: controller,
+        onChanged: onChanged,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        autofocus: autofocus,
+        style: DT.body.copyWith(fontSize: 15),
+        cursorColor: DT.lime,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixText: prefix,
+          prefixStyle: DT.body.copyWith(color: DT.text2),
+          labelStyle: DT.caption,
+          floatingLabelStyle: DT.caption.copyWith(color: DT.lime),
+          hintStyle: DT.body.copyWith(color: DT.text3),
+          filled: true,
+          fillColor: DT.surfaceHigh,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(DT.rSmall), borderSide: BorderSide.none),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(DT.rSmall),
+            borderSide: const BorderSide(color: DT.lime, width: 1.2),
+          ),
+        ),
+      );
+}
+
+/// Dark rounded bottom sheet with a grab handle; scrolls above the keyboard.
+Future<T?> showDSheet<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: DT.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(DT.rHero))),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: 10),
+          Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: DT.stroke, borderRadius: BorderRadius.circular(2))),
+          Flexible(child: child),
+        ]),
+      ),
+    );
+
+/// Small rounded icon tile tinted with [color].
+class IconTile extends StatelessWidget {
+  const IconTile({super.key, required this.icon, required this.color, this.size = 40});
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration:
+            BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(size * 0.32)),
+        child: Icon(icon, color: color, size: size * 0.5),
+      );
+}
+
+/// Category row: icon tile, name, amount, thin progress bar.
+class CategoryBar extends StatelessWidget {
+  const CategoryBar(
+      {super.key, required this.category, required this.spentCents, this.limitCents, this.maxCents, this.onTap});
+  final String category;
+  final int spentCents;
+  final int? limitCents;
+  final int? maxCents;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = DT.categoryColor(category);
+    final over = limitCents != null && spentCents > limitCents!;
+    final denom = limitCents ?? maxCents ?? spentCents;
+    final fraction = denom <= 0 ? 0.0 : (spentCents / denom).clamp(0.0, 1.0);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          IconTile(icon: DT.categoryIcon(category), color: color, size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(category, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                const SizedBox(width: 8),
+                Text(
+                  limitCents == null
+                      ? formatCents(spentCents)
+                      : '${formatCents(spentCents)} / ${formatCents(limitCents!)}',
+                  style: DT.bodyStrong.copyWith(fontSize: 13, color: over ? DT.danger : DT.text),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: SizedBox(
+                  height: 6,
+                  child: Stack(children: [
+                    const Positioned.fill(child: ColoredBox(color: DT.surfaceHigh)),
+                    FractionallySizedBox(
+                      widthFactor: fraction,
+                      child: DecoratedBox(
+                        key: const Key('category_bar_fill'),
+                        decoration:
+                            BoxDecoration(color: over ? DT.danger : color, borderRadius: BorderRadius.circular(3)),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A transaction row: icon tile, title, caption, signed amount.
+class TxnRow extends StatelessWidget {
+  const TxnRow({
+    super.key,
+    required this.title,
+    required this.caption,
+    required this.cents,
+    required this.currency,
+    required this.isIncome,
+    this.color = DT.text2,
+    this.icon = Icons.receipt_rounded,
+    this.onTap,
+  });
+  final String title;
+  final String caption;
+  final int cents;
+  final String currency;
+  final bool isIncome;
+  final Color color;
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = formatMoney(cents, currency);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(DT.rSmall),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          IconTile(icon: icon, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text(caption, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Text(isIncome ? '+$amount' : '−$amount', style: DT.bodyStrong.copyWith(color: isIncome ? DT.lime : DT.text)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Small rounded label chip.
+class DChip extends StatelessWidget {
+  const DChip(this.text, {super.key, this.color = DT.text2, this.background, this.icon});
+  final String text;
+  final Color color;
+  final Color? background;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration:
+            BoxDecoration(color: background ?? color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 13, color: color), const SizedBox(width: 4)],
+          Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      );
+}
+
+/// Round icon button on a dark tile (headers: settings, close, add).
+class RoundIconButton extends StatelessWidget {
+  const RoundIconButton({super.key, required this.icon, required this.onPressed, this.tooltip});
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip ?? '',
+        child: Material(
+          color: DT.surface,
+          shape: const CircleBorder(side: BorderSide(color: DT.stroke)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 20, color: DT.text)),
+          ),
+        ),
+      );
+}
+
+/// Selectable pill (wallet/category pickers).
+class SelectPill extends StatelessWidget {
+  const SelectPill(
+      {super.key, required this.label, required this.selected, required this.onTap, this.icon, this.color = DT.lime});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? color.withValues(alpha: 0.16) : DT.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: selected ? color : DT.stroke, width: selected ? 1.4 : 1),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 16, color: selected ? color : DT.text2), const SizedBox(width: 6)],
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DT.caption
+                      .copyWith(color: selected ? DT.text : DT.text2, fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
+          ]),
+        ),
+      );
+}

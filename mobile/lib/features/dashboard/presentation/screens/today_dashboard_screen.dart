@@ -1,551 +1,370 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/storage/app_database.dart';
-import '../../../../core/storage/preferences_helper.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/money/money.dart';
+import '../../../../core/providers.dart';
+import '../../../../core/ui/kit.dart';
 import '../../../../core/utils/spend_velocity_tracker.dart';
+import '../../../../data/day_close_service.dart';
+import '../../../../domain/models.dart';
+import '../../../history/history_screen.dart';
 import '../../../reflections/presentation/screens/nightly_reflection_dialog.dart';
+import '../../../settings/settings_screen.dart';
+import '../../../wallets/money_movement_sheet.dart';
+import '../../../wishlist/presentation/screens/wishlist_screen.dart';
 
-class TodayDashboardScreen extends StatefulWidget {
+/// Today's expenses, newest first.
+final todayExpensesProvider = FutureProvider<List<Txn>>((ref) async {
+  ref.watch(dataVersionProvider);
+  final now = ref.watch(clockProvider)();
+  final start = DateTime(now.year, now.month, now.day);
+  final txns =
+      await ref.watch(transactionRepositoryProvider).inRange(start, DateTime(now.year, now.month, now.day + 1));
+  return txns.where((t) => t.type == TxnType.expense).toList();
+});
+
+/// Wishlist items the user let go of in the last 30 days.
+final impulsesAvoidedProvider = Provider<int>((ref) {
+  final now = ref.watch(clockProvider)();
+  final since = now.subtract(const Duration(days: 30));
+  final items = ref.watch(wishlistProvider).valueOrNull ?? const <WishlistItem>[];
+  return items.where((i) => i.status == 'let_go' && i.resolvedAt != null && i.resolvedAt!.isAfter(since)).length;
+});
+
+/// Spend for each of the last 7 days, oldest first; today last.
+final weekSpendProvider = FutureProvider<List<int>>((ref) async {
+  final now = ref.watch(clockProvider)();
+  final budget = await ref.watch(todayBudgetProvider.future);
+  final closes = await ref.watch(dayCloseServiceProvider).recentCloses(7);
+  final byDate = {for (final c in closes) c.date: c.spentCents};
+  return [
+    for (var i = 6; i >= 1; i--) byDate[dayKey(DateTime(now.year, now.month, now.day - i))] ?? 0,
+    budget.spentCents,
+  ];
+});
+
+/// The five most recent transactions of any kind (last 30 days).
+final recentTxnsProvider = FutureProvider<List<Txn>>((ref) async {
+  ref.watch(dataVersionProvider);
+  final now = ref.watch(clockProvider)();
+  final txns = await ref
+      .watch(transactionRepositoryProvider)
+      .inRange(DateTime(now.year, now.month, now.day - 30), DateTime(now.year, now.month, now.day + 1));
+  return txns.take(5).toList();
+});
+
+class TodayDashboardScreen extends ConsumerWidget {
+  const TodayDashboardScreen({super.key, required this.onLogSpendPressed});
   final VoidCallback onLogSpendPressed;
 
-  const TodayDashboardScreen({super.key, required this.onLogSpendPressed});
-
   @override
-  State<TodayDashboardScreen> createState() => _TodayDashboardScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final budget = ref.watch(todayBudgetProvider).valueOrNull;
+    if (budget == null) {
+      return const Scaffold(backgroundColor: DT.bg, body: Center(child: CircularProgressIndicator(color: DT.lime)));
+    }
+    final now = ref.watch(clockProvider)();
+    final week = ref.watch(weekSpendProvider).valueOrNull ?? const <int>[];
+    final recent = ref.watch(recentTxnsProvider).valueOrNull ?? const <Txn>[];
+    final wallets = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
+    final impulsesAvoided = ref.watch(impulsesAvoidedProvider);
+    final warning = SpendVelocityTracker.evaluateVelocity(
+      todaySpent: centsToDouble(budget.spentCents),
+      availableDailyCap: centsToDouble(budget.availableCents),
+      nowTime: now,
+    )['warningMessage'] as String?;
+
+    return Scaffold(
+      backgroundColor: DT.bg,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: DT.lime,
+          backgroundColor: DT.surface,
+          onRefresh: () async => ref.read(dataVersionProvider.notifier).state++,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
+            children: [
+              _header(context, now),
+              const SizedBox(height: 20),
+              _BudgetHero(budget: budget),
+              if (warning != null) ...[const SizedBox(height: 12), _PaceWarning(warning)],
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                DChip('${budget.streak} day streak', icon: Icons.local_fire_department_rounded, color: DT.amber),
+                DChip('$impulsesAvoided impulses avoided', icon: Icons.ac_unit_rounded, color: DT.sky),
+              ]),
+              const SizedBox(height: 24),
+              _quickActions(context),
+              const SizedBox(height: 24),
+              _spendingCard(week),
+              const SizedBox(height: 24),
+              SectionHeader(
+                'Recent',
+                action: 'See all',
+                actionKey: const Key('see_all_history'),
+                onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
+              ),
+              if (recent.isEmpty)
+                const DCard(child: Text('Nothing logged yet. Tap + to log your first expense.', style: DT.caption))
+              else
+                DCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Column(children: [for (final t in recent) _row(context, t, wallets, now)]),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, DateTime now) {
+    final greeting = now.hour < 12 ? 'Good morning' : (now.hour < 17 ? 'Good afternoon' : 'Good evening');
+    return Row(children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(DateFormat('EEEE, d MMMM').format(now), style: DT.caption),
+          const SizedBox(height: 2),
+          Text(greeting, style: DT.title.copyWith(fontSize: 22)),
+        ]),
+      ),
+      RoundIconButton(
+        icon: Icons.nightlight_round,
+        tooltip: 'Nightly reflection',
+        onPressed: () => showDialog(context: context, builder: (_) => const NightlyReflectionDialog()),
+      ),
+      const SizedBox(width: 8),
+      RoundIconButton(
+        key: const Key('open_settings'),
+        icon: Icons.tune_rounded,
+        tooltip: 'Settings',
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+      ),
+    ]);
+  }
+
+  Widget _quickActions(BuildContext context) => Row(
+        children: [
+          for (final b in _actionButtons(context)) Expanded(child: b),
+        ],
+      );
+
+  List<Widget> _actionButtons(BuildContext context) => [
+        ActionButton(
+          key: const Key('qa_transfer'),
+          icon: Icons.swap_horiz_rounded,
+          label: 'Transfer',
+          color: DT.sky,
+          onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
+        ),
+        ActionButton(
+          key: const Key('qa_income'),
+          icon: Icons.south_west_rounded,
+          label: 'Income',
+          color: DT.lime,
+          onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
+        ),
+        ActionButton(
+          key: const Key('qa_log'),
+          icon: Icons.north_east_rounded,
+          label: 'Spend',
+          color: DT.coral,
+          onTap: onLogSpendPressed,
+        ),
+        ActionButton(
+          key: const Key('qa_icebox'),
+          icon: Icons.ac_unit_rounded,
+          label: 'Icebox',
+          color: DT.purple,
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WishlistScreen())),
+        ),
+      ];
+
+  Widget _spendingCard(List<int> week) {
+    final total = week.fold<int>(0, (a, b) => a + b);
+    return DCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('Spending · last 7 days', style: DT.caption)),
+          DChip('${week.where((v) => v > 0).length} active days', color: DT.purple),
+        ]),
+        const SizedBox(height: 6),
+        MoneyText(total, style: DT.cardNumber),
+        const SizedBox(height: 12),
+        SpendLine(values: week, height: 110),
+      ]),
+    );
+  }
+
+  Widget _row(BuildContext context, Txn t, List<AccountWithBalance> wallets, DateTime now) {
+    String name(String? id) => wallets.where((w) => w.account.id == id).firstOrNull?.account.name ?? 'Wallet';
+    final currency = wallets.where((w) => w.account.id == t.accountId).firstOrNull?.account.currency ?? 'USD';
+    final when = _when(t.occurredAt, now);
+    void open() => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()));
+    return switch (t.type) {
+      TxnType.expense => TxnRow(
+          title: (t.note?.trim().isNotEmpty ?? false) ? t.note!.trim() : (t.category ?? 'Expense'),
+          caption: '${t.category ?? 'Expense'} · $when',
+          cents: t.totalCents,
+          currency: currency,
+          isIncome: false,
+          color: DT.categoryColor(t.category ?? ''),
+          icon: DT.categoryIcon(t.category ?? ''),
+          onTap: open,
+        ),
+      TxnType.income => TxnRow(
+          title: (t.note?.trim().isNotEmpty ?? false) ? t.note!.trim() : 'Income',
+          caption: 'Into ${name(t.accountId)} · $when',
+          cents: t.amountCents,
+          currency: currency,
+          isIncome: true,
+          color: DT.lime,
+          icon: Icons.south_west_rounded,
+          onTap: open,
+        ),
+      TxnType.transfer => TxnRow(
+          title: '${name(t.accountId)} → ${name(t.toAccountId)}',
+          caption: 'Transfer · $when',
+          cents: t.totalCents,
+          currency: currency,
+          isIncome: false,
+          color: DT.sky,
+          icon: Icons.swap_horiz_rounded,
+          onTap: open,
+        ),
+    };
+  }
+
+  static String _when(DateTime at, DateTime now) {
+    final d = DateTime(at.year, at.month, at.day);
+    final today = DateTime(now.year, now.month, now.day);
+    final days = today.difference(d).inDays;
+    final time = DateFormat('HH:mm').format(at);
+    if (days == 0) return 'Today $time';
+    if (days == 1) return 'Yesterday';
+    return DateFormat('d MMM').format(at);
+  }
 }
 
-class _TodayDashboardScreenState extends State<TodayDashboardScreen> {
-  double dailyLimit = 15.00;
-  double rolloverBudget = 0.00;
-  double todaySpent = 0.00;
-  int streakDays = 1;
-  int impulsesAvoided = 3;
-  bool isLoading = true;
-
-  List<Map<String, dynamic>> pockets = [];
-  List<Map<String, dynamic>> todayTransactions = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadOfflineData();
-  }
-
-  Future<void> _loadOfflineData() async {
-    await PreferencesHelper.initDefaults();
-    final limit = await PreferencesHelper.getDailyLimit();
-    final rollover = await PreferencesHelper.getRolloverBudget();
-    final streak = await PreferencesHelper.getStreakDays();
-
-    final dbAccounts = await AppDatabase.instance.getAccounts();
-    final transactions = await AppDatabase.instance.getTransactions();
-
-    final todayStr = DateTime.now().toIso8601String().split('T')[0];
-    double spentSum = 0.0;
-    List<Map<String, dynamic>> todayList = [];
-
-    for (var tx in transactions) {
-      final dateStr = (tx['date'] as String).split('T')[0];
-      if (dateStr == todayStr) {
-        spentSum += (tx['amount'] as num).toDouble();
-        todayList.add(tx);
-      }
-    }
-
-    setState(() {
-      dailyLimit = limit;
-      rolloverBudget = rollover;
-      streakDays = streak;
-      todaySpent = spentSum;
-      pockets = dbAccounts;
-      todayTransactions = todayList;
-      isLoading = false;
-    });
-  }
-
-  /// Color status matching original React MoneyDisplay component
-  Color _getStatusTextColor() {
-    if (dailyLimit <= 0 || todaySpent == 0) return AppColors.textPrimary;
-    if (todaySpent < dailyLimit * 0.7) return AppColors.safeGreen;
-    if (todaySpent <= dailyLimit) return AppColors.warningOrange;
-    return AppColors.dangerRed;
-  }
-
-  Color _getStatusBgColor() {
-    if (dailyLimit <= 0 || todaySpent == 0) return AppColors.surfaceLight;
-    if (todaySpent < dailyLimit * 0.7) return AppColors.safeBg;
-    if (todaySpent <= dailyLimit) return AppColors.warningBg;
-    return AppColors.dangerBg;
-  }
+/// The lime card: what's left to spend today.
+class _BudgetHero extends StatelessWidget {
+  const _BudgetHero({required this.budget});
+  final TodayBudget budget;
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(child: CircularProgressIndicator(color: AppColors.primaryEmerald)),
-      );
-    }
-
-    final availableToday = dailyLimit + rolloverBudget;
-    final progress = availableToday > 0 ? (todaySpent / availableToday).clamp(0.0, 1.0) : 0.0;
-
-    final velocityEval = SpendVelocityTracker.evaluateVelocity(
-      todaySpent: todaySpent,
-      availableDailyCap: availableToday,
-    );
-    final String? warningMessage = velocityEval['warningMessage'] as String?;
-
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text("Dalafin", style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 24)),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.nightlight_round, color: AppColors.infoIndigo),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (ctx) => const NightlyReflectionDialog(),
-              ).then((_) => _loadOfflineData());
-            },
-          )
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadOfflineData,
-        color: AppColors.primaryEmerald,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // VELOCITY WARNING BANNER (IF TRIGGERED)
-              if (warningMessage != null) ...[
-                _buildVelocityWarningBanner(warningMessage),
-                const SizedBox(height: 20),
-              ],
-
-              // 1. ORIGINAL REACT "MONEY DISPLAY" HEADER
-              _buildReactMoneyDisplay(),
-
-              const SizedBox(height: 16),
-
-              // 2. SPENDING PROGRESS BAR
-              _buildSpendingProgressBar(availableToday, progress),
-
-              const SizedBox(height: 20),
-
-              // 3. STREAK & IMPULSES AVOIDED PILLS
-              _buildStreakPillsRow(),
-
-              const SizedBox(height: 28),
-
-              // 4. PRIMARY ACTIONS (LOG SPEND / LOG INCOME GRID)
-              _buildPrimaryActionGrid(),
-
-              const SizedBox(height: 28),
-
-              // 5. POCKET WALLETS (Cash, EcoCash, Bank Card)
-              _buildPocketWalletsSection(),
-
-              const SizedBox(height: 28),
-
-              // 6. TODAY'S ACTIVITY
-              _buildTodayActivitySection(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVelocityWarningBanner(String message) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.dangerBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.dangerRed.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.speed, color: AppColors.dangerRed, size: 24),
-          const SizedBox(width: 12),
+    final available = budget.availableCents;
+    final left = available - budget.spentCents;
+    final over = left < 0;
+    final progress =
+        available <= 0 ? (budget.spentCents > 0 ? 1.0 : 0.0) : (budget.spentCents / available).clamp(0.0, 1.0);
+    return HeroCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
           Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(color: AppColors.dangerRed, fontWeight: FontWeight.bold, fontSize: 13),
-            ),
+            child: Text(over ? 'Over today\'s budget' : 'Safe to spend today',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: DT.onLime)),
           ),
-        ],
-      ),
-    );
-  }
-
-  /// 1-to-1 Mirror of original React MoneyDisplay component
-  Widget _buildReactMoneyDisplay() {
-    final textColor = _getStatusTextColor();
-    final bgColor = _getStatusBgColor();
-
-    return Column(
-      children: [
-        const Text(
-          "SPENT TODAY",
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            "\$${todaySpent.toStringAsFixed(2)}",
-            style: TextStyle(
-              color: textColor,
-              fontSize: 52,
-              fontWeight: FontWeight.bold,
-              letterSpacing: -1.0,
-            ),
-          ),
-        ),
+          if (budget.rolloverCents > 0)
+            _DarkChip(
+                key: const Key('rollover_badge'),
+                icon: Icons.trending_up_rounded,
+                text: '+${formatCents(budget.rolloverCents)} rollover'),
+        ]),
         const SizedBox(height: 6),
-        const Text(
-          "Resets at midnight",
-          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+        KeyedSubtree(
+          key: const Key('hero_left'),
+          child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime, fontSize: 42)),
         ),
-      ],
-    );
-  }
-
-  Widget _buildSpendingProgressBar(double dailyBudget, double progress) {
-    if (dailyBudget <= 0) return const SizedBox.shrink();
-
-    final statusColor = _getStatusTextColor();
-    final isOver = todaySpent > dailyBudget;
-
-    return SizedBox(
-      width: 280,
-      child: Column(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: AppColors.surfaceLight,
-              valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                isOver ? "Over budget" : "${(progress * 100).toInt()}% of daily budget",
-                style: TextStyle(
-                  color: isOver ? AppColors.dangerRed : AppColors.textSecondary,
-                  fontSize: 12,
-                  fontWeight: isOver ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-              Text(
-                "\$${dailyBudget.toStringAsFixed(0)}",
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
-              ),
-            ],
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStreakPillsRow() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Flame streak pill
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF7ED),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: const Color(0xFFFFEDD5)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.local_fire_department, color: Color(0xFFEA580C), size: 18),
-              const SizedBox(width: 6),
-              Text(
-                "$streakDays day streak",
-                style: const TextStyle(color: Color(0xFF9A3412), fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-            ],
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: 6,
+            backgroundColor: DT.onLime.withValues(alpha: 0.12),
+            valueColor: AlwaysStoppedAnimation(over ? DT.danger : DT.onLime),
           ),
         ),
-        const SizedBox(width: 12),
-        // Impulses avoided pill
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.safeBg,
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: const Color(0xFFD1FAE5)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: Row(children: [
+              const Text('Spent ', style: TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500)),
+              Flexible(
+                child: Text(formatCents(budget.spentCents),
+                    key: const Key('spent_today'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w800)),
+              ),
+              Flexible(
+                child: Text(' of ${formatCents(available)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500)),
+              ),
+            ]),
           ),
-          child: Row(
-            children: [
-              const Icon(Icons.trending_up, color: AppColors.safeGreen, size: 18),
-              const SizedBox(width: 6),
-              Text(
-                "$impulsesAvoided impulses avoided",
-                style: const TextStyle(color: Color(0xFF065F46), fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// 1-to-1 Mirror of original React primary 2-button grid
-  Widget _buildPrimaryActionGrid() {
-    return Row(
-      children: [
-        Expanded(
-          child: InkWell(
-            onTap: widget.onLogSpendPressed,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              height: 110,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.textPrimary,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  )
-                ],
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.add_circle, color: Colors.white, size: 32),
-                  SizedBox(height: 8),
-                  Text(
-                    "Log Spend",
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                  )
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: InkWell(
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Log Income feature ready!"), backgroundColor: AppColors.primaryEmerald),
-              );
-            },
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              height: 110,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.glassBorder, width: 1.5),
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.account_balance_wallet, color: AppColors.textPrimary, size: 32),
-                  SizedBox(height: 8),
-                  Text(
-                    "Log Income",
-                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
-                  )
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPocketWalletsSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          "Pocket Wallets",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-        ),
-        const SizedBox(height: 12),
-        Column(
-          children: pockets.map((pocket) {
-            final name = pocket['name'] as String;
-            final balance = (pocket['current_balance'] as num).toDouble();
-            final type = pocket['account_type'] as String;
-
-            IconData icon = Icons.payments;
-            Color color = AppColors.safeGreen;
-
-            if (type == 'mobile_money') {
-              icon = Icons.phone_android;
-              color = AppColors.warningOrange;
-            } else if (type == 'bank') {
-              icon = Icons.account_balance;
-              color = AppColors.infoIndigo;
-            }
-
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.glassBorder),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(icon, color: color, size: 22),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      name,
-                      style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
-                  ),
-                  Text(
-                    "\$${balance.toStringAsFixed(2)}",
-                    style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
-                  )
-                ],
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTodayActivitySection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              "Today's Activity",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-            ),
-            Text(
-              "-\$${todaySpent.toStringAsFixed(2)}",
-              style: TextStyle(
-                color: _getStatusTextColor(),
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
+          if (over) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: _DarkChip(
+                key: const Key('over_badge'),
+                icon: Icons.warning_amber_rounded,
+                text: 'Over by ${formatCents(-left)}',
+                color: DT.danger,
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        if (todayTransactions.isNotEmpty)
-          Column(
-            children: todayTransactions.map((tx) {
-              final note = (tx['note'] as String?) ?? 'Purchase';
-              final amount = (tx['amount'] as num).toDouble();
-              final cat = (tx['category'] as String?) ?? 'Other';
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.glassBorder),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceLight,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.shopping_bag, color: AppColors.textPrimary, size: 20),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            note.isNotEmpty ? note : 'Purchase',
-                            style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
-                          ),
-                          Text(
-                            cat,
-                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      "-\$${amount.toStringAsFixed(2)}",
-                      style: const TextStyle(color: AppColors.dangerRed, fontWeight: FontWeight.bold, fontSize: 15),
-                    )
-                  ],
-                ),
-              );
-            }).toList(),
-          )
-        else
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 32),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.glassBorder),
-            ),
-            child: const Column(
-              children: [
-                Text(
-                  "No transactions yet today",
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  "Great start! Keep it up 🎯",
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                ),
-              ],
-            ),
-          )
-      ],
+        ]),
+      ]),
     );
   }
+}
+
+class _DarkChip extends StatelessWidget {
+  const _DarkChip({super.key, required this.icon, required this.text, this.color = DT.lime});
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: DT.onLime, borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      );
+}
+
+class _PaceWarning extends StatelessWidget {
+  const _PaceWarning(this.message);
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: DT.amber.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(DT.rSmall),
+          border: Border.all(color: DT.amber.withValues(alpha: 0.3)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.speed_rounded, color: DT.amber, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(message, style: const TextStyle(color: DT.amber, fontSize: 13, fontWeight: FontWeight.w600))),
+        ]),
+      );
 }

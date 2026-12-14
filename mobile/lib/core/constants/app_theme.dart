@@ -1,54 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'app_colors.dart';
+import '../ui/tokens.dart';
 
 class AppTheme {
-  static ThemeData get lightTheme {
-    final baseTheme = ThemeData.light();
-    return baseTheme.copyWith(
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: AppColors.background,
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.textPrimary,
-        secondary: AppColors.primaryEmerald,
-        error: AppColors.dangerRed,
-        surface: AppColors.surface,
-        onSurface: AppColors.textPrimary,
+  static ThemeData get darkTheme {
+    final base = ThemeData.dark(useMaterial3: true);
+    final text = GoogleFonts.interTextTheme(base.textTheme).apply(bodyColor: DT.text, displayColor: DT.text);
+    return base.copyWith(
+      scaffoldBackgroundColor: DT.bg,
+      canvasColor: DT.bg,
+      colorScheme: const ColorScheme.dark(
+        primary: DT.lime,
+        onPrimary: DT.onLime,
+        secondary: DT.purple,
+        surface: DT.surface,
+        onSurface: DT.text,
+        error: DT.danger,
       ),
-      textTheme: GoogleFonts.interTextTheme(baseTheme.textTheme).copyWith(
-        displayLarge: GoogleFonts.inter(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
-        titleLarge: GoogleFonts.inter(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
-        bodyLarge: GoogleFonts.inter(color: AppColors.textPrimary),
-        bodyMedium: GoogleFonts.inter(color: AppColors.textSecondary),
-      ),
-      cardTheme: CardThemeData(
-        color: AppColors.surface,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.glassBorder, width: 1),
-        ),
-      ),
+      textTheme: text,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        iconTheme: const IconThemeData(color: AppColors.textPrimary),
-        titleTextStyle: GoogleFonts.inter(
-          color: AppColors.textPrimary,
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
-        ),
+        foregroundColor: DT.text,
+        titleTextStyle: text.titleLarge?.copyWith(fontSize: 24, fontWeight: FontWeight.w700, color: DT.text),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.textPrimary,
-        unselectedItemColor: AppColors.textSecondary,
-        type: BottomNavigationBarType.fixed,
-        elevation: 8,
+      dialogTheme: DialogThemeData(
+        backgroundColor: DT.surfaceHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DT.rCard)),
       ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: DT.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(DT.rHero))),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: DT.surfaceHigh,
+        contentTextStyle: text.bodyMedium?.copyWith(color: DT.text),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DT.rSmall)),
+      ),
+      dividerTheme: const DividerThemeData(color: DT.stroke, thickness: 1),
+      splashFactory: InkSparkle.splashFactory,
     );
   }
-
-  static ThemeData get darkTheme => lightTheme;
 }

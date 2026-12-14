@@ -1,0 +1,129 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dalafin/core/storage/app_database.dart';
+import 'package:dalafin/core/utils/tariff_calculator.dart';
+import 'package:dalafin/data/account_repository.dart';
+import 'package:dalafin/data/backup_service.dart';
+import 'package:dalafin/data/day_close_service.dart';
+import 'package:dalafin/data/settings_repository.dart';
+import 'package:dalafin/data/transaction_repository.dart';
+import 'package:dalafin/data/wishlist_repository.dart';
+import 'package:dalafin/domain/models.dart';
+import '../helpers/test_db.dart';
+
+const tables = ['accounts', 'transactions', 'wishlist_items', 'day_closes', 'category_limits', 'reflections'];
+
+void main() {
+  late AppDatabase app;
+  late SettingsRepository settings;
+  late BackupService backup;
+  final now = DateTime(2026, 11, 20, 12);
+
+  Future<Map<String, int>> counts() async {
+    final db = await app.db;
+    return {for (final t in tables) t: (await db.query(t)).length};
+  }
+
+  setUp(() async {
+    app = await openTestDb();
+    SharedPreferences.setMockInitialValues({});
+    settings = SettingsRepository(await SharedPreferences.getInstance());
+    await settings.save(BudgetSettings(
+        monthlyIncomeCents: 60000, fixedExpensesCents: 15000, onboarded: true, startDate: DateTime(2026, 11, 15)));
+    final txns = TransactionRepository(app);
+    final closes = DayCloseService(app, txns, settings, clock: () => now);
+    backup = BackupService(app, settings, closes);
+
+    await AccountRepository(app).create(testAccount('eco', opening: 10000, tariff: TariffType.ecocashUsd));
+    await AccountRepository(app).create(testAccount('cash', opening: 500));
+    await txns.add(Txn(
+        id: 'e', type: TxnType.expense, accountId: 'eco', amountCents: 1250, feeCents: 45, category: 'Food & Dining',
+        note: 'Lunch, "big"', occurredAt: DateTime(2026, 11, 16, 13, 5)));
+    await txns.add(Txn(
+        id: 't', type: TxnType.transfer, accountId: 'eco', toAccountId: 'cash', amountCents: 2000, feeCents: 45,
+        occurredAt: DateTime(2026, 11, 17, 9)));
+    await txns.setCategoryLimit('Shopping', 8000);
+    await WishlistRepository(app)
+        .add(WishlistItem(id: 'w', name: 'Watch', priceCents: 9000, cooldownDays: 30, addedAt: DateTime(2026, 11, 1)));
+    final db = await app.db;
+    await db.insert('reflections', {'id': 'r', 'date': '2026-11-16', 'mood': '😐', 'note': null, 'created_at': now.toIso8601String()});
+    await closes.catchUp();
+  });
+  tearDown(() => app.close());
+
+  test('round_trip_preserves_everything', () async {
+    final before = await counts();
+    final balancesBefore = (await AccountRepository(app).listWithBalances()).map((a) => a.balanceCents).toList();
+    final json = await backup.exportJson();
+    expect((jsonDecode(json) as Map)['format'], 'dalafin-backup');
+
+    final db = await app.db;
+    for (final t in ['transactions', 'day_closes', 'wishlist_items', 'category_limits', 'reflections', 'accounts']) {
+      await db.delete(t);
+    }
+    await settings.save(const BudgetSettings());
+
+    await backup.restoreJson(json);
+    expect(await counts(), before);
+    expect((await AccountRepository(app).listWithBalances()).map((a) => a.balanceCents).toList(), balancesBefore);
+    final s = settings.load();
+    expect(s.onboarded, isTrue);
+    expect(s.monthlyIncomeCents, 60000);
+    expect(s.startDate, DateTime(2026, 11, 15));
+  });
+
+  test('restore_rejects_bad_file_and_keeps_data', () async {
+    final before = await counts();
+    final good = jsonDecode(await backup.exportJson()) as Map<String, dynamic>;
+    final missingTable = {...good, 'tables': {...(good['tables'] as Map)}..remove('accounts')};
+    final badRow = {
+      ...good,
+      'tables': {
+        ...(good['tables'] as Map),
+        'transactions': [
+          {'id': 'x', 'nonsense_column': 1}
+        ],
+      },
+    };
+    Map<String, dynamic> withRow(String table, Map<String, Object?> Function(Map<String, dynamic>) edit) {
+      final rows = ((good['tables'] as Map)[table] as List).cast<Map<String, dynamic>>();
+      return {
+        ...good,
+        'tables': {
+          ...(good['tables'] as Map),
+          table: [edit({...rows.first}), ...rows.skip(1)],
+        },
+      };
+    }
+
+    for (final input in [
+      jsonEncode(withRow('transactions', (r) => r..['amount_cents'] = 12.5)),
+      jsonEncode(withRow('transactions', (r) => r..['occurred_at'] = 'yesterday')),
+      jsonEncode(withRow('accounts', (r) => r..['opening_balance_cents'] = 'abc')),
+      jsonEncode(withRow('day_closes', (r) => r..['was_safe'] = 'yes')),
+      jsonEncode(withRow('category_limits', (r) => r..['monthly_limit_cents'] = '80')),
+      jsonEncode({...good, 'settings': {'monthly_income_cents': 'lots'}}),
+      '{}',
+      'not json',
+      '[]',
+      jsonEncode({'format': 'dalafin-backup', 'version': 3}),
+      jsonEncode({...good, 'format': 'something-else'}),
+      jsonEncode(missingTable),
+      jsonEncode(badRow),
+    ]) {
+      await expectLater(backup.restoreJson(input), throwsA(isA<BackupFormatException>()), reason: input);
+      expect(await counts(), before, reason: 'data untouched after: $input');
+    }
+    expect(settings.load().monthlyIncomeCents, 60000);
+  });
+
+  test('csv_escapes_commas_and_quotes', () async {
+    final csv = await backup.exportTransactionsCsv();
+    final lines = const LineSplitter().convert(csv);
+    expect(lines.first, 'date,type,wallet,to_wallet,category,amount,fee,total,note');
+    expect(lines, contains('2026-11-16 13:05,expense,eco,,Food & Dining,12.50,0.45,12.95,"Lunch, ""big"""'));
+    expect(lines, contains('2026-11-17 09:00,transfer,eco,cash,,20.00,0.45,20.45,'));
+    expect(lines.length, 3);
+  });
+}

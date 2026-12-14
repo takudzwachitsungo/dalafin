@@ -1,182 +1,232 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+import '../../../../core/ui/kit.dart';
+import '../../../../core/money/money.dart';
+import '../../../../core/providers.dart';
+import '../../../../domain/models.dart';
+import '../../../../domain/wishlist_rules.dart';
+import '../../../log_spend/presentation/screens/log_spend_screen.dart';
 
-class WishlistScreen extends StatefulWidget {
+class WishlistScreen extends ConsumerWidget {
   const WishlistScreen({super.key});
 
   @override
-  State<WishlistScreen> createState() => _WishlistScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)();
+    final all = ref.watch(wishlistProvider).valueOrNull ?? const <WishlistItem>[];
+    final active = all.where((i) => i.status == 'waiting').toList()..sort((a, b) => readyAt(a).compareTo(readyAt(b)));
+    final savedCents = all.where((i) => i.status == 'let_go').fold<int>(0, (s, i) => s + i.priceCents);
+    final lettingGo = all.where((i) => i.status == 'let_go').length;
 
-class _WishlistScreenState extends State<WishlistScreen> {
-  final List<Map<String, dynamic>> _wishlistItems = [
-    {
-      'id': '1',
-      'name': 'Wireless Headphones',
-      'price': 65.00,
-      'cooldownDays': 30,
-      'daysRemaining': 18,
-      'status': 'waiting',
-    },
-    {
-      'id': '2',
-      'name': 'Gaming Keyboard',
-      'price': 45.00,
-      'cooldownDays': 14,
-      'daysRemaining': 0,
-      'status': 'ready',
-    },
-  ];
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Wishlist Icebox"),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: DT.bg,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.infoIndigo.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.infoIndigo.withValues(alpha: 0.3)),
+            Row(children: [
+              if (Navigator.of(context).canPop())
+                RoundIconButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
+              const SizedBox(width: 12),
+              const Expanded(child: Text('Icebox', style: DT.title)),
+              RoundIconButton(
+                key: const Key('add_wishlist'),
+                icon: Icons.add_rounded,
+                tooltip: 'Put something on ice',
+                onPressed: () => showDialog<void>(context: context, builder: (_) => const _AddWishlistDialog()),
               ),
-              child: const Row(
-                children: [
-                  Icon(Icons.ac_unit, color: AppColors.infoIndigo, size: 24),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      "Impulse Icebox cools non-essentials for 14-45 days. If you still want it when the timer expires, buy it!",
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
+            ]),
+            const SizedBox(height: 20),
+            HeroCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Row(children: [
+                  Icon(Icons.ac_unit_rounded, size: 16),
+                  SizedBox(width: 6),
+                  Text('Saved by letting go', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                ]),
+                const SizedBox(height: 6),
+                KeyedSubtree(
+                  key: const Key('icebox_saved'),
+                  child: MoneyText(savedCents, style: DT.hero.copyWith(color: DT.onLime)),
+                ),
+                const SizedBox(height: 6),
+                Text('$lettingGo ${lettingGo == 1 ? 'thing' : 'things'} you decided you didn\'t need',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Wants cool off for 14–45 days depending on price. If you still want it when the timer ends, buy it guilt-free.',
+              style: TextStyle(color: DT.text2, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 20),
-            Expanded(
-              child: ListView.builder(
-                itemCount: _wishlistItems.length,
-                itemBuilder: (ctx, i) {
-                  final item = _wishlistItems[i];
-                  final isReady = item['daysRemaining'] == 0;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.glassBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: isReady ? AppColors.primaryEmerald.withValues(alpha: 0.15) : AppColors.warningAmber.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            isReady ? Icons.check_circle_outline : Icons.hourglass_top,
-                            color: isReady ? AppColors.primaryEmerald : AppColors.warningAmber,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(item['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
-                              const SizedBox(height: 4),
-                              Text(
-                                isReady ? "Ready to buy!" : "${item['daysRemaining']} days cooldown remaining",
-                                style: TextStyle(
-                                  color: isReady ? AppColors.primaryEmerald : AppColors.warningAmber,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              )
-                            ],
-                          ),
-                        ),
-                        Text(
-                          "\$${(item['price'] as double).toStringAsFixed(2)}",
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
-                        )
-                      ],
-                    ),
-                  );
-                },
-              ),
-            )
+            if (active.isEmpty)
+              const DCard(
+                padding: EdgeInsets.all(24),
+                child: Text('Nothing on ice. Add things you want so you can decide later.',
+                    textAlign: TextAlign.center, style: TextStyle(color: DT.text2)),
+              )
+            else
+              for (final item in active) ...[_ItemCard(item: item, now: now), const SizedBox(height: 10)],
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showAddWishlistDialog,
-        backgroundColor: AppColors.infoIndigo,
-        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }
+}
 
-  void _showAddWishlistDialog() {
-    final nameCtrl = TextEditingController();
-    final priceCtrl = TextEditingController();
+class _ItemCard extends ConsumerWidget {
+  const _ItemCard({required this.item, required this.now});
+  final WishlistItem item;
+  final DateTime now;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text("Add to Wishlist Icebox", style: TextStyle(color: AppColors.textPrimary)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: const InputDecoration(hintText: "Item name (e.g. Shoes)", hintStyle: TextStyle(color: AppColors.textMuted)),
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isReady = effectiveStatus(item, now) == 'ready';
+    final remaining = daysRemaining(item, now);
+    final total = item.cooldownDays <= 0 ? 1 : item.cooldownDays;
+    final progress = isReady ? 1.0 : ((total - remaining) / total).clamp(0.0, 1.0);
+    final accent = isReady ? DT.lime : DT.sky;
+
+    return DCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(children: [
+        Row(children: [
+          SizedBox(
+            width: 46,
+            height: 46,
+            child: Stack(alignment: Alignment.center, children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 3.5,
+                  strokeCap: StrokeCap.round,
+                  backgroundColor: DT.surfaceHigh,
+                  valueColor: AlwaysStoppedAnimation(accent),
+                ),
+              ),
+              Icon(isReady ? Icons.check_rounded : Icons.ac_unit_rounded, color: accent, size: 20),
+            ]),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.name, style: DT.label.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              Text(
+                isReady ? 'Ready to buy!' : '$remaining ${remaining == 1 ? 'day' : 'days'} cooldown remaining',
+                style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Text(formatCents(item.priceCents), style: DT.bodyStrong.copyWith(fontSize: 16)),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: GhostButton(
+              buttonKey: Key('letgo_${item.id}'),
+              label: 'Let it go',
+              icon: Icons.waving_hand_rounded,
+              color: DT.lime,
+              onPressed: () async {
+                await ref.read(wishlistRepositoryProvider).setStatus(item.id, 'let_go', ref.read(clockProvider)());
+                ref.read(dataVersionProvider.notifier).state++;
+              },
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: priceCtrl,
-              keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: const InputDecoration(hintText: "Price (\$)", hintStyle: TextStyle(color: AppColors.textMuted)),
+          ),
+          if (isReady) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: SizedBox(
+                height: 50,
+                child: PrimaryButton(
+                  buttonKey: Key('buy_${item.id}'),
+                  label: 'Buy it',
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => LogSpendScreen(prefillName: item.name, prefillCents: item.priceCents, fromWishlistId: item.id),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
-          ElevatedButton(
-            onPressed: () {
-              if (nameCtrl.text.isNotEmpty && priceCtrl.text.isNotEmpty) {
-                final price = double.tryParse(priceCtrl.text) ?? 0.0;
-                int cooldown = price <= 50 ? 14 : (price <= 150 ? 30 : 45);
-                setState(() {
-                  _wishlistItems.add({
-                    'id': DateTime.now().toString(),
-                    'name': nameCtrl.text,
-                    'price': price,
-                    'cooldownDays': cooldown,
-                    'daysRemaining': cooldown,
-                    'status': 'waiting',
-                  });
-                });
-                Navigator.pop(ctx);
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.infoIndigo),
-            child: const Text("Put on Ice", style: TextStyle(color: Colors.white)),
-          )
+        ]),
+      ]),
+    );
+  }
+}
+
+class _AddWishlistDialog extends ConsumerStatefulWidget {
+  const _AddWishlistDialog();
+
+  @override
+  ConsumerState<_AddWishlistDialog> createState() => _AddWishlistDialogState();
+}
+
+class _AddWishlistDialogState extends ConsumerState<_AddWishlistDialog> {
+  final _name = TextEditingController();
+  final _price = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final price = parseToCents(_price.text.trim()) ?? 0;
+    final valid = _name.text.trim().isNotEmpty && price > 0;
+    return AlertDialog(
+      title: const Text('Put it on ice', style: TextStyle(color: DT.text, fontWeight: FontWeight.w700)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DTextField(key: const Key('wl_name'), controller: _name, label: 'What is it?', hint: 'Shoes, headphones…',
+              onChanged: (_) => setState(() {})),
+          const SizedBox(height: 12),
+          DTextField(
+            key: const Key('wl_price'),
+            controller: _price,
+            label: 'Price',
+            prefix: r'$ ',
+            onChanged: (_) => setState(() {}),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+          if (price > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text('Cooldown: ${cooldownDaysFor(price)} days',
+                  style: DT.caption.copyWith(color: DT.sky)),
+            ),
         ],
       ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel', style: TextStyle(color: DT.text2))),
+        ElevatedButton(
+          onPressed: valid
+              ? () async {
+                  await ref.read(wishlistRepositoryProvider).add(WishlistItem(
+                        id: const Uuid().v4(),
+                        name: _name.text.trim(),
+                        priceCents: price,
+                        cooldownDays: cooldownDaysFor(price),
+                        addedAt: ref.read(clockProvider)(),
+                      ));
+                  ref.read(dataVersionProvider.notifier).state++;
+                  if (context.mounted) Navigator.pop(context);
+                }
+              : null,
+          style: ElevatedButton.styleFrom(backgroundColor: DT.lime, foregroundColor: DT.onLime, shape: const StadiumBorder()),
+          child: const Text('Put on Ice', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+      ],
     );
   }
 }

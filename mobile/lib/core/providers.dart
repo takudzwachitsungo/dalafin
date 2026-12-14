@@ -1,0 +1,111 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../data/account_repository.dart';
+import '../data/backup_service.dart';
+import '../data/day_close_service.dart';
+import '../data/settings_repository.dart';
+import '../data/transaction_repository.dart';
+import '../data/wishlist_repository.dart';
+import '../domain/models.dart';
+import 'storage/app_database.dart';
+
+/// Overridden in main() (and in tests) with a real database.
+final databaseProvider = Provider<AppDatabase>((ref) => throw UnimplementedError('databaseProvider not overridden'));
+
+/// Overridden in main() after SharedPreferences.getInstance().
+final sharedPrefsProvider =
+    Provider<SharedPreferences>((ref) => throw UnimplementedError('sharedPrefsProvider not overridden'));
+
+/// Injectable clock so day logic can be tested.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Bumped after every write; read providers watch it so all screens refresh.
+final dataVersionProvider = StateProvider<int>((ref) => 0);
+
+final accountRepositoryProvider = Provider((ref) => AccountRepository(ref.watch(databaseProvider)));
+final transactionRepositoryProvider = Provider((ref) => TransactionRepository(ref.watch(databaseProvider)));
+final reflectionRepositoryProvider = Provider((ref) => ReflectionRepository(ref.watch(databaseProvider)));
+final wishlistRepositoryProvider = Provider((ref) => WishlistRepository(ref.watch(databaseProvider)));
+final settingsRepositoryProvider = Provider((ref) => SettingsRepository(ref.watch(sharedPrefsProvider)));
+
+final accountsProvider = FutureProvider<List<AccountWithBalance>>((ref) {
+  ref.watch(dataVersionProvider);
+  return ref.watch(accountRepositoryProvider).listWithBalances();
+});
+
+final wishlistProvider = FutureProvider<List<WishlistItem>>((ref) {
+  ref.watch(dataVersionProvider);
+  return ref.watch(wishlistRepositoryProvider).list();
+});
+
+class SettingsNotifier extends StateNotifier<BudgetSettings> {
+  SettingsNotifier(this._repo) : super(_repo.load());
+  final SettingsRepository _repo;
+
+  Future<void> save(BudgetSettings settings) async {
+    await _repo.save(settings);
+    state = settings;
+  }
+
+  /// Re-reads settings after something else wrote them (e.g. a restore).
+  void reload() => state = _repo.load();
+}
+
+final settingsProvider = StateNotifierProvider<SettingsNotifier, BudgetSettings>(
+    (ref) => SettingsNotifier(ref.watch(settingsRepositoryProvider)));
+
+final dayCloseServiceProvider = Provider((ref) => DayCloseService(
+      ref.watch(databaseProvider),
+      ref.watch(transactionRepositoryProvider),
+      ref.watch(settingsRepositoryProvider),
+      clock: ref.watch(clockProvider),
+    ));
+
+/// Today's limit, rollover, spend and streak. Closes missed days first.
+final todayBudgetProvider = FutureProvider<TodayBudget>((ref) async {
+  ref.watch(dataVersionProvider);
+  ref.watch(settingsProvider);
+  final service = ref.watch(dayCloseServiceProvider);
+  await service.catchUp();
+  return service.today();
+});
+
+/// Transaction writes that keep day closes correct and refresh every screen.
+class TransactionActions {
+  TransactionActions(this._ref);
+  final Ref _ref;
+
+  TransactionRepository get _repo => _ref.read(transactionRepositoryProvider);
+
+  Future<void> add(Txn txn) async {
+    await _repo.add(txn);
+    await _afterWrite([txn.occurredAt]);
+  }
+
+  Future<void> update(Txn txn) async {
+    final old = await _repo.byId(txn.id);
+    await _repo.update(txn);
+    await _afterWrite([txn.occurredAt, if (old != null) old.occurredAt]);
+  }
+
+  Future<void> delete(String id) async {
+    final old = await _repo.byId(id);
+    await _repo.delete(id);
+    await _afterWrite([if (old != null) old.occurredAt]);
+  }
+
+  Future<void> _afterWrite(List<DateTime> touched) async {
+    final today = dayKey(_ref.read(clockProvider)());
+    final past = touched.map(dayKey).where((d) => d.compareTo(today) < 0).toList()..sort();
+    if (past.isNotEmpty) await _ref.read(dayCloseServiceProvider).recomputeFrom(past.first);
+    _ref.read(dataVersionProvider.notifier).state++;
+  }
+}
+
+final transactionActionsProvider = Provider((ref) => TransactionActions(ref));
+
+final backupServiceProvider = Provider((ref) => BackupService(
+      ref.watch(databaseProvider),
+      ref.watch(settingsRepositoryProvider),
+      ref.watch(dayCloseServiceProvider),
+    ));

@@ -1,0 +1,48 @@
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:dalafin/core/storage/app_database.dart';
+import '../helpers/test_db.dart';
+
+void main() {
+  test('creates_v2_tables', () async {
+    final app = await openTestDb();
+    final db = await app.db;
+    final rows = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'");
+    final names = rows.map((r) => r['name']).toSet();
+    expect(names, containsAll(['accounts', 'transactions', 'wishlist_items', 'day_closes', 'category_limits', 'reflections']));
+    final version = (await db.rawQuery('PRAGMA user_version')).first.values.first;
+    expect(version, AppDatabase.schemaVersion);
+    expect(await db.query('accounts'), isEmpty, reason: 'no seeded accounts');
+    await app.close();
+  });
+
+  test('upgrades_v1_to_v2', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v1.db');
+    final v1 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) async {
+            await db.execute('CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, current_balance REAL)');
+            await db.execute('CREATE TABLE transactions (id TEXT PRIMARY KEY, amount REAL)');
+            await db.execute('CREATE TABLE wishlist_items (id TEXT PRIMARY KEY)');
+            await db.execute('CREATE TABLE recurring_expenses (id TEXT PRIMARY KEY)');
+            await db.insert('accounts', {'id': 'acc_cash', 'name': 'USD Cash', 'current_balance': 50.0});
+          },
+        ));
+    await v1.close();
+
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final version = (await db.rawQuery('PRAGMA user_version')).first.values.first;
+    expect(version, 2);
+    final cols = (await db.rawQuery('PRAGMA table_info(accounts)')).map((c) => c['name']).toList();
+    expect(cols, contains('opening_balance_cents'));
+    expect(await db.query('accounts'), isEmpty);
+    await app.close();
+    await dir.delete(recursive: true);
+  });
+}

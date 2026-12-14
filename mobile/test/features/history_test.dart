@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/data/account_repository.dart';
+import 'package:dalafin/data/transaction_repository.dart';
+import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/features/history/history_screen.dart';
+import '../helpers/test_app.dart';
+import '../helpers/test_db.dart';
+
+Future<TestHarness> setup(WidgetTester tester) async {
+  final h = await TestHarness.create(tester, now: DateTime(2026, 11, 10, 12));
+  final accounts = AccountRepository(h.db);
+  await accounts.create(testAccount('A', opening: 10000));
+  await accounts.create(testAccount('B'));
+  final txns = TransactionRepository(h.db);
+  await txns.add(Txn(
+      id: 'lunch', type: TxnType.expense, accountId: 'A', amountCents: 500, category: 'Food & Dining',
+      note: 'Lunch', occurredAt: DateTime(2026, 11, 10, 9)));
+  await txns.add(Txn(
+      id: 'taxi', type: TxnType.expense, accountId: 'B', amountCents: 200, category: 'Transport',
+      note: 'Kombi', occurredAt: DateTime(2026, 11, 9, 9)));
+  await txns.add(Txn(
+      id: 'move', type: TxnType.transfer, accountId: 'B', toAccountId: 'A', amountCents: 1000,
+      occurredAt: DateTime(2026, 11, 8, 9)));
+  await txns.add(Txn(
+      id: 'old', type: TxnType.expense, accountId: 'A', amountCents: 100, category: 'Other',
+      note: 'Ancient', occurredAt: DateTime(2026, 6, 1)));
+  return h;
+}
+
+void main() {
+  testWidgets('lists_last_90_days_newest_first', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const HistoryScreen());
+    expect(find.text('Lunch'), findsOneWidget);
+    expect(find.text('Kombi'), findsOneWidget);
+    expect(find.text('Ancient'), findsNothing);
+    expect(tester.getTopLeft(find.text('Lunch')).dy, lessThan(tester.getTopLeft(find.text('Kombi')).dy));
+  });
+
+  testWidgets('filter_by_account', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const HistoryScreen(accountId: 'A'));
+    expect(find.text('Lunch'), findsOneWidget);
+    expect(find.text('Kombi'), findsNothing);
+    expect(find.byKey(const Key('txn_move')), findsOneWidget, reason: 'transfers into A are listed');
+  });
+
+  testWidgets('delete_with_undo_restores', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const HistoryScreen());
+    await tester.drag(find.byKey(const Key('txn_lunch')), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lunch'), findsNothing);
+    expect(await TransactionRepository(h.db).byId('lunch'), isNull);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lunch'), findsOneWidget);
+    expect((await TransactionRepository(h.db).byId('lunch'))!.amountCents, 500);
+  });
+
+  testWidgets('cancel_delete_keeps_row', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const HistoryScreen());
+    await tester.drag(find.byKey(const Key('txn_lunch')), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lunch'), findsOneWidget);
+  });
+
+  testWidgets('tap_expense_opens_editor', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const HistoryScreen());
+    await tester.tap(find.text('Lunch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit expense'), findsOneWidget);
+  });
+
+  testWidgets('tap_transfer_opens_sheet', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const HistoryScreen());
+    await tester.tap(find.byKey(const Key('txn_move')));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit transfer'), findsOneWidget);
+  });
+
+  testWidgets('history_groups_by_day', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const HistoryScreen());
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('Sun 8 Nov'), findsOneWidget);
+  });
+}
