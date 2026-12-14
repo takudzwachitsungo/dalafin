@@ -80,3 +80,26 @@ class TransactionRepository {
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 }
+
+/// Nightly reflections: at most one per day.
+class ReflectionRepository {
+  ReflectionRepository(this._app);
+  final AppDatabase _app;
+
+  Future<Reflection?> forDate(String day) async {
+    final db = await _app.db;
+    final rows = await db.query('reflections', where: 'date = ?', whereArgs: [day]);
+    return rows.isEmpty ? null : Reflection.fromMap(rows.first);
+  }
+
+  /// Saves the day's reflection, updating it if one exists.
+  Future<void> upsertForDate(Reflection r) async {
+    final db = await _app.db;
+    final existing = await forDate(r.date);
+    if (existing == null) {
+      await db.insert('reflections', r.toMap());
+    } else {
+      await db.update('reflections', {'mood': r.mood, 'note': r.note}, where: 'id = ?', whereArgs: [existing.id]);
+    }
+  }
+}

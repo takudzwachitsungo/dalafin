@@ -11,10 +11,12 @@ Dalafin is a modern, offline-first mobile personal finance application and behav
 - ⚡ **Adaptive Daily Budget & Rollover**: Dynamic daily caps that adapt to spend velocity, carrying forward unspent funds as a rollover bonus (max 3 days).
 - 🛡️ **Behavioral Impulse Shield**:
   - **Before-You-Buy Calculator**: Converts prices into hours of labor and 5-year investment opportunity cost.
-  - **Emergency Pause ($50+)**: Mandatory 24-hour wait or written justification override for non-essential spend.
+  - **Emergency Pause ($50+)**: Wait 24 hours (the item goes to the Wishlist) or write a justification of at least 20 characters.
   - **Wishlist Cooldown Queue**: Scaled 14 to 45-day icebox for non-essentials.
-- 🔄 **Recurring Bills & Subscription Reminders**: Track rent, ZESA electricity tokens, data bundles, and subscriptions with upcoming due date notifications.
-- 🌙 **Nightly Reflections & Minimax AI**: 10-second evening reflection check-in analyzed by AI to uncover emotional triggers behind impulse spending.
+- 🔁 **Wallet Transfers & Income**: Move money between wallets with the sending wallet's fee applied; log income into any wallet.
+- 🔄 **Recurring Bills & Subscription Reminders** *(v2)*: Track rent, ZESA electricity tokens, data bundles, and subscriptions with due date notifications.
+- 🌙 **Nightly Reflections**: 10-second evening check-in saved on the phone (Minimax AI analysis planned for v2).
+- 💾 **Backup & Export**: JSON backup/restore and CSV export of all transactions.
 - 📊 **30-Day Spending Heat Map & Milestone Celebrations**: Calendar heat maps, streak tracking, and celebratory confetti animations.
 
 ---
@@ -23,9 +25,10 @@ Dalafin is a modern, offline-first mobile personal finance application and behav
 
 ### Mobile App (`mobile/`)
 - **Framework**: Flutter (iOS & Android)
-- **Design System**: Dark Glassmorphic UI (Emerald `#10B981`, Amber `#F59E0B`, Rose `#EF4444`, Slate `#0F172A`)
-- **State Management**: Riverpod / BLoC
-- **Local Database**: Offline-First SQLite / Isar DB
+- **Design System**: Light UI matching the original React design (Emerald `#10B981`, Amber `#F59E0B`, Rose `#EF4444`, Inter font)
+- **State Management**: Riverpod (`flutter_riverpod`)
+- **Local Database**: SQLite (`sqflite`); all money stored as integer cents, wallet balances computed from transactions
+- **v1 is fully offline**: no account or network needed. Backend sync and the AI coach arrive in v2.
 
 ### Backend (`backend/`)
 - **Framework**: FastAPI (Python)
@@ -60,8 +63,11 @@ API documentation available at `http://localhost:8000/docs` (Swagger UI).
 ```bash
 cd mobile
 flutter pub get
+flutter test      # unit + widget tests
 flutter run
 ```
+
+On Windows, Flutter needs **Developer Mode** enabled (symlink support) to build plugins.
 
 ---
 

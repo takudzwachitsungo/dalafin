@@ -21,7 +21,9 @@ All core behavioral mechanics have been ported and expanded into the Flutter Mob
 - Automatic milestone detection: 7-day streak, 30-day streak, $100 saved, 5 impulses avoided.
 
 ## 4. Budget Rollover System 💎
-- Carries forward unused daily budget (max 3 days).
+- Carries forward unused daily budget, capped at 3 × the daily limit.
+- Overspending a day resets rollover to 0 and breaks the streak.
+- Computed on the phone when the app opens (missed days are closed automatically, and recomputed if you edit a past entry).
 - Gift icon badge on Today Screen with bonus amount.
 
 ## 5. Before-You-Buy Calculator 💭
@@ -30,7 +32,16 @@ All core behavioral mechanics have been ported and expanded into the Flutter Mob
 - Prompt: "Still worth X hours of your life?"
 
 ## 6. Emergency Pause ⏸️
-- Mandatory 24-hour wait or 20-character written justification for purchases $\ge \$50/\$100$.
+- For new expenses of $50 or more outside Bills & Utilities: either **Wait 24h** (nothing is logged; the item goes to the Wishlist with a 1-day cooldown) or write a justification of at least 20 characters.
 
 ## 7. Transaction Fee & Tariff Engine 💳
 - Auto-calculates EcoCash tariffs, 2% IMTT bank transfer taxes, and debits total (`Base Amount + Fee`) from wallet balance.
+- Calculated in integer cents; percentage fees round half-up to the cent.
+
+## 8. Wallets, Transfers & Income 👛
+- Wallets tab with balances (computed from transactions; negative balances shown in red).
+- Transfers charge the sending wallet's tariff (editable); income credits any wallet. Neither counts as daily spending.
+
+## 9. Backup & Export 💾
+- Settings → Back up shares a JSON file; Restore replaces all data after confirmation (invalid files are rejected and nothing changes).
+- Export CSV of every transaction.

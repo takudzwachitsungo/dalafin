@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/network/api_client.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+import '../../../../core/providers.dart';
+import '../../../../domain/models.dart';
 
-class NightlyReflectionDialog extends StatefulWidget {
+class NightlyReflectionDialog extends ConsumerStatefulWidget {
   const NightlyReflectionDialog({super.key});
 
   @override
-  State<NightlyReflectionDialog> createState() => _NightlyReflectionDialogState();
+  ConsumerState<NightlyReflectionDialog> createState() => _NightlyReflectionDialogState();
 }
 
-class _NightlyReflectionDialogState extends State<NightlyReflectionDialog> {
+class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialog> {
   String _selectedMood = '😄';
   final _notesController = TextEditingController();
   final _regretController = TextEditingController();
-  bool _isLoadingAi = false;
-  Map<String, dynamic>? _aiAnalysisResult;
+  bool _saving = false;
 
   final List<String> _moods = ['😄', '😐', '😔'];
 
@@ -80,6 +82,7 @@ class _NightlyReflectionDialogState extends State<NightlyReflectionDialog> {
 
             // REGRET OR PROUD NOTE
             TextField(
+              key: const Key('reflection_regret'),
               controller: _regretController,
               style: const TextStyle(color: AppColors.textPrimary),
               decoration: const InputDecoration(
@@ -95,6 +98,7 @@ class _NightlyReflectionDialogState extends State<NightlyReflectionDialog> {
 
             // GENERAL REFLECTION NOTES
             TextField(
+              key: const Key('reflection_notes'),
               controller: _notesController,
               maxLines: 2,
               style: const TextStyle(color: AppColors.textPrimary),
@@ -109,51 +113,6 @@ class _NightlyReflectionDialogState extends State<NightlyReflectionDialog> {
 
             const SizedBox(height: 20),
 
-            // AI ANALYSIS DISPLAY PANEL
-            if (_isLoadingAi)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryEmerald)),
-                      SizedBox(width: 12),
-                      Text("Minimax AI Analyzing Triggers...", style: TextStyle(color: AppColors.primaryEmerald, fontSize: 13)),
-                    ],
-                  ),
-                ),
-              ),
-
-            if (_aiAnalysisResult != null) ...[
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryEmerald.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.primaryEmerald.withValues(alpha: 0.3)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.psychology, color: AppColors.primaryEmerald, size: 20),
-                        SizedBox(width: 8),
-                        Text("AI Behavioral Insights", style: TextStyle(color: AppColors.primaryEmerald, fontWeight: FontWeight.bold, fontSize: 14)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _aiAnalysisResult!['suggestion'] ?? "Great reflection! Awareness is the first step to financial discipline.",
-                      style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
             // ACTION BUTTONS
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -164,7 +123,7 @@ class _NightlyReflectionDialogState extends State<NightlyReflectionDialog> {
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
-                  onPressed: _submitReflection,
+                  onPressed: _saving ? null : _submitReflection,
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryEmerald),
                   child: const Text("Complete Reflection", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
                 ),
@@ -176,39 +135,34 @@ class _NightlyReflectionDialogState extends State<NightlyReflectionDialog> {
     );
   }
 
+  @override
+  void dispose() {
+    _notesController.dispose();
+    _regretController.dispose();
+    super.dispose();
+  }
+
   Future<void> _submitReflection() async {
-    setState(() => _isLoadingAi = true);
-
-    try {
-      final response = await ApiClient.instance.dio.post(
-        '/api/reflections',
-        data: {
-          'mood': _selectedMood,
-          'regret_purchase': _regretController.text.isNotEmpty ? _regretController.text : null,
-          'notes': _notesController.text.isNotEmpty ? _notesController.text : null,
-        },
-      );
-
-
-      if (mounted) {
-        setState(() {
-          _isLoadingAi = false;
-          _aiAnalysisResult = response.data as Map<String, dynamic>?;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Reflection saved! Streak incremented 🔥"), backgroundColor: AppColors.primaryEmerald),
-        );
-
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) Navigator.pop(context);
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _isLoadingAi = false);
-        Navigator.pop(context);
-      }
-    }
+    setState(() => _saving = true);
+    final regret = _regretController.text.trim();
+    final notes = _notesController.text.trim();
+    final note = [
+      if (regret.isNotEmpty) 'Regret: $regret',
+      if (notes.isNotEmpty) 'Notes: $notes',
+    ].join('\n');
+    final now = ref.read(clockProvider)();
+    await ref.read(reflectionRepositoryProvider).upsertForDate(Reflection(
+          id: const Uuid().v4(),
+          date: dayKey(now),
+          mood: _selectedMood,
+          note: note.isEmpty ? null : note,
+          createdAt: now,
+        ));
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Reflection saved 🌙'), backgroundColor: AppColors.primaryEmerald),
+    );
   }
 }
