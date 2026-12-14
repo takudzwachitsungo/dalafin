@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/money/money.dart';
+import '../../../../core/ui/kit.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/utils/tariff_calculator.dart';
 import '../../../../domain/models.dart';
@@ -106,228 +107,185 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     // The budget, pause and purchase analysis are in USD; ZiG wallets only track balances in v1.
     final isUsd = (account?.account.currency ?? 'USD') == 'USD';
 
+    final canPop = Navigator.of(context).canPop();
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: Navigator.of(context).canPop()
-            ? IconButton(
-                key: const Key('close_log_spend'),
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.of(context).maybePop(),
-              )
-            : null,
-        title: Text(widget.editing == null ? 'Log Expense' : 'Edit Expense',
-            style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+      backgroundColor: DT.bg,
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(children: [
+              if (canPop)
+                RoundIconButton(
+                  key: const Key('close_log_spend'),
+                  icon: Icons.close_rounded,
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                )
+              else
+                const SizedBox(width: 44),
+              Expanded(
+                child: Text(widget.editing == null ? 'Log expense' : 'Edit expense',
+                    textAlign: TextAlign.center, style: DT.label.copyWith(fontSize: 16)),
+              ),
+              const SizedBox(width: 44),
+            ]),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
               children: [
-                Text(isUsd ? '\$' : 'ZiG',
-                    style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                if (!isUsd) const SizedBox(width: 8),
-                Text(
-                  _amountStr.isEmpty ? '0' : _amountStr,
-                  style: TextStyle(
-                    fontSize: 56,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -1.5,
-                    color: _amountStr.isEmpty ? AppColors.textMuted : AppColors.textPrimary,
+                _amountDisplay(isUsd, tariff),
+                if (amountCents > 0 && income > 0 && isUsd) ...[
+                  const SizedBox(height: 14),
+                  Center(
+                    child: _showBeforeYouBuy
+                        ? _beforeYouBuyCard(hoursWorked, futureValue5YrCents)
+                        : GestureDetector(
+                            onTap: () => setState(() => _showBeforeYouBuy = true),
+                            child: const DChip('Before you buy', icon: Icons.insights_rounded, color: DT.purple),
+                          ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (amountCents > 0 && !_showBeforeYouBuy && income > 0 && isUsd)
-              TextButton.icon(
-                onPressed: () => setState(() => _showBeforeYouBuy = true),
-                icon: const Icon(Icons.calculate_outlined, color: AppColors.infoIndigo, size: 18),
-                label: const Text('Show Purchase Analysis',
-                    style: TextStyle(color: AppColors.infoIndigo, fontWeight: FontWeight.bold, fontSize: 13)),
-                style: TextButton.styleFrom(
-                  backgroundColor: AppColors.infoIndigo.withValues(alpha: 0.1),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                ),
-              ),
-            if (_showBeforeYouBuy && amountCents > 0 && isUsd) ...[
-              const SizedBox(height: 8),
-              _beforeYouBuyCard(hoursWorked, futureValue5YrCents),
-            ],
-            const SizedBox(height: 16),
-            if (tariff.feeCents > 0)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.warningBg,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.warningOrange.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Tariff Fee: +${formatCents(tariff.feeCents)}',
-                        style: const TextStyle(color: AppColors.warningOrange, fontWeight: FontWeight.bold, fontSize: 13)),
-                    Text('Total: ${formatCents(tariff.totalCents)}',
-                        style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: _noteController,
-              decoration: InputDecoration(
-                labelText: "What's this for? (optional)",
-                hintText: 'e.g., Coffee, Lunch, Groceries',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                filled: true,
-                fillColor: AppColors.surface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            _sectionLabel('Pay From Account'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final a in accounts)
-                  ChoiceChip(
-                    label: Text(a.account.name),
-                    selected: a.account.id == account?.account.id,
-                    selectedColor: AppColors.textPrimary,
-                    backgroundColor: AppColors.surface,
-                    labelStyle: TextStyle(
-                        color: a.account.id == account?.account.id ? Colors.white : AppColors.textPrimary,
-                        fontWeight: FontWeight.bold),
-                    onSelected: (s) {
-                      if (s) setState(() => _selectedAccountId = a.account.id);
+                ],
+                const SizedBox(height: 22),
+                _sectionLabel('From'),
+                SizedBox(
+                  height: 44,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: accounts.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final a = accounts[i];
+                      return SelectPill(
+                        label: a.account.name,
+                        icon: Icons.account_balance_wallet_rounded,
+                        selected: a.account.id == account?.account.id,
+                        onTap: () => setState(() => _selectedAccountId = a.account.id),
+                      );
                     },
                   ),
+                ),
+                const SizedBox(height: 18),
+                _sectionLabel('Category'),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final cat in expenseCategories)
+                    SelectPill(
+                      label: cat,
+                      icon: DT.categoryIcon(cat),
+                      color: DT.categoryColor(cat),
+                      selected: _selectedCategory == cat,
+                      onTap: () => setState(() => _selectedCategory = cat),
+                    ),
+                ]),
+                const SizedBox(height: 18),
+                DTextField(controller: _noteController, label: "What's it for? (optional)", hint: 'Coffee, lunch, groceries…'),
               ],
             ),
-            const SizedBox(height: 20),
-            _sectionLabel('Category'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final cat in expenseCategories)
-                  ChoiceChip(
-                    label: Text(cat),
-                    selected: _selectedCategory == cat,
-                    selectedColor: AppColors.primaryEmerald,
-                    backgroundColor: AppColors.surface,
-                    labelStyle: TextStyle(
-                        color: _selectedCategory == cat ? Colors.white : AppColors.textPrimary,
-                        fontWeight: FontWeight.w600),
-                    onSelected: (s) {
-                      if (s) setState(() => _selectedCategory = cat);
-                    },
-                  ),
-              ],
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            decoration: const BoxDecoration(
+              color: DT.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(DT.rHero)),
+              border: Border(top: BorderSide(color: DT.stroke)),
             ),
-            const SizedBox(height: 24),
-            _keypad(),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                key: const Key('save_expense'),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _keypad(),
+              const SizedBox(height: 12),
+              PrimaryButton(
+                buttonKey: const Key('save_expense'),
+                label: widget.editing == null ? 'Save expense' : 'Save changes',
+                icon: Icons.check_rounded,
                 onPressed: canSave ? () => _onSavePressed(account, tariff) : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.textPrimary,
-                  disabledBackgroundColor: AppColors.glassBorder,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-                child: Text(widget.editing == null ? 'Save Expense' : 'Save Changes',
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
               ),
-            ),
-          ],
-        ),
+            ]),
+          ),
+        ]),
       ),
     );
   }
 
-  Widget _sectionLabel(String text) => Align(
-        alignment: Alignment.centerLeft,
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary, fontSize: 13)),
+  Widget _amountDisplay(bool isUsd, TariffResult tariff) => Column(children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(isUsd ? '\$' : 'ZiG', style: DT.hero.copyWith(fontSize: 34, color: DT.text2)),
+              if (!isUsd) const SizedBox(width: 8),
+              const SizedBox(width: 4),
+              Text(
+                _amountStr.isEmpty ? '0' : _amountStr,
+                style: DT.hero.copyWith(fontSize: 64, letterSpacing: -2, color: _amountStr.isEmpty ? DT.text3 : DT.text),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (tariff.feeCents > 0)
+          DChip('+${formatCents(tariff.feeCents)} fee · ${formatCents(tariff.totalCents)} total',
+              icon: Icons.receipt_long_rounded, color: DT.amber)
+        else
+          const Text('No fee from this wallet', style: DT.caption),
+      ]);
+
+  Widget _sectionLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(text.toUpperCase(), style: DT.caption.copyWith(letterSpacing: 1.1, fontSize: 11, fontWeight: FontWeight.w700)),
       );
 
-  Widget _beforeYouBuyCard(double hoursWorked, int futureValue5YrCents) => Container(
+  Widget _beforeYouBuyCard(double hoursWorked, int futureValue5YrCents) => DCard(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.glassBorder),
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Costs in Labor Hours:', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                Text('${hoursWorked.toStringAsFixed(1)} hrs',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.warningOrange)),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('5-Yr Opportunity Cost:', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                Text(formatCents(futureValue5YrCents),
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.safeGreen)),
-              ],
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => setState(() => _showBeforeYouBuy = false),
-                child: const Text('Hide Analysis', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-              ),
-            ),
-          ],
-        ),
+        onTap: () => setState(() => _showBeforeYouBuy = false),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Hours of work', style: DT.caption),
+              const SizedBox(height: 4),
+              Text('${hoursWorked.toStringAsFixed(1)} h', style: DT.cardNumber.copyWith(fontSize: 20, color: DT.amber)),
+            ]),
+          ),
+          Container(width: 1, height: 36, color: DT.stroke),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Invested 5 yrs', style: DT.caption),
+              const SizedBox(height: 4),
+              MoneyText(futureValue5YrCents, style: DT.cardNumber.copyWith(fontSize: 20), color: DT.lime),
+            ]),
+          ),
+        ]),
       );
 
   Widget _keypad() {
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'DEL'];
     return GridView.builder(
       shrinkWrap: true,
+      padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        childAspectRatio: 2.2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
+        childAspectRatio: 2.6,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
       ),
       itemCount: keys.length,
       itemBuilder: (ctx, idx) {
         final k = keys[idx];
-        return InkWell(
-          key: Key('key_$k'),
-          onTap: () => k == 'DEL' ? _handleDelete() : _handleKeyPress(k),
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.glassBorder),
-            ),
+        return Material(
+          color: DT.surfaceHigh,
+          borderRadius: BorderRadius.circular(DT.rSmall),
+          child: InkWell(
+            key: Key('key_$k'),
+            onTap: () => k == 'DEL' ? _handleDelete() : _handleKeyPress(k),
+            borderRadius: BorderRadius.circular(DT.rSmall),
             child: Center(
               child: k == 'DEL'
-                  ? const Icon(Icons.backspace_outlined, size: 20, color: AppColors.textPrimary)
-                  : Text(k, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                  ? const Icon(Icons.backspace_rounded, size: 20, color: DT.text2)
+                  : Text(k, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: DT.text)),
             ),
           ),
         );
@@ -472,60 +430,69 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
   @override
   Widget build(BuildContext context) {
     final length = _reason.text.trim().length;
-    return AlertDialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Row(
-        children: [
-          Icon(Icons.pause_circle_filled, color: AppColors.dangerRed),
-          SizedBox(width: 8),
-          Text('Emergency Pause', style: TextStyle(color: AppColors.dangerRed, fontWeight: FontWeight.bold)),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'This purchase is ${formatCents(widget.amountCents)}. Wait 24 hours, or write why you need it now '
-            '(at least $minJustificationChars characters).',
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+    return Dialog(
+      backgroundColor: DT.surfaceHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DT.rCard)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(22),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const IconTile(icon: Icons.pause_rounded, color: DT.amber, size: 48),
+          const SizedBox(height: 14),
+          const Text('Emergency Pause', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
+          const SizedBox(height: 8),
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'This is '),
+              TextSpan(text: formatCents(widget.amountCents), style: const TextStyle(color: DT.amber, fontWeight: FontWeight.w700)),
+              const TextSpan(text: '. Put it on ice for 24 hours, or write why you need it now.'),
+            ]),
+            style: const TextStyle(color: DT.text2, fontSize: 14, height: 1.4),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(
             key: const Key('pause_reason'),
             controller: _reason,
             maxLines: 3,
             onChanged: (_) => setState(() {}),
-            style: const TextStyle(color: AppColors.textPrimary),
+            style: DT.body,
+            cursorColor: DT.amber,
             decoration: InputDecoration(
               hintText: 'Why do you really need this right now?',
-              hintStyle: const TextStyle(color: AppColors.textMuted),
-              border: const OutlineInputBorder(),
+              hintStyle: DT.body.copyWith(color: DT.text3),
+              filled: true,
+              fillColor: DT.surface,
               counterText: '$length/$minJustificationChars',
+              counterStyle: DT.caption.copyWith(color: length >= minJustificationChars ? DT.lime : DT.text3),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(DT.rSmall), borderSide: BorderSide.none),
             ),
           ),
-        ],
+          const SizedBox(height: 16),
+          PrimaryButton(
+            buttonKey: const Key('pause_wait'),
+            label: 'Wait 24h',
+            icon: Icons.ac_unit_rounded,
+            onPressed: () => Navigator.pop(context, const _PauseChoice.wait()),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: GhostButton(label: 'Cancel', color: DT.text2, onPressed: () => Navigator.pop(context)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PrimaryButton(
+                buttonKey: const Key('pause_override'),
+                label: 'Buy anyway',
+                color: DT.surface,
+                foreground: DT.danger,
+                onPressed: length >= minJustificationChars
+                    ? () => Navigator.pop(context, _PauseChoice.override(_reason.text.trim()))
+                    : null,
+              ),
+            ),
+          ]),
+        ]),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
-        ),
-        OutlinedButton(
-          key: const Key('pause_wait'),
-          onPressed: () => Navigator.pop(context, const _PauseChoice.wait()),
-          child: const Text('Wait 24h', style: TextStyle(color: AppColors.safeGreen, fontWeight: FontWeight.bold)),
-        ),
-        ElevatedButton(
-          key: const Key('pause_override'),
-          onPressed: length >= minJustificationChars
-              ? () => Navigator.pop(context, _PauseChoice.override(_reason.text.trim()))
-              : null,
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.dangerRed),
-          child: const Text('Override & Save', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        ),
-      ],
     );
   }
 }

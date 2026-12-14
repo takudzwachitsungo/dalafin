@@ -153,4 +153,15 @@ void main() {
     final zig = (await AccountRepository(h.db).listWithBalances()).firstWhere((a) => a.account.id == 'zig');
     expect(zig.balanceCents, 100000 - 50000);
   });
+
+  testWidgets('log_spend_dark_layout_keeps_keys', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const LogSpendScreen());
+    await typeAmount(tester, '12.50');
+    expect(find.text('12.50'), findsOneWidget);
+    expect(tester.widget<ElevatedButton>(find.descendant(
+            of: find.byKey(const Key('save_expense')), matching: find.byType(ElevatedButton), matchRoot: true)).onPressed,
+        isNotNull);
+    expect(tester.takeException(), isNull);
+  });
 }

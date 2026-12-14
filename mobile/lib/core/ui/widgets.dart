@@ -246,7 +246,11 @@ class SegmentedPills extends StatelessWidget {
 }
 
 class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({super.key, required this.label, this.onPressed, this.icon, this.color = DT.lime, this.foreground = DT.onLime});
+  const PrimaryButton(
+      {super.key, this.buttonKey, required this.label, this.onPressed, this.icon, this.color = DT.lime, this.foreground = DT.onLime});
+
+  /// Key placed on the inner [ElevatedButton] (tests read its `onPressed`).
+  final Key? buttonKey;
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
@@ -260,6 +264,7 @@ class PrimaryButton extends StatelessWidget {
       width: double.infinity,
       height: 54,
       child: ElevatedButton(
+        key: buttonKey,
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           elevation: 0,
@@ -280,7 +285,10 @@ class PrimaryButton extends StatelessWidget {
 }
 
 class GhostButton extends StatelessWidget {
-  const GhostButton({super.key, required this.label, this.icon, this.onPressed, this.color = DT.text});
+  const GhostButton({super.key, this.buttonKey, required this.label, this.icon, this.onPressed, this.color = DT.text});
+
+  /// Key placed on the inner [TextButton].
+  final Key? buttonKey;
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
@@ -290,6 +298,7 @@ class GhostButton extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         height: 50,
         child: TextButton(
+          key: buttonKey,
           onPressed: onPressed,
           style: TextButton.styleFrom(
             backgroundColor: DT.surfaceHigh,
