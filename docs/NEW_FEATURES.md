@@ -46,3 +46,13 @@ All core behavioral mechanics have been ported and expanded into the Flutter Mob
 ## 9. Backup & Export 💾
 - Settings → Back up shares a JSON file; Restore replaces all data after confirmation (invalid files are rejected and nothing changes).
 - Export CSV of every transaction.
+
+## 10. Insights ✨
+- A dedicated tab of chat-style cards built on the phone from your own data, with no network:
+  - spending up or down by category week on week (changes of at least 20% and $5)
+  - under-budget streaks of 3+ days
+  - banked rollover
+  - Icebox items ready to decide on, or money saved by letting go
+  - repeated over-budget days
+- Cards link to the Budget tab or the Icebox. The v2 AI coach will add to this feed.
+
