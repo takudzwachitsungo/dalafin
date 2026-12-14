@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dalafin/core/constants/app_colors.dart';
 import 'package:dalafin/core/ui/tokens.dart';
+import 'package:dalafin/features/log_spend/presentation/screens/log_spend_screen.dart';
 
 double contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
@@ -26,5 +27,12 @@ void main() {
   test('app_colors_are_dark', () {
     expect(AppColors.background.computeLuminance(), lessThan(0.02));
     expect(AppColors.textPrimary, DT.text);
+  });
+
+  test('every_expense_category_has_colour_and_icon', () {
+    for (final c in expenseCategories.where((c) => c != 'Other')) {
+      expect(DT.categoryColor(c), isNot(DT.text2), reason: c);
+      expect(DT.categoryIcon(c), isNot(Icons.more_horiz_rounded), reason: c);
+    }
   });
 }

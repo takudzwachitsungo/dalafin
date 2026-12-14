@@ -18,7 +18,8 @@ final todayExpensesProvider = FutureProvider<List<Txn>>((ref) async {
   ref.watch(dataVersionProvider);
   final now = ref.watch(clockProvider)();
   final start = DateTime(now.year, now.month, now.day);
-  final txns = await ref.watch(transactionRepositoryProvider).inRange(start, DateTime(now.year, now.month, now.day + 1));
+  final txns =
+      await ref.watch(transactionRepositoryProvider).inRange(start, DateTime(now.year, now.month, now.day + 1));
   return txns.where((t) => t.type == TxnType.expense).toList();
 });
 
@@ -145,38 +146,41 @@ class TodayDashboardScreen extends ConsumerWidget {
   }
 
   Widget _quickActions(BuildContext context) => Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          ActionButton(
-            key: const Key('qa_transfer'),
-            icon: Icons.swap_horiz_rounded,
-            label: 'Transfer',
-            color: DT.sky,
-            onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
-          ),
-          ActionButton(
-            key: const Key('qa_income'),
-            icon: Icons.south_west_rounded,
-            label: 'Income',
-            color: DT.lime,
-            onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
-          ),
-          ActionButton(
-            key: const Key('qa_log'),
-            icon: Icons.north_east_rounded,
-            label: 'Spend',
-            color: DT.coral,
-            onTap: onLogSpendPressed,
-          ),
-          ActionButton(
-            key: const Key('qa_icebox'),
-            icon: Icons.ac_unit_rounded,
-            label: 'Icebox',
-            color: DT.purple,
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WishlistScreen())),
-          ),
+          for (final b in _actionButtons(context)) Expanded(child: b),
         ],
       );
+
+  List<Widget> _actionButtons(BuildContext context) => [
+        ActionButton(
+          key: const Key('qa_transfer'),
+          icon: Icons.swap_horiz_rounded,
+          label: 'Transfer',
+          color: DT.sky,
+          onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
+        ),
+        ActionButton(
+          key: const Key('qa_income'),
+          icon: Icons.south_west_rounded,
+          label: 'Income',
+          color: DT.lime,
+          onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
+        ),
+        ActionButton(
+          key: const Key('qa_log'),
+          icon: Icons.north_east_rounded,
+          label: 'Spend',
+          color: DT.coral,
+          onTap: onLogSpendPressed,
+        ),
+        ActionButton(
+          key: const Key('qa_icebox'),
+          icon: Icons.ac_unit_rounded,
+          label: 'Icebox',
+          color: DT.purple,
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WishlistScreen())),
+        ),
+      ];
 
   Widget _spendingCard(List<int> week) {
     final total = week.fold<int>(0, (a, b) => a + b);
@@ -254,7 +258,8 @@ class _BudgetHero extends StatelessWidget {
     final available = budget.availableCents;
     final left = available - budget.spentCents;
     final over = left < 0;
-    final progress = available <= 0 ? (budget.spentCents > 0 ? 1.0 : 0.0) : (budget.spentCents / available).clamp(0.0, 1.0);
+    final progress =
+        available <= 0 ? (budget.spentCents > 0 ? 1.0 : 0.0) : (budget.spentCents / available).clamp(0.0, 1.0);
     return HeroCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -263,7 +268,10 @@ class _BudgetHero extends StatelessWidget {
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: DT.onLime)),
           ),
           if (budget.rolloverCents > 0)
-            _DarkChip(key: const Key('rollover_badge'), icon: Icons.trending_up_rounded, text: '+${formatCents(budget.rolloverCents)} rollover'),
+            _DarkChip(
+                key: const Key('rollover_badge'),
+                icon: Icons.trending_up_rounded,
+                text: '+${formatCents(budget.rolloverCents)} rollover'),
         ]),
         const SizedBox(height: 6),
         KeyedSubtree(
@@ -282,21 +290,35 @@ class _BudgetHero extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Row(children: [
-          const Text('Spent ', style: TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500)),
-          Text(formatCents(budget.spentCents),
-              key: const Key('spent_today'), style: const TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w800)),
           Expanded(
-            child: Text(' of ${formatCents(available)}',
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500)),
+            child: Row(children: [
+              const Text('Spent ', style: TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500)),
+              Flexible(
+                child: Text(formatCents(budget.spentCents),
+                    key: const Key('spent_today'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w800)),
+              ),
+              Flexible(
+                child: Text(' of ${formatCents(available)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500)),
+              ),
+            ]),
           ),
-          if (over)
-            _DarkChip(
-              key: const Key('over_badge'),
-              icon: Icons.warning_amber_rounded,
-              text: 'Over by ${formatCents(-left)}',
-              color: DT.danger,
+          if (over) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: _DarkChip(
+                key: const Key('over_badge'),
+                icon: Icons.warning_amber_rounded,
+                text: 'Over by ${formatCents(-left)}',
+                color: DT.danger,
+              ),
             ),
+          ],
         ]),
       ]),
     );
@@ -316,7 +338,12 @@ class _DarkChip extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
-          Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ),
         ]),
       );
 }
@@ -336,7 +363,8 @@ class _PaceWarning extends StatelessWidget {
         child: Row(children: [
           const Icon(Icons.speed_rounded, color: DT.amber, size: 20),
           const SizedBox(width: 10),
-          Expanded(child: Text(message, style: const TextStyle(color: DT.amber, fontSize: 13, fontWeight: FontWeight.w600))),
+          Expanded(
+              child: Text(message, style: const TextStyle(color: DT.amber, fontSize: 13, fontWeight: FontWeight.w600))),
         ]),
       );
 }

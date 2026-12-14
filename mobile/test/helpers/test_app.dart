@@ -50,8 +50,8 @@ class TestHarness {
       onboarded: true,
       startDate: DateTime(now.year, now.month, now.day));
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+  Future<void> pumpApp(WidgetTester tester, {Size size = const Size(720, 1600)}) async {
+    tester.view.physicalSize = size * 1.5;
     tester.view.devicePixelRatio = 1.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(overrides: overrides, child: const DalafinApp()));
@@ -59,8 +59,8 @@ class TestHarness {
   }
 
   /// Pumps a single screen (not the whole app) with the harness overrides.
-  Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+  Future<void> pumpScreen(WidgetTester tester, Widget screen, {Size size = const Size(720, 1600)}) async {
+    tester.view.physicalSize = size * 1.5;
     tester.view.devicePixelRatio = 1.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(

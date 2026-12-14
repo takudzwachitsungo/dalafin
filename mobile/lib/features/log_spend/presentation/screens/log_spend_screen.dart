@@ -190,8 +190,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
               border: Border(top: BorderSide(color: DT.stroke)),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              _keypad(),
-              const SizedBox(height: 12),
+              // While the system keyboard is up (typing the note) the keypad steps aside.
+              if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[_keypad(), const SizedBox(height: 12)],
               PrimaryButton(
                 buttonKey: const Key('save_expense'),
                 label: widget.editing == null ? 'Save expense' : 'Save changes',

@@ -40,7 +40,8 @@ class HeroCard extends StatelessWidget {
         ),
         child: DefaultTextStyle.merge(
           style: const TextStyle(color: DT.onLime),
-          child: IconTheme.merge(data: const IconThemeData(color: DT.onLime), child: Padding(padding: padding, child: child)),
+          child: IconTheme.merge(
+              data: const IconThemeData(color: DT.onLime), child: Padding(padding: padding, child: child)),
         ),
       );
 }
@@ -108,41 +109,47 @@ class PillNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: DT.surfaceHigh.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: DT.stroke),
-            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8))],
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < items.length; i++) _item(i),
-          ]),
-        ),
-        const SizedBox(width: 10),
-        Semantics(
-          button: true,
-          label: 'Log spend',
-          child: GestureDetector(
-            key: const Key('nav_add'),
-            onTap: onAdd,
+    // The bar's size is fixed by design; a large system font would only push it off screen.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.0,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
             child: Container(
-              width: 56,
-              height: 56,
-              decoration: const BoxDecoration(
-                color: DT.lime,
-                shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Color(0x55C8F04B), blurRadius: 20, offset: Offset(0, 6))],
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: DT.surfaceHigh.withValues(alpha: 0.96),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: DT.stroke),
+                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8))],
               ),
-              child: const Icon(Icons.add_rounded, color: DT.onLime, size: 30),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < items.length; i++) i == index ? Flexible(child: _item(i)) : _item(i),
+              ]),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 10),
+          Semantics(
+            button: true,
+            label: 'Log spend',
+            child: GestureDetector(
+              key: const Key('nav_add'),
+              onTap: onAdd,
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: DT.lime,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: Color(0x55C8F04B), blurRadius: 20, offset: Offset(0, 6))],
+                ),
+                child: const Icon(Icons.add_rounded, color: DT.onLime, size: 30),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -161,13 +168,19 @@ class PillNav extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           height: 44,
-          padding: EdgeInsets.symmetric(horizontal: active ? 16 : 13),
-          decoration: BoxDecoration(color: active ? DT.lime : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+          padding: EdgeInsets.symmetric(horizontal: active ? 14 : 12),
+          decoration:
+              BoxDecoration(color: active ? DT.lime : Colors.transparent, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(item.icon, size: 20, color: active ? DT.onLime : DT.text2),
             if (active) ...[
               const SizedBox(width: 6),
-              Text(item.label, style: const TextStyle(color: DT.onLime, fontWeight: FontWeight.w700, fontSize: 13)),
+              Flexible(
+                child: Text(item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: DT.onLime, fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
             ],
           ]),
         ),
@@ -206,7 +219,8 @@ class ActionButton extends StatelessWidget {
 }
 
 class SegmentedPills extends StatelessWidget {
-  const SegmentedPills({super.key, required this.options, required this.selected, required this.onChanged, this.keyPrefix});
+  const SegmentedPills(
+      {super.key, required this.options, required this.selected, required this.onChanged, this.keyPrefix});
   final List<String> options;
   final int selected;
   final ValueChanged<int> onChanged;
@@ -237,7 +251,8 @@ class SegmentedPills extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Text(options[i],
                       style: DT.caption.copyWith(
-                          color: i == selected ? DT.text : DT.text2, fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500)),
+                          color: i == selected ? DT.text : DT.text2,
+                          fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500)),
                 ),
               ),
             ),
@@ -247,7 +262,13 @@ class SegmentedPills extends StatelessWidget {
 
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton(
-      {super.key, this.buttonKey, required this.label, this.onPressed, this.icon, this.color = DT.lime, this.foreground = DT.onLime});
+      {super.key,
+      this.buttonKey,
+      required this.label,
+      this.onPressed,
+      this.icon,
+      this.color = DT.lime,
+      this.foreground = DT.onLime});
 
   /// Key placed on the inner [ElevatedButton] (tests read its `onPressed`).
   final Key? buttonKey;
@@ -376,7 +397,10 @@ Future<T?> showDSheet<T>(BuildContext context, Widget child) => showModalBottomS
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: DT.stroke, borderRadius: BorderRadius.circular(2))),
+          Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: DT.stroke, borderRadius: BorderRadius.circular(2))),
           Flexible(child: child),
         ]),
       ),
@@ -393,14 +417,16 @@ class IconTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(size * 0.32)),
+        decoration:
+            BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(size * 0.32)),
         child: Icon(icon, color: color, size: size * 0.5),
       );
 }
 
 /// Category row: icon tile, name, amount, thin progress bar.
 class CategoryBar extends StatelessWidget {
-  const CategoryBar({super.key, required this.category, required this.spentCents, this.limitCents, this.maxCents, this.onTap});
+  const CategoryBar(
+      {super.key, required this.category, required this.spentCents, this.limitCents, this.maxCents, this.onTap});
   final String category;
   final int spentCents;
   final int? limitCents;
@@ -427,7 +453,9 @@ class CategoryBar extends StatelessWidget {
                 Expanded(child: Text(category, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 const SizedBox(width: 8),
                 Text(
-                  limitCents == null ? formatCents(spentCents) : '${formatCents(spentCents)} / ${formatCents(limitCents!)}',
+                  limitCents == null
+                      ? formatCents(spentCents)
+                      : '${formatCents(spentCents)} / ${formatCents(limitCents!)}',
                   style: DT.bodyStrong.copyWith(fontSize: 13, color: over ? DT.danger : DT.text),
                 ),
               ]),
@@ -442,7 +470,8 @@ class CategoryBar extends StatelessWidget {
                       widthFactor: fraction,
                       child: DecoratedBox(
                         key: const Key('category_bar_fill'),
-                        decoration: BoxDecoration(color: over ? DT.danger : color, borderRadius: BorderRadius.circular(3)),
+                        decoration:
+                            BoxDecoration(color: over ? DT.danger : color, borderRadius: BorderRadius.circular(3)),
                         child: const SizedBox.expand(),
                       ),
                     ),
@@ -498,8 +527,7 @@ class TxnRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 12),
-          Text(isIncome ? '+$amount' : '−$amount',
-              style: DT.bodyStrong.copyWith(color: isIncome ? DT.lime : DT.text)),
+          Text(isIncome ? '+$amount' : '−$amount', style: DT.bodyStrong.copyWith(color: isIncome ? DT.lime : DT.text)),
         ]),
       ),
     );
@@ -517,12 +545,15 @@ class DChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: background ?? color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
+        decoration:
+            BoxDecoration(color: background ?? color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 13, color: color), const SizedBox(width: 4)],
           Flexible(
             child: Text(text,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
           ),
         ]),
       );
@@ -552,7 +583,8 @@ class RoundIconButton extends StatelessWidget {
 
 /// Selectable pill (wallet/category pickers).
 class SelectPill extends StatelessWidget {
-  const SelectPill({super.key, required this.label, required this.selected, required this.onTap, this.icon, this.color = DT.lime});
+  const SelectPill(
+      {super.key, required this.label, required this.selected, required this.onTap, this.icon, this.color = DT.lime});
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -572,7 +604,13 @@ class SelectPill extends StatelessWidget {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[Icon(icon, size: 16, color: selected ? color : DT.text2), const SizedBox(width: 6)],
-            Text(label, style: DT.caption.copyWith(color: selected ? DT.text : DT.text2, fontWeight: FontWeight.w600, fontSize: 13)),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DT.caption
+                      .copyWith(color: selected ? DT.text : DT.text2, fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
           ]),
         ),
       );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,6 +43,15 @@ class DalafinApp extends ConsumerWidget {
       title: 'Dalafin',
       debugShowCheckedModeBanner: false,
       theme: ref.watch(appThemeProvider),
+      // Screens have no AppBar, so set light status/nav bar icons for the dark UI here.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: DT.bg,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+        child: child!,
+      ),
       home: onboarded ? const MainNavigationWrapper() : const OnboardingScreen(),
     );
   }

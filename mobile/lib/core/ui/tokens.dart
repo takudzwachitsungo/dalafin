@@ -34,7 +34,7 @@ abstract final class DT {
         'Bills & Utilities' => purple,
         'Shopping' => amber,
         'Entertainment' => pink,
-        'Health' => teal,
+        'Health & Fitness' || 'Health' => teal,
         _ => text2,
       };
 
@@ -44,7 +44,7 @@ abstract final class DT {
         'Bills & Utilities' => Icons.receipt_long_rounded,
         'Shopping' => Icons.shopping_bag_rounded,
         'Entertainment' => Icons.movie_rounded,
-        'Health' => Icons.favorite_rounded,
+        'Health & Fitness' || 'Health' => Icons.favorite_rounded,
         _ => Icons.more_horiz_rounded,
       };
 

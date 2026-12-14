@@ -30,7 +30,12 @@ final reportProvider = FutureProvider.family<ReportData, ReportPeriod>((ref, per
   final today = DateTime(now.year, now.month, now.day);
   final tomorrow = DateTime(now.year, now.month, now.day + 1);
   final from = period == ReportPeriod.month ? DateTime(now.year, now.month) : DateTime(now.year, now.month, now.day - 6);
-  final days = tomorrow.difference(from).inDays;
+  // The budget only accrues from the day the user started, not from before onboarding.
+  final start = ref.watch(settingsProvider).startDate;
+  final budgetFrom = start != null && DateTime(start.year, start.month, start.day).isAfter(from)
+      ? DateTime(start.year, start.month, start.day)
+      : from;
+  final days = tomorrow.difference(budgetFrom).inDays.clamp(0, 31);
   final closes = await ref.watch(dayCloseServiceProvider).recentCloses(30);
   final items = await ref.watch(wishlistRepositoryProvider).list();
   final txns = ref.watch(transactionRepositoryProvider);

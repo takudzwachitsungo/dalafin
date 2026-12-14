@@ -66,4 +66,10 @@ void main() {
     expect(find.text('No spending yet'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('ring_budget_starts_at_onboarding', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    expect(find.text(r'Spent of $135.00'), findsOneWidget, reason: r'onboarded Nov 12: 9 days x $15, not 20 days');
+  });
 }
