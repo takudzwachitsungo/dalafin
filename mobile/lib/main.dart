@@ -15,7 +15,7 @@ import 'features/wallets/wallets_screen.dart';
 import 'features/wishlist/presentation/screens/wishlist_screen.dart';
 
 /// Overridable so widget tests don't fetch Google Fonts.
-final appThemeProvider = Provider<ThemeData>((ref) => AppTheme.lightTheme);
+final appThemeProvider = Provider<ThemeData>((ref) => AppTheme.darkTheme);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

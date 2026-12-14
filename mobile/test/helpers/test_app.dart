@@ -19,7 +19,7 @@ class TestHarness {
         databaseProvider.overrideWithValue(db),
         sharedPrefsProvider.overrideWithValue(prefs),
         clockProvider.overrideWithValue(() => now),
-        appThemeProvider.overrideWithValue(ThemeData.light()),
+        appThemeProvider.overrideWithValue(ThemeData.dark()),
       ];
 
   /// sqflite keeps one shared in-memory database per path, and closing it
@@ -61,7 +61,7 @@ class TestHarness {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
       overrides: overrides,
-      child: MaterialApp(theme: ThemeData.light(), home: screen),
+      child: MaterialApp(theme: ThemeData.dark(), home: screen),
     ));
     await tester.pumpAndSettle();
   }
