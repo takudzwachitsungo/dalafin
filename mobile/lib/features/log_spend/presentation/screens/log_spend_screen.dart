@@ -109,6 +109,14 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: Navigator.of(context).canPop()
+            ? IconButton(
+                key: const Key('close_log_spend'),
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => Navigator.of(context).maybePop(),
+              )
+            : null,
         title: Text(widget.editing == null ? 'Log Expense' : 'Edit Expense',
             style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
       ),

@@ -45,7 +45,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('onboarding')), findsNothing);
-    expect(find.text('Today'), findsWidgets);
+    expect(find.byKey(const Key('nav_home')), findsOneWidget);
 
     final settings = SettingsRepository(h.prefs).load();
     expect(settings.onboarded, isTrue);

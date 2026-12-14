@@ -59,13 +59,11 @@ void main() {
   testWidgets('updates_after_logging', (tester) async {
     final h = await setup(tester);
     await h.pumpApp(tester);
-    await tester.tap(find.text('Log Spend').last);
+    await tester.tap(find.byKey(const Key('nav_add')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('key_5')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('save_expense')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Today').last);
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('spent_today'))).data, r'$5.00');
   });

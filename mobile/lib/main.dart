@@ -7,12 +7,13 @@ import 'core/constants/app_theme.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/providers.dart';
 import 'core/storage/app_database.dart';
+import 'core/ui/kit.dart';
 import 'features/dashboard/presentation/screens/today_dashboard_screen.dart';
+import 'features/insights/insights_screen.dart';
 import 'features/log_spend/presentation/screens/log_spend_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/reports/presentation/screens/trends_reports_screen.dart';
 import 'features/wallets/wallets_screen.dart';
-import 'features/wishlist/presentation/screens/wishlist_screen.dart';
 
 /// Overridable so widget tests don't fetch Google Fonts.
 final appThemeProvider = Provider<ThemeData>((ref) => AppTheme.darkTheme);
@@ -74,34 +75,37 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
     if (state == AppLifecycleState.resumed) ref.read(dataVersionProvider.notifier).state++;
   }
 
+  void _openLogSpend() => Navigator.of(context).push(
+        MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LogSpendScreen()),
+      );
+
+  static const _items = [
+    PillNavItem(Icons.home_rounded, 'Home'),
+    PillNavItem(Icons.donut_large_rounded, 'Budget'),
+    PillNavItem(Icons.auto_awesome_rounded, 'Insights'),
+    PillNavItem(Icons.account_balance_wallet_rounded, 'Wallets'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final screens = [
-      TodayDashboardScreen(
-        onLogSpendPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (ctx) => const LogSpendScreen()),
-        ),
-      ),
-      const LogSpendScreen(),
-      const WalletsScreen(),
-      const WishlistScreen(),
+      TodayDashboardScreen(onLogSpendPressed: _openLogSpend),
       const TrendsReportsScreen(),
+      InsightsScreen(onSwitchTab: (i) => setState(() => _currentIndex = i)),
+      const WalletsScreen(),
     ];
-
     return Scaffold(
+      backgroundColor: DT.bg,
+      extendBody: true,
       body: IndexedStack(index: _currentIndex, children: screens),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) => setState(() => _currentIndex = index),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.today), label: 'Today'),
-          BottomNavigationBarItem(icon: Icon(Icons.add_circle_outline), label: 'Log Spend'),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet_outlined), label: 'Wallets'),
-          BottomNavigationBarItem(icon: Icon(Icons.favorite_border), label: 'Wishlist'),
-          BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Reports'),
-        ],
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: PillNav(
+          index: _currentIndex,
+          items: _items,
+          onTap: (i) => setState(() => _currentIndex = i),
+          onAdd: _openLogSpend,
+        ),
       ),
     );
   }
