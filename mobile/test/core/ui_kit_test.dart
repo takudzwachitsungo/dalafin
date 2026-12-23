@@ -10,7 +10,6 @@ Future<void> pumpIn(WidgetTester tester, Widget child, {double width = 400}) => 
 void main() {
   testWidgets('pill_nav_taps', (tester) async {
     int? tapped;
-    var added = false;
     await pumpIn(
       tester,
       PillNav(
@@ -22,15 +21,12 @@ void main() {
           PillNavItem(Icons.account_balance_wallet_rounded, 'Wallets'),
         ],
         onTap: (i) => tapped = i,
-        onAdd: () => added = true,
       ),
     );
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Budget'), findsNothing, reason: 'only the active item shows its label');
     await tester.tap(find.byKey(const Key('nav_budget')));
     expect(tapped, 1);
-    await tester.tap(find.byKey(const Key('nav_add')));
-    expect(added, isTrue);
   });
 
   testWidgets('charts_handle_empty', (tester) async {

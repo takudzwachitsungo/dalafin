@@ -29,19 +29,44 @@ class HeroCard extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(DT.rHero),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFD6F76A), DT.lime, Color(0xFFB4E03A)],
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(DT.rHero),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFD9F86E), DT.lime, Color(0xFFB2DE36)],
+            ),
           ),
+          child: Stack(children: [
+            // Two soft rings in the corner, as in the reference card.
+            const Positioned(right: -70, top: -60, child: _HeroRing(size: 220)),
+            const Positioned(right: -20, bottom: -110, child: _HeroRing(size: 200)),
+            DefaultTextStyle.merge(
+              style: const TextStyle(color: DT.onLime),
+              child: IconTheme.merge(
+                  data: const IconThemeData(color: DT.onLime), child: Padding(padding: padding, child: child)),
+            ),
+          ]),
         ),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(color: DT.onLime),
-          child: IconTheme.merge(
-              data: const IconThemeData(color: DT.onLime), child: Padding(padding: padding, child: child)),
+      );
+}
+
+class _HeroRing extends StatelessWidget {
+  const _HeroRing({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1),
+          ),
         ),
       );
 }
@@ -99,56 +124,31 @@ class PillNavItem {
   final String label;
 }
 
-/// Floating pill tab bar plus a separate round lime "+" button.
+/// Floating pill tab bar; the active tab is a lime pill with its label.
 class PillNav extends StatelessWidget {
-  const PillNav({super.key, required this.index, required this.items, required this.onTap, required this.onAdd});
+  const PillNav({super.key, required this.index, required this.items, required this.onTap});
   final int index;
   final List<PillNavItem> items;
   final ValueChanged<int> onTap;
-  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
     // The bar's size is fixed by design; a large system font would only push it off screen.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.0,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: DT.surfaceHigh.withValues(alpha: 0.96),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: DT.stroke),
-                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8))],
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                for (var i = 0; i < items.length; i++) i == index ? Flexible(child: _item(i)) : _item(i),
-              ]),
-            ),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: DT.surfaceHigh.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: DT.stroke),
+            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8))],
           ),
-          const SizedBox(width: 10),
-          Semantics(
-            button: true,
-            label: 'Log spend',
-            child: GestureDetector(
-              key: const Key('nav_add'),
-              onTap: onAdd,
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(
-                  color: DT.lime,
-                  shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Color(0x55C8F04B), blurRadius: 20, offset: Offset(0, 6))],
-                ),
-                child: const Icon(Icons.add_rounded, color: DT.onLime, size: 30),
-              ),
-            ),
-          ),
-        ],
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < items.length; i++) i == index ? Flexible(child: _item(i)) : _item(i),
+          ]),
+        ),
       ),
     );
   }
@@ -167,8 +167,8 @@ class PillNav extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          height: 44,
-          padding: EdgeInsets.symmetric(horizontal: active ? 14 : 12),
+          height: 46,
+          padding: EdgeInsets.symmetric(horizontal: active ? 18 : 16),
           decoration:
               BoxDecoration(color: active ? DT.lime : Colors.transparent, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -203,17 +203,13 @@ class ActionButton extends StatelessWidget {
         onTap: onTap,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              color: DT.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: DT.stroke),
-            ),
-            child: Icon(icon, color: color, size: 22),
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(color: DT.surface, borderRadius: BorderRadius.circular(16)),
+            child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(height: 8),
-          Text(label, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 7),
+          Text(label, style: DT.caption.copyWith(fontSize: 11.5), maxLines: 1, overflow: TextOverflow.ellipsis),
         ]),
       );
 }
@@ -517,7 +513,12 @@ class TxnRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(children: [
-          IconTile(icon: icon, color: color),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.16), shape: BoxShape.circle),
+            child: Icon(icon, color: color, size: 19),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

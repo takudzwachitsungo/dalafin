@@ -90,17 +90,17 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
       );
 
   static const _items = [
-    PillNavItem(Icons.home_rounded, 'Home'),
-    PillNavItem(Icons.donut_large_rounded, 'Budget'),
-    PillNavItem(Icons.auto_awesome_rounded, 'Insights'),
-    PillNavItem(Icons.account_balance_wallet_rounded, 'Wallets'),
+    PillNavItem(Icons.home_outlined, 'Home'),
+    PillNavItem(Icons.bar_chart_rounded, 'Budget'),
+    PillNavItem(Icons.auto_awesome_outlined, 'Insights'),
+    PillNavItem(Icons.account_balance_wallet_outlined, 'Wallets'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final screens = [
       TodayDashboardScreen(onLogSpendPressed: _openLogSpend),
-      const TrendsReportsScreen(),
+      TrendsReportsScreen(onAdd: _openLogSpend),
       InsightsScreen(onSwitchTab: (i) => setState(() => _currentIndex = i)),
       const WalletsScreen(),
     ];
@@ -114,7 +114,6 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
           index: _currentIndex,
           items: _items,
           onTap: (i) => setState(() => _currentIndex = i),
-          onAdd: _openLogSpend,
         ),
       ),
     );

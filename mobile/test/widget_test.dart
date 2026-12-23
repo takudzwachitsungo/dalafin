@@ -11,9 +11,10 @@ void main() {
         settings: BudgetSettings(
             monthlyIncomeCents: 60000, fixedExpensesCents: 15000, onboarded: true, startDate: DateTime(2026, 11, 10)));
     await h.pumpApp(tester);
-    for (final k in ['nav_home', 'nav_budget', 'nav_insights', 'nav_wallets', 'nav_add']) {
+    for (final k in ['nav_home', 'nav_budget', 'nav_insights', 'nav_wallets']) {
       expect(find.byKey(Key(k)), findsOneWidget, reason: k);
     }
+    expect(find.byKey(const Key('nav_add')), findsNothing, reason: 'four tabs, no separate button');
   });
 
   testWidgets('add_opens_log_spend_and_back_returns', (tester) async {
@@ -24,7 +25,7 @@ void main() {
     await h.pumpApp(tester);
     await tester.tap(find.byKey(const Key('nav_budget')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('nav_add')));
+    await tester.tap(find.byKey(const Key('budget_add')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('save_expense')), findsOneWidget);
     await tester.tap(find.byKey(const Key('key_5')));

@@ -7,7 +7,7 @@ import '../../../../domain/budget_engine.dart';
 import '../../../../domain/reports_engine.dart';
 import '../../../log_spend/presentation/screens/log_spend_screen.dart';
 
-enum ReportPeriod { week, month }
+enum ReportPeriod { week, month, year }
 
 class ReportData {
   const ReportData(this.wins, this.heat, this.categories, {required this.budgetSoFarCents});
@@ -29,13 +29,17 @@ final reportProvider = FutureProvider.family<ReportData, ReportPeriod>((ref, per
   final now = ref.watch(clockProvider)();
   final today = DateTime(now.year, now.month, now.day);
   final tomorrow = DateTime(now.year, now.month, now.day + 1);
-  final from = period == ReportPeriod.month ? DateTime(now.year, now.month) : DateTime(now.year, now.month, now.day - 6);
+  final from = switch (period) {
+    ReportPeriod.week => DateTime(now.year, now.month, now.day - 6),
+    ReportPeriod.month => DateTime(now.year, now.month),
+    ReportPeriod.year => DateTime(now.year),
+  };
   // The budget only accrues from the day the user started, not from before onboarding.
   final start = ref.watch(settingsProvider).startDate;
   final budgetFrom = start != null && DateTime(start.year, start.month, start.day).isAfter(from)
       ? DateTime(start.year, start.month, start.day)
       : from;
-  final days = tomorrow.difference(budgetFrom).inDays.clamp(0, 31);
+  final days = tomorrow.difference(budgetFrom).inDays.clamp(0, 366);
   final closes = await ref.watch(dayCloseServiceProvider).recentCloses(30);
   final items = await ref.watch(wishlistRepositoryProvider).list();
   final txns = ref.watch(transactionRepositoryProvider);
@@ -53,7 +57,10 @@ final reportProvider = FutureProvider.family<ReportData, ReportPeriod>((ref, per
 });
 
 class TrendsReportsScreen extends ConsumerWidget {
-  const TrendsReportsScreen({super.key});
+  const TrendsReportsScreen({super.key, this.onAdd});
+
+  /// Opens Log Spend; the "+" in the header.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,30 +75,35 @@ class TrendsReportsScreen extends ConsumerWidget {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
                 children: [
-                  const Text('Budget', style: DT.title),
+                  Row(children: [
+                    const Expanded(child: Text('Budget', style: DT.title)),
+                    RoundIconButton(
+                      key: const Key('budget_add'),
+                      icon: Icons.add_rounded,
+                      tooltip: 'Log an expense',
+                      onPressed: onAdd ??
+                          () => Navigator.of(context).push(
+                              MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LogSpendScreen())),
+                    ),
+                  ]),
                   const SizedBox(height: 16),
                   SegmentedPills(
                     keyPrefix: 'period',
-                    options: const ['Week', 'Month'],
+                    options: const ['Week', 'Month', 'Year'],
                     selected: period.index,
                     onChanged: (i) => ref.read(reportPeriodProvider.notifier).state = ReportPeriod.values[i],
                   ),
                   const SizedBox(height: 24),
                   Center(child: _ring(data)),
                   const SizedBox(height: 24),
-                  DCard(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                    child: Column(children: [
-                      for (final c in data.categories)
-                        CategoryBar(
-                          category: c.category,
-                          spentCents: c.spentCents,
-                          limitCents: c.limitCents,
-                          maxCents: data.categories.first.spentCents,
-                          onTap: period == ReportPeriod.month ? () => _editLimit(context, ref, c) : null,
-                        ),
-                    ]),
-                  ),
+                  for (final c in data.categories)
+                    CategoryBar(
+                      category: c.category,
+                      spentCents: c.spentCents,
+                      limitCents: c.limitCents,
+                      maxCents: data.categories.first.spentCents,
+                      onTap: period == ReportPeriod.month ? () => _editLimit(context, ref, c) : null,
+                    ),
                   if (period == ReportPeriod.month)
                     const Padding(
                       padding: EdgeInsets.only(top: 8, left: 4),
@@ -126,6 +138,7 @@ class TrendsReportsScreen extends ConsumerWidget {
     final onTrack = spent <= budget;
     return BudgetRing(
       size: 220,
+      stroke: 22,
       segments: [for (final c in data.categories) (DT.categoryColor(c.category), c.spentCents)],
       center: spent == 0
           ? const Column(mainAxisSize: MainAxisSize.min, children: [

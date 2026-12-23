@@ -47,19 +47,38 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('spent_today'))).data, r'$10.25');
   });
 
-  testWidgets('impulses_avoided_chip', (tester) async {
+  testWidgets('impulses_avoided_in_more_sheet', (tester) async {
     final h = await setup(tester);
     final wl = WishlistRepository(h.db);
     await wl.add(WishlistItem(id: 'a', name: 'Shoes', priceCents: 4000, cooldownDays: 14, addedAt: DateTime(2026, 11, 1)));
     await wl.setStatus('a', 'let_go', DateTime(2026, 11, 5));
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    expect(find.text('1 impulses avoided'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('qa_more')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 impulse avoided this month'), findsOneWidget);
+  });
+
+  testWidgets('more_sheet_has_every_destination', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    await tester.tap(find.byKey(const Key('qa_more')));
+    await tester.pumpAndSettle();
+    for (final k in ['more_icebox', 'more_history', 'more_reflection', 'more_settings']) {
+      expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+    }
+  });
+
+  testWidgets('home_has_no_noise_chips', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(find.textContaining('impulses avoided'), findsNothing);
+    expect(find.byIcon(Icons.nightlight_round), findsNothing);
   });
 
   testWidgets('updates_after_logging', (tester) async {
     final h = await setup(tester);
     await h.pumpApp(tester);
-    await tester.tap(find.byKey(const Key('nav_add')));
+    await tester.tap(find.byKey(const Key('qa_log')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('key_5')));
     await tester.pump();
@@ -89,7 +108,9 @@ void main() {
   testWidgets('quick_action_icebox_opens_wishlist', (tester) async {
     final h = await setup(tester);
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    await tester.tap(find.byKey(const Key('qa_icebox')));
+    await tester.tap(find.byKey(const Key('qa_more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('more_icebox')));
     await tester.pumpAndSettle();
     expect(find.byType(WishlistScreen), findsOneWidget);
   });
