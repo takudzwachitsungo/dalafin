@@ -70,7 +70,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (Navigator.of(context).canPop())
                 RoundIconButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
               const SizedBox(width: 12),
-              const Text('Settings', style: DT.title),
+              Text('Settings', style: DT.title),
             ]),
             const SizedBox(height: 24),
             _heading('Monthly budget'),
@@ -81,10 +81,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _moneyField('settings_savings', _savings, 'Savings target each month'),
                 const SizedBox(height: 4),
                 Row(children: [
-                  const Expanded(child: Text('Safe daily spend', style: DT.caption)),
+                  Expanded(child: Text('Safe daily spend', style: DT.caption)),
                   Text(
                     draft == null ? 'Enter a monthly income.' : formatCents(dailyLimitCents(draft, now)),
-                    style: DT.bodyStrong.copyWith(color: DT.lime, fontSize: 18),
+                    style: DT.bodyStrong.copyWith(color: DT.limeInk, fontSize: 18),
                   ),
                 ]),
                 const SizedBox(height: 16),
@@ -96,15 +96,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ]),
             ),
             const SizedBox(height: 28),
+            _heading('Appearance'),
+            SegmentedPills(
+              keyPrefix: 'appearance',
+              options: const ['Light', 'Dark'],
+              selected: ref.watch(darkThemeProvider) ? 1 : 0,
+              onChanged: (i) => ref.read(darkThemeProvider.notifier).setDark(i == 1),
+            ),
+            const SizedBox(height: 28),
             _heading('Your data'),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 12),
               child: Text(
                 'Everything stays on this phone. Back up to a file you keep somewhere safe (Drive, email, WhatsApp to yourself).',
                 style: TextStyle(color: DT.text2, fontSize: 13, height: 1.4),
               ),
             ),
-            _actionTile(const Key('backup_export'), Icons.cloud_upload_rounded, DT.lime, 'Back up',
+            _actionTile(const Key('backup_export'), Icons.cloud_upload_rounded, DT.limeInk, 'Back up',
                 'Save a backup file and share it', _backup),
             _actionTile(const Key('backup_restore'), Icons.settings_backup_restore_rounded, DT.amber, 'Restore',
                 'Replace this phone\'s data from a backup', _restore),
@@ -152,7 +160,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Text(subtitle, style: DT.caption),
                 ]),
               ),
-              const Icon(Icons.chevron_right_rounded, color: DT.text3),
+              Icon(Icons.chevron_right_rounded, color: DT.text3),
             ]),
           ),
         ),
@@ -216,7 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Replace', style: TextStyle(color: DT.danger)),
+            child: Text('Replace', style: TextStyle(color: DT.danger)),
           ),
         ],
       ),

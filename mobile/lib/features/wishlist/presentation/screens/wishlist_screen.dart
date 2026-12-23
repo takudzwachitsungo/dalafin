@@ -29,7 +29,7 @@ class WishlistScreen extends ConsumerWidget {
               if (Navigator.of(context).canPop())
                 RoundIconButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
               const SizedBox(width: 12),
-              const Expanded(child: Text('Icebox', style: DT.title)),
+              Expanded(child: Text('Icebox', style: DT.title)),
               RoundIconButton(
                 key: const Key('add_wishlist'),
                 icon: Icons.add_rounded,
@@ -56,13 +56,13 @@ class WishlistScreen extends ConsumerWidget {
               ]),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Wants cool off for 14–45 days depending on price. If you still want it when the timer ends, buy it guilt-free.',
               style: TextStyle(color: DT.text2, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 20),
             if (active.isEmpty)
-              const DCard(
+              DCard(
                 padding: EdgeInsets.all(24),
                 child: Text('Nothing on ice. Add things you want so you can decide later.',
                     textAlign: TextAlign.center, style: TextStyle(color: DT.text2)),
@@ -87,7 +87,7 @@ class _ItemCard extends ConsumerWidget {
     final remaining = daysRemaining(item, now);
     final total = item.cooldownDays <= 0 ? 1 : item.cooldownDays;
     final progress = isReady ? 1.0 : ((total - remaining) / total).clamp(0.0, 1.0);
-    final accent = isReady ? DT.lime : DT.sky;
+    final accent = isReady ? DT.limeInk : DT.sky;
 
     return DCard(
       padding: const EdgeInsets.all(16),
@@ -130,7 +130,7 @@ class _ItemCard extends ConsumerWidget {
               buttonKey: Key('letgo_${item.id}'),
               label: 'Let it go',
               icon: Icons.waving_hand_rounded,
-              color: DT.lime,
+              color: DT.limeInk,
               onPressed: () async {
                 await ref.read(wishlistRepositoryProvider).setStatus(item.id, 'let_go', ref.read(clockProvider)());
                 ref.read(dataVersionProvider.notifier).state++;
@@ -184,7 +184,7 @@ class _AddWishlistDialogState extends ConsumerState<_AddWishlistDialog> {
     final price = parseToCents(_price.text.trim()) ?? 0;
     final valid = _name.text.trim().isNotEmpty && price > 0;
     return AlertDialog(
-      title: const Text('Put it on ice', style: TextStyle(color: DT.text, fontWeight: FontWeight.w700)),
+      title: Text('Put it on ice', style: TextStyle(color: DT.text, fontWeight: FontWeight.w700)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -208,7 +208,7 @@ class _AddWishlistDialogState extends ConsumerState<_AddWishlistDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel', style: TextStyle(color: DT.text2))),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text('Cancel', style: TextStyle(color: DT.text2))),
         ElevatedButton(
           onPressed: valid
               ? () async {

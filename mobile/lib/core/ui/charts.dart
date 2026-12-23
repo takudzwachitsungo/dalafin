@@ -58,13 +58,13 @@ class _SpendLinePainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
     canvas.drawPath(line, Paint()
-      ..color = DT.lime
+      ..color = DT.limeInk
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round);
     canvas.drawCircle(pts.last, 6, Paint()..color = DT.bg);
     canvas.drawCircle(pts.last, 6, Paint()
-      ..color = DT.lime
+      ..color = DT.limeInk
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5);
   }
@@ -81,63 +81,82 @@ bool _listEq(List a, List b) {
   return true;
 }
 
+/// Gap between ring segments.
+const _ringGap = 5 * math.pi / 180;
+
+/// Arc length (radians) of each non-zero segment. The ring fills only as far as
+/// spending has gone against [budgetCents] (the whole ring once over, or with no budget),
+/// minus a small gap per segment.
+List<double> ringSweeps(List<int> values, {required int budgetCents}) {
+  final parts = values.where((v) => v > 0).toList();
+  final spent = parts.fold<int>(0, (a, v) => a + v);
+  if (spent == 0) return const [];
+  final share = budgetCents > 0 && spent < budgetCents ? spent / budgetCents : 1.0;
+  final usable = (math.pi * 2 - _ringGap * parts.length) * share;
+  return [for (final v in parts) usable * v / spent];
+}
+
 /// Thick segmented donut with a caller-supplied centre.
 class BudgetRing extends StatelessWidget {
-  const BudgetRing({super.key, required this.segments, required this.center, this.size = 200, this.stroke = 18});
+  const BudgetRing(
+      {super.key, required this.segments, required this.center, this.size = 200, this.stroke = 18, this.budgetCents = 0});
   final List<(Color, int)> segments;
   final Widget center;
   final double size;
   final double stroke;
+
+  /// What the period's budget is; the unspent part of the ring stays empty.
+  final int budgetCents;
 
   @override
   Widget build(BuildContext context) => SizedBox(
         width: size,
         height: size,
         child: CustomPaint(
-          painter: _RingPainter(segments, stroke),
+          painter: _RingPainter(segments, stroke, budgetCents),
           child: Center(child: Padding(padding: EdgeInsets.all(stroke + 10), child: center)),
         ),
       );
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.segments, this.stroke);
+  _RingPainter(this.segments, this.stroke, this.budgetCents);
   final List<(Color, int)> segments;
   final double stroke;
+  final int budgetCents;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: (size.shortestSide - stroke) / 2);
-    final base = Paint()
+    final radius = (size.shortestSide - stroke) / 2;
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: radius);
+    canvas.drawArc(rect, 0, math.pi * 2, false, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = DT.surfaceHigh;
-    canvas.drawArc(rect, 0, math.pi * 2, false, base);
+      ..color = DT.surfaceHigh);
     final parts = segments.where((s) => s.$2 > 0).toList();
-    final total = parts.fold<int>(0, (a, s) => a + s.$2);
-    if (total == 0) return;
-    const gap = 4 * math.pi / 180;
-    final usable = math.pi * 2 - (parts.length > 1 ? gap * parts.length : 0);
-    var start = -math.pi / 2;
-    for (final (color, value) in parts) {
-      final sweep = usable * value / total;
+    final sweeps = ringSweeps([for (final p in parts) p.$2], budgetCents: budgetCents);
+    // Round caps reach stroke/2 past each end; pull the arcs in so the gaps show.
+    var start = -math.pi / 2 + _ringGap / 2;
+    for (var i = 0; i < parts.length; i++) {
+      final sweep = sweeps[i];
+      final inset = math.min(stroke / 2 / radius, sweep / 2 - 0.001);
       canvas.drawArc(
         rect,
-        start,
-        math.max(sweep, 0.001),
+        start + inset,
+        math.max(sweep - inset * 2, 0.002),
         false,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke
-          ..strokeCap = parts.length > 1 ? StrokeCap.round : StrokeCap.butt
-          ..color = color,
+          ..strokeCap = StrokeCap.round
+          ..color = parts[i].$1,
       );
-      start += sweep + (parts.length > 1 ? gap : 0);
+      start += sweep + _ringGap;
     }
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => !_listEq(old.segments, segments) || old.stroke != stroke;
+  bool shouldRepaint(_RingPainter old) => true;
 }
 
 /// Rounded day tiles coloured by status (oldest first).

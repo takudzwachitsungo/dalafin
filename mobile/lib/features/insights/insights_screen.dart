@@ -42,7 +42,7 @@ class InsightsScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: DT.lime,
+          color: DT.limeInk,
           backgroundColor: DT.surface,
           onRefresh: () async => ref.read(dataVersionProvider.notifier).state++,
           child: ListView(
@@ -51,7 +51,7 @@ class InsightsScreen extends ConsumerWidget {
               const _Header(),
               const SizedBox(height: 24),
               ...insights.when(
-                loading: () => [const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: DT.lime)))],
+                loading: () => [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: DT.limeInk)))],
                 error: (e, _) => [Text('Couldn\'t load insights: $e', style: DT.caption)],
                 data: (list) => list.isEmpty
                     ? [const _Empty()]
@@ -88,22 +88,22 @@ class _Header extends StatelessWidget {
           width: 48,
           height: 48,
           padding: const EdgeInsets.all(2.5),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: SweepGradient(colors: [DT.lime, DT.purple, DT.sky, DT.coral, DT.lime]),
+            gradient: SweepGradient(colors: [DT.limeInk, DT.purple, DT.sky, DT.coral, DT.limeInk]),
           ),
           child: Container(
-            decoration: const BoxDecoration(color: DT.bg, shape: BoxShape.circle),
-            child: const Icon(Icons.auto_awesome_rounded, color: DT.lime, size: 20),
+            decoration: BoxDecoration(color: DT.bg, shape: BoxShape.circle),
+            child: Icon(Icons.auto_awesome_rounded, color: DT.limeInk, size: 20),
           ),
         ),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Dalafin Insights', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
             SizedBox(height: 2),
             Row(children: [
-              Icon(Icons.circle, size: 7, color: DT.lime),
+              Icon(Icons.circle, size: 7, color: DT.limeInk),
               SizedBox(width: 6),
               Flexible(child: Text('Based on your spending · on this phone', style: DT.caption, overflow: TextOverflow.ellipsis)),
             ]),
@@ -116,10 +116,10 @@ class _Empty extends StatelessWidget {
   const _Empty();
 
   @override
-  Widget build(BuildContext context) => const DCard(
+  Widget build(BuildContext context) => DCard(
         padding: EdgeInsets.all(24),
         child: Column(children: [
-          IconTile(icon: Icons.auto_awesome_rounded, color: DT.lime, size: 52),
+          IconTile(icon: Icons.auto_awesome_rounded, color: DT.limeInk, size: 52),
           SizedBox(height: 16),
           Text('Log a few days of spending and your insights show up here.',
               textAlign: TextAlign.center, style: TextStyle(color: DT.text2, fontSize: 14, height: 1.4)),
@@ -134,7 +134,7 @@ class _InsightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = insight.isWarning ? DT.coral : DT.lime;
+    final accent = insight.isWarning ? DT.coral : DT.limeInk;
     final compare = insight.compare;
     return DCard(
       padding: const EdgeInsets.all(18),
@@ -153,7 +153,7 @@ class _InsightCard extends StatelessWidget {
                 style: highlight ? TextStyle(color: accent, fontWeight: FontWeight.w700) : null,
               ),
           ]),
-          style: const TextStyle(color: DT.text, fontSize: 14.5, height: 1.45),
+          style: TextStyle(color: DT.text, fontSize: 14.5, height: 1.45),
         ),
         if (compare != null) ...[
           const SizedBox(height: 14),

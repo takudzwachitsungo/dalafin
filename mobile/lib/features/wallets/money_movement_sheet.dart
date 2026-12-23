@@ -111,13 +111,13 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
             Row(children: [
               IconTile(
                 icon: _isTransfer ? Icons.swap_horiz_rounded : Icons.south_west_rounded,
-                color: _isTransfer ? DT.sky : DT.lime,
+                color: _isTransfer ? DT.sky : DT.limeInk,
                 size: 40,
               ),
               const SizedBox(width: 12),
               Text(
                 _isTransfer ? (widget.editing == null ? 'Transfer' : 'Edit transfer') : (widget.editing == null ? 'Add income' : 'Edit income'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text),
               ),
             ]),
             const SizedBox(height: 16),
@@ -137,12 +137,12 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
               _field('mm_fee', _fee, 'Fee (from the sending wallet)',
                   onChanged: (_) => setState(() => _feeEdited = true)),
             if (_isTransfer && _fromId != null && _fromId == _toId)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 12),
                 child: Text('Choose two different wallets.', style: TextStyle(color: DT.danger, fontSize: 13)),
               ),
             if (crossCurrency)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 12),
                 child: Text('Transfers need two wallets in the same currency (USD↔ZiG arrives with exchange rates in v2).',
                     style: TextStyle(color: DT.danger, fontSize: 13)),
@@ -189,7 +189,7 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
               label: a.account.name,
               icon: Icons.account_balance_wallet_rounded,
               selected: a.account.id == selected,
-              color: _isTransfer && prefix == 'from' ? DT.coral : DT.lime,
+              color: _isTransfer && prefix == 'from' ? DT.coral : DT.limeInk,
               onTap: () => onPick(a.account.id),
             ),
         ],

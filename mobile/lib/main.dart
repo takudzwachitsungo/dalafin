@@ -17,7 +17,10 @@ import 'features/reports/presentation/screens/trends_reports_screen.dart';
 import 'features/wallets/wallets_screen.dart';
 
 /// Overridable so widget tests don't fetch Google Fonts.
-final appThemeProvider = Provider<ThemeData>((ref) => AppTheme.darkTheme);
+final appThemeProvider = Provider<ThemeData>((ref) {
+  ref.watch(darkThemeProvider); // rebuild the theme when the palette changes
+  return AppTheme.current;
+});
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,25 +39,42 @@ void main() async {
 class DalafinApp extends ConsumerWidget {
   const DalafinApp({super.key});
 
+  static bool? _shownDark;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onboarded = ref.watch(settingsProvider.select((s) => s.onboarded));
+    final dark = ref.watch(darkThemeProvider); // the notifier also switches DT.palette
+    if (_shownDark != null && _shownDark != dark) {
+      // Colours are read while building, so every widget must rebuild; state is kept.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _rebuildAll(context));
+    }
+    _shownDark = dark;
     return MaterialApp(
       title: 'Dalafin',
       debugShowCheckedModeBanner: false,
       theme: ref.watch(appThemeProvider),
-      // Screens have no AppBar, so set light status/nav bar icons for the dark UI here.
+      // Screens have no AppBar, so the status/nav bar icons follow the theme here.
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light.copyWith(
+        value: (DT.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
           statusBarColor: Colors.transparent,
           systemNavigationBarColor: DT.bg,
-          systemNavigationBarIconBrightness: Brightness.light,
+          systemNavigationBarIconBrightness: DT.isDark ? Brightness.light : Brightness.dark,
         ),
         child: child!,
       ),
       home: onboarded ? const MainNavigationWrapper() : const OnboardingScreen(),
     );
   }
+}
+
+void _rebuildAll(BuildContext context) {
+  void mark(Element e) {
+    e.markNeedsBuild();
+    e.visitChildren(mark);
+  }
+
+  if (context.mounted) (context as Element).visitChildren(mark);
 }
 
 class MainNavigationWrapper extends ConsumerStatefulWidget {

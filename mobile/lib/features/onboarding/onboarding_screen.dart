@@ -164,7 +164,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         children: [
           Text(title, style: DT.title.copyWith(fontSize: 28)),
           const SizedBox(height: 8),
-          Text(subtitle, style: const TextStyle(fontSize: 14, color: DT.text2, height: 1.4)),
+          Text(subtitle, style: TextStyle(fontSize: 14, color: DT.text2, height: 1.4)),
           const SizedBox(height: 28),
         ],
       );
@@ -185,7 +185,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _budgetPage() => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const IconTile(icon: Icons.bolt_rounded, color: DT.lime, size: 52),
+          IconTile(icon: Icons.bolt_rounded, color: DT.limeInk, size: 52),
           const SizedBox(height: 20),
           _title('Welcome to Dalafin', "Let's work out how much you can safely spend each day."),
           _moneyField('income_field', _income, 'Monthly income (USD)', hint: 'e.g. 600'),
@@ -197,7 +197,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _walletsPage() => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const IconTile(icon: Icons.account_balance_wallet_rounded, color: DT.sky, size: 52),
+          IconTile(icon: Icons.account_balance_wallet_rounded, color: DT.sky, size: 52),
           const SizedBox(height: 20),
           _title('Your wallets', 'Turn on where you keep money and enter what is in each right now.'),
           for (final w in _wallets) ...[
@@ -259,7 +259,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ]),
         ),
         const SizedBox(height: 16),
-        const DCard(
+        DCard(
           child: Row(children: [
             Icon(Icons.lock_rounded, color: DT.text2, size: 18),
             SizedBox(width: 10),

@@ -91,7 +91,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
           Expanded(
             child: txns.isEmpty
-                ? const Center(child: Text('Nothing logged in the last 90 days.', style: DT.caption))
+                ? Center(child: Text('Nothing logged in the last 90 days.', style: DT.caption))
                 : ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: rows),
           ),
         ]),
@@ -132,7 +132,7 @@ class _TxnRow extends StatelessWidget {
           txn.note ?? 'Income',
           'Into ${_name(txn.accountId)}',
           '+${formatMoney(txn.amountCents, currency)}',
-          DT.lime,
+          DT.limeInk,
           Icons.south_west_rounded,
         ),
       TxnType.transfer => (
@@ -157,13 +157,13 @@ class _TxnRow extends StatelessWidget {
       confirmDismiss: (_) => showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Delete this entry?', style: TextStyle(fontWeight: FontWeight.w700, color: DT.text)),
+          title: Text('Delete this entry?', style: TextStyle(fontWeight: FontWeight.w700, color: DT.text)),
           content: Text('$title · $amount', style: DT.body.copyWith(color: DT.text2)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel', style: TextStyle(color: DT.text2))),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: TextStyle(color: DT.text2))),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete', style: TextStyle(color: DT.danger, fontWeight: FontWeight.w700)),
+              child: Text('Delete', style: TextStyle(color: DT.danger, fontWeight: FontWeight.w700)),
             ),
           ],
         ),
@@ -186,7 +186,7 @@ class _TxnRow extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Text(amount,
-                style: DT.bodyStrong.copyWith(color: txn.type == TxnType.income ? DT.lime : DT.text, fontSize: 14.5)),
+                style: DT.bodyStrong.copyWith(color: txn.type == TxnType.income ? DT.limeInk : DT.text, fontSize: 14.5)),
           ]),
         ),
       ),

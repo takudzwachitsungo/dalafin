@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
@@ -30,15 +29,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: tab);
     }
-  });
-
-  testWidgets('status_bar_icons_light', (tester) async {
-    final h = await TestHarness.create(tester);
-    await h.prefsSave(tester);
-    await h.pumpApp(tester);
-    final regions = tester.widgetList<AnnotatedRegion<SystemUiOverlayStyle>>(
-        find.byWidgetPredicate((w) => w is AnnotatedRegion<SystemUiOverlayStyle>));
-    expect(regions.any((r) => r.value.statusBarIconBrightness == Brightness.light), isTrue);
   });
 
   testWidgets('hero_over_budget_fits_small_screen', (tester) async {

@@ -61,7 +61,7 @@ class TodayDashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final budget = ref.watch(todayBudgetProvider).valueOrNull;
     if (budget == null) {
-      return const Scaffold(backgroundColor: DT.bg, body: Center(child: CircularProgressIndicator(color: DT.lime)));
+      return Scaffold(backgroundColor: DT.bg, body: Center(child: CircularProgressIndicator(color: DT.limeInk)));
     }
     final now = ref.watch(clockProvider)();
     final week = ref.watch(weekSpendProvider).valueOrNull ?? const <int>[];
@@ -78,7 +78,7 @@ class TodayDashboardScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: DT.lime,
+          color: DT.limeInk,
           backgroundColor: DT.surface,
           onRefresh: () async => ref.read(dataVersionProvider.notifier).state++,
           child: ListView(
@@ -101,7 +101,7 @@ class TodayDashboardScreen extends ConsumerWidget {
                 onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
               ),
               if (recent.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text('Nothing logged yet. Tap Spend to log your first expense.', style: DT.caption),
                 )
@@ -121,11 +121,11 @@ class TodayDashboardScreen extends ConsumerWidget {
         width: 40,
         height: 40,
         padding: const EdgeInsets.all(2),
-        decoration: const BoxDecoration(shape: BoxShape.circle, color: DT.lime),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: DT.lime),
         child: Container(
-          decoration: const BoxDecoration(shape: BoxShape.circle, color: DT.bg),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: DT.bg),
           alignment: Alignment.center,
-          child: const Text('d', style: TextStyle(color: DT.lime, fontWeight: FontWeight.w800, fontSize: 18, height: 1)),
+          child: Text('d', style: TextStyle(color: DT.limeInk, fontWeight: FontWeight.w800, fontSize: 18, height: 1)),
         ),
       ),
       const SizedBox(width: 12),
@@ -152,7 +152,7 @@ class TodayDashboardScreen extends ConsumerWidget {
             key: const Key('qa_log'),
             icon: Icons.north_east_rounded,
             label: 'Spend',
-            color: DT.lime,
+            color: DT.limeInk,
             onTap: onLogSpendPressed,
           ),
           ActionButton(
@@ -187,7 +187,7 @@ class TodayDashboardScreen extends ConsumerWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('Spending · ${DateFormat('MMM').format(now)}', style: DT.caption)),
-          const DChip('Last 7 days', color: DT.purple),
+          DChip('Last 7 days', color: DT.purple),
         ]),
         const SizedBox(height: 4),
         MoneyText(total, style: DT.cardNumber),
@@ -219,7 +219,7 @@ class TodayDashboardScreen extends ConsumerWidget {
           cents: t.amountCents,
           currency: currency,
           isIncome: true,
-          color: DT.lime,
+          color: DT.limeInk,
           icon: Icons.south_west_rounded,
           onTap: open,
         ),
@@ -257,16 +257,16 @@ class _BudgetHero extends StatelessWidget {
     final available = budget.availableCents;
     final left = available - budget.spentCents;
     final over = left < 0;
-    const small = TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500);
+    final small = TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500);
     return HeroCard(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
             child: Text(over ? 'Over today\'s budget' : 'Safe to spend today',
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: DT.onLime)),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: DT.onLime)),
           ),
-          const Text('Spent ', style: small),
+          Text('Spent ', style: small),
           Flexible(
             child: Text(formatCents(budget.spentCents),
                 key: const Key('spent_today'),
@@ -310,27 +310,35 @@ class _BudgetHero extends StatelessWidget {
   }
 }
 
+/// Chip on the lime card: see-through dark with dark text, like the reference's "12.4% this month".
+/// With [color] (warnings) it turns solid dark so the colour stays readable.
 class _DarkChip extends StatelessWidget {
-  const _DarkChip({super.key, required this.icon, required this.text, this.color = DT.lime});
+  const _DarkChip({super.key, required this.icon, required this.text, this.color});
   final IconData icon;
   final String text;
-  final Color color;
+  final Color? color;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: DT.onLime, borderRadius: BorderRadius.circular(999)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700)),
-          ),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final fg = color ?? DT.onLime;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color == null ? DT.onLime.withValues(alpha: 0.10) : DT.onLime,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 14, color: fg),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w600)),
+        ),
+      ]),
+    );
+  }
 }
 
 class _PaceWarning extends StatelessWidget {
@@ -346,10 +354,10 @@ class _PaceWarning extends StatelessWidget {
           border: Border.all(color: DT.amber.withValues(alpha: 0.3)),
         ),
         child: Row(children: [
-          const Icon(Icons.speed_rounded, color: DT.amber, size: 20),
+          Icon(Icons.speed_rounded, color: DT.amber, size: 20),
           const SizedBox(width: 10),
           Expanded(
-              child: Text(message, style: const TextStyle(color: DT.amber, fontSize: 13, fontWeight: FontWeight.w600))),
+              child: Text(message, style: TextStyle(color: DT.amber, fontSize: 13, fontWeight: FontWeight.w600))),
         ]),
       );
 }
@@ -369,26 +377,26 @@ class _MoreSheet extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('More', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
-        const SizedBox(height: 12),
+        Text('More', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
+        SizedBox(height: 12),
         _MoreRow(
-          key: const Key('more_icebox'),
+          key: Key('more_icebox'),
           icon: Icons.ac_unit_rounded,
           color: DT.sky,
           title: 'Icebox',
           subtitle: '$impulsesAvoided ${impulsesAvoided == 1 ? 'impulse' : 'impulses'} avoided this month',
-          onTap: () => go(const WishlistScreen()),
+          onTap: () => go(WishlistScreen()),
         ),
         _MoreRow(
-          key: const Key('more_history'),
+          key: Key('more_history'),
           icon: Icons.receipt_long_rounded,
           color: DT.purple,
           title: 'History',
           subtitle: 'Every entry from the last 90 days',
-          onTap: () => go(const HistoryScreen()),
+          onTap: () => go(HistoryScreen()),
         ),
         _MoreRow(
-          key: const Key('more_reflection'),
+          key: Key('more_reflection'),
           icon: Icons.nightlight_round,
           color: DT.amber,
           title: 'Nightly reflection',
@@ -436,7 +444,7 @@ class _MoreRow extends StatelessWidget {
                 Text(subtitle, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
               ]),
             ),
-            const Icon(Icons.chevron_right_rounded, color: DT.text3),
+            Icon(Icons.chevron_right_rounded, color: DT.text3),
           ]),
         ),
       );

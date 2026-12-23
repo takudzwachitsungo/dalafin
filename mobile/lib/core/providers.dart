@@ -8,6 +8,7 @@ import '../data/transaction_repository.dart';
 import '../data/wishlist_repository.dart';
 import '../domain/models.dart';
 import 'storage/app_database.dart';
+import 'ui/tokens.dart';
 
 /// Overridden in main() (and in tests) with a real database.
 final databaseProvider = Provider<AppDatabase>((ref) => throw UnimplementedError('databaseProvider not overridden'));
@@ -109,3 +110,25 @@ final backupServiceProvider = Provider((ref) => BackupService(
       ref.watch(settingsRepositoryProvider),
       ref.watch(dayCloseServiceProvider),
     ));
+
+/// Light or dark look; light unless the user picked dark in Settings.
+class ThemeChoiceNotifier extends StateNotifier<bool> {
+  ThemeChoiceNotifier(this._prefs) : super(_prefs.getString(_key) == 'dark') {
+    _apply(state);
+  }
+  final SharedPreferences _prefs;
+  static const _key = 'theme_mode';
+
+  Future<void> setDark(bool dark) async {
+    _apply(dark);
+    state = dark;
+    await _prefs.setString(_key, dark ? 'dark' : 'light');
+  }
+
+  static void _apply(bool dark) => DT.palette = dark ? DTPalette.dark : DTPalette.light;
+}
+
+/// true = dark theme.
+final darkThemeProvider = StateNotifierProvider<ThemeChoiceNotifier, bool>(
+    (ref) => ThemeChoiceNotifier(ref.watch(sharedPrefsProvider)));
+

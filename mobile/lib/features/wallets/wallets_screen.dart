@@ -7,7 +7,6 @@ import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
 import '../../domain/models.dart';
 import '../history/history_screen.dart';
-import '../settings/settings_screen.dart';
 import 'money_movement_sheet.dart';
 
 class WalletsScreen extends ConsumerWidget {
@@ -17,7 +16,10 @@ class WalletsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
     final usd = accounts.where((a) => a.account.currency == 'USD').toList();
+    final zig = accounts.where((a) => a.account.currency == 'ZWG').toList();
     final usdTotal = usd.fold<int>(0, (sum, a) => sum + a.balanceCents);
+    final zigTotal = zig.fold<int>(0, (sum, a) => sum + a.balanceCents);
+    void addWallet() => showDialog<void>(context: context, builder: (_) => const _AddWalletDialog());
 
     return Scaffold(
       backgroundColor: DT.bg,
@@ -27,48 +29,72 @@ class WalletsScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
           children: [
             Row(children: [
-              const Expanded(child: Text('Wallets', style: DT.title)),
-              RoundIconButton(
-                key: const Key('open_settings_wallets'),
-                icon: Icons.tune_rounded,
-                tooltip: 'Settings',
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
-              ),
+              Expanded(child: Text('Wallets', style: DT.title)),
+              RoundIconButton(key: const Key('add_wallet'), icon: Icons.add_rounded, tooltip: 'Add wallet', onPressed: addWallet),
             ]),
-            const SizedBox(height: 20),
-            DCard(
+            const SizedBox(height: 18),
+            HeroCard(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Total across ${usd.length} USD wallet${usd.length == 1 ? '' : 's'}', style: DT.caption),
-                const SizedBox(height: 6),
-                MoneyText(usdTotal, style: DT.hero, color: usdTotal < 0 ? DT.danger : DT.text),
-                const SizedBox(height: 18),
+                const Text('Total balance', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                MoneyText(usdTotal,
+                    style: DT.hero.copyWith(fontSize: 38, color: usdTotal < 0 ? DT.danger : DT.onLime)),
+                const SizedBox(height: 14),
                 Row(children: [
-                  Expanded(
-                    child: GhostButton(
-                      buttonKey: const Key('add_income'),
-                      icon: Icons.south_west_rounded,
-                      label: 'Income',
-                      color: DT.lime,
-                      onPressed: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: GhostButton(
-                      buttonKey: const Key('transfer'),
-                      icon: Icons.swap_horiz_rounded,
-                      label: 'Transfer',
-                      color: DT.sky,
-                      onPressed: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
-                    ),
-                  ),
+                  _HeroChip('${usd.length} USD wallet${usd.length == 1 ? '' : 's'}'),
+                  if (zig.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Flexible(child: _HeroChip(formatMoney(zigTotal, 'ZWG'))),
+                  ],
+                  const Spacer(),
+                  const Text('USD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 ]),
               ]),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            Row(children: [
+              for (final b in [
+                ActionButton(
+                  key: const Key('add_income'),
+                  icon: Icons.south_west_rounded,
+                  label: 'Income',
+                  color: DT.purple,
+                  onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
+                ),
+                ActionButton(
+                  key: const Key('transfer'),
+                  icon: Icons.swap_horiz_rounded,
+                  label: 'Transfer',
+                  color: DT.coral,
+                  onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
+                ),
+                ActionButton(
+                  key: const Key('qa_add_wallet'),
+                  icon: Icons.add_card_rounded,
+                  label: 'Add wallet',
+                  color: DT.limeInk,
+                  onTap: addWallet,
+                ),
+                ActionButton(
+                  key: const Key('wallet_history'),
+                  icon: Icons.receipt_long_rounded,
+                  label: 'History',
+                  color: DT.sky,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
+                ),
+              ])
+                Expanded(child: b),
+            ]),
+            const SizedBox(height: 22),
             const SectionHeader('Your wallets'),
-            for (final a in accounts) ...[_WalletCard(wallet: a), const SizedBox(height: 10)],
-            _AddWalletTile(onTap: () => showDialog<void>(context: context, builder: (_) => const _AddWalletDialog())),
+            if (accounts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('No wallets yet. Tap + to add where you keep money.', style: DT.caption),
+              )
+            else
+              for (final a in accounts) _WalletRow(wallet: a),
           ],
         ),
       ),
@@ -76,54 +102,29 @@ class WalletsScreen extends ConsumerWidget {
   }
 }
 
-class _AddWalletTile extends StatelessWidget {
-  const _AddWalletTile({required this.onTap});
-  final VoidCallback onTap;
+/// See-through chip on the lime card.
+class _HeroChip extends StatelessWidget {
+  const _HeroChip(this.text);
+  final String text;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        key: const Key('add_wallet'),
-        onTap: onTap,
-        child: CustomPaint(
-          painter: _DashedBorder(),
-          child: const SizedBox(
-            height: 64,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.add_rounded, color: DT.text2, size: 20),
-              SizedBox(width: 8),
-              Text('Add wallet', style: TextStyle(color: DT.text2, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: DT.onLime.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(999)),
+        child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: DT.onLime, fontSize: 11.5, fontWeight: FontWeight.w600)),
       );
 }
 
-class _DashedBorder extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(DT.rCard));
-    final path = Path()..addRRect(rrect);
-    final paint = Paint()
-      ..color = DT.stroke
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    for (final metric in path.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 10) {
-        canvas.drawPath(metric.extractPath(d, d + 5), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _WalletCard extends StatelessWidget {
-  const _WalletCard({required this.wallet});
+/// A wallet as a plain row, like Home's Recent list.
+class _WalletRow extends StatelessWidget {
+  const _WalletRow({required this.wallet});
   final AccountWithBalance wallet;
 
   (IconData, Color) get _look => switch (wallet.account.accountType) {
-        'cash' => (Icons.payments_rounded, DT.lime),
+        'cash' => (Icons.payments_rounded, DT.limeInk),
         'mobile_money' => (Icons.phone_iphone_rounded, DT.sky),
         _ => (Icons.credit_card_rounded, DT.purple),
       };
@@ -132,32 +133,39 @@ class _WalletCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final negative = wallet.balanceCents < 0;
     final (icon, color) = _look;
-    return DCard(
-      padding: const EdgeInsets.all(16),
+    final zig = wallet.account.currency == 'ZWG';
+    return InkWell(
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(accountId: wallet.account.id))),
-      child: Row(children: [
-        IconTile(icon: icon, color: color, size: 44),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(wallet.account.name, style: DT.label.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Text(_tariffLabel(wallet.account.tariff), style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ]),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            FittedBox(
+      borderRadius: BorderRadius.circular(DT.rSmall),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.16), shape: BoxShape.circle),
+            child: Icon(icon, color: color, size: 19),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(wallet.account.name, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text('${zig ? 'ZiG' : 'USD'} · ${_tariffLabel(wallet.account.tariff)}',
+                  style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
               child: Text(formatMoney(wallet.balanceCents, wallet.account.currency),
-                  style: DT.bodyStrong.copyWith(fontSize: 16, color: negative ? DT.danger : DT.text)),
+                  style: DT.bodyStrong.copyWith(color: negative ? DT.danger : DT.text)),
             ),
-            const SizedBox(height: 4),
-            DChip(wallet.account.currency == 'ZWG' ? 'ZiG' : 'USD', color: wallet.account.currency == 'ZWG' ? DT.amber : DT.text2),
-          ]),
-        ),
-      ]),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -196,7 +204,7 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
         _opening.text.trim().isEmpty ? 0 : parseToCents(_opening.text.trim());
     final valid = _name.text.trim().isNotEmpty && opening != null;
     return AlertDialog(
-      title: const Text('Add wallet', style: TextStyle(fontWeight: FontWeight.w700, color: DT.text)),
+      title: Text('Add wallet', style: TextStyle(fontWeight: FontWeight.w700, color: DT.text)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -254,7 +262,7 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: DT.text2))),
+            child: Text('Cancel', style: TextStyle(color: DT.text2))),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: DT.lime, foregroundColor: DT.onLime, shape: const StadiumBorder()),
           onPressed: valid

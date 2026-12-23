@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/core/ui/kit.dart';
 import 'package:dalafin/core/utils/tariff_calculator.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
@@ -124,13 +125,20 @@ void main() {
     expect(find.byKey(const Key('txn_x')), findsOneWidget);
   });
 
-  testWidgets('settings_reachable_from_wallets', (tester) async {
+  testWidgets('total_sits_in_lime_card', (tester) async {
     final h = await setup(tester);
-    await h.prefsSave(tester);
     await h.pumpScreen(tester, const WalletsScreen());
-    await tester.tap(find.byKey(const Key('open_settings_wallets')));
+    expect(find.descendant(of: find.byType(HeroCard), matching: find.text(r'$100.00')), findsOneWidget);
+  });
+
+  testWidgets('header_plus_adds_wallet', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const WalletsScreen());
+    expect(find.byType(RoundIconButton), findsOneWidget, reason: 'one + in the header, like Budget');
+    await tester.tap(find.byKey(const Key('add_wallet')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('settings_income')), findsOneWidget);
+    expect(find.text('Add wallet'), findsWidgets);
+    expect(find.byType(AlertDialog), findsOneWidget);
   });
 
   testWidgets('long_wallet_name_no_overflow', (tester) async {

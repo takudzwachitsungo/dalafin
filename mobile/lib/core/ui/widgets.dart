@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../money/money.dart';
 import 'tokens.dart';
 
-/// Dark surface card with a hairline border.
+/// Surface card: no border, as in the reference (a soft shadow lifts it in light mode).
 class DCard extends StatelessWidget {
   const DCard({super.key, required this.child, this.padding = const EdgeInsets.all(20), this.onTap, this.color});
   final Widget child;
@@ -13,11 +13,17 @@ class DCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(DT.rCard);
-    return Material(
-      color: color ?? DT.surface,
-      shape: RoundedRectangleBorder(borderRadius: radius, side: const BorderSide(color: DT.stroke)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: DT.isDark ? null : const [BoxShadow(color: Color(0x0F000000), blurRadius: 18, offset: Offset(0, 6))],
+      ),
+      child: Material(
+        color: color ?? DT.surface,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      ),
     );
   }
 }
@@ -32,7 +38,7 @@ class HeroCard extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(DT.rHero),
         child: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -44,9 +50,9 @@ class HeroCard extends StatelessWidget {
             const Positioned(right: -70, top: -60, child: _HeroRing(size: 220)),
             const Positioned(right: -20, bottom: -110, child: _HeroRing(size: 200)),
             DefaultTextStyle.merge(
-              style: const TextStyle(color: DT.onLime),
+              style: TextStyle(color: DT.onLime),
               child: IconTheme.merge(
-                  data: const IconThemeData(color: DT.onLime), child: Padding(padding: padding, child: child)),
+                  data: IconThemeData(color: DT.onLime), child: Padding(padding: padding, child: child)),
             ),
           ]),
         ),
@@ -111,7 +117,7 @@ class SectionHeader extends StatelessWidget {
               onTap: onAction,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(action!, style: DT.caption.copyWith(color: DT.lime, fontWeight: FontWeight.w600)),
+                child: Text(action!, style: DT.caption.copyWith(color: DT.limeInk, fontWeight: FontWeight.w600)),
               ),
             ),
         ]),
@@ -125,6 +131,9 @@ class PillNavItem {
 }
 
 /// Floating pill tab bar; the active tab is a lime pill with its label.
+const _navBg = Color(0xFF17171C);
+const _navIcon = Color(0xFF8E8E99);
+
 class PillNav extends StatelessWidget {
   const PillNav({super.key, required this.index, required this.items, required this.onTap});
   final int index;
@@ -138,12 +147,12 @@ class PillNav extends StatelessWidget {
       maxScaleFactor: 1.0,
       child: Center(
         child: Container(
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(5),
+          // Always the reference's dark pill, in both themes.
           decoration: BoxDecoration(
-            color: DT.surfaceHigh.withValues(alpha: 0.96),
+            color: _navBg,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: DT.stroke),
-            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8))],
+            boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 20, offset: Offset(0, 8))],
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             for (var i = 0; i < items.length; i++) i == index ? Flexible(child: _item(i)) : _item(i),
@@ -167,19 +176,19 @@ class PillNav extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          height: 46,
-          padding: EdgeInsets.symmetric(horizontal: active ? 18 : 16),
+          height: 42,
+          padding: EdgeInsets.symmetric(horizontal: active ? 16 : 15),
           decoration:
               BoxDecoration(color: active ? DT.lime : Colors.transparent, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(item.icon, size: 20, color: active ? DT.onLime : DT.text2),
+            Icon(item.icon, size: 19, color: active ? DT.onLime : _navIcon),
             if (active) ...[
               const SizedBox(width: 6),
               Flexible(
                 child: Text(item.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: DT.onLime, fontWeight: FontWeight.w700, fontSize: 13)),
+                    style: TextStyle(color: DT.onLime, fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             ],
           ]),
@@ -257,14 +266,15 @@ class SegmentedPills extends StatelessWidget {
 }
 
 class PrimaryButton extends StatelessWidget {
-  const PrimaryButton(
+  PrimaryButton(
       {super.key,
       this.buttonKey,
       required this.label,
       this.onPressed,
       this.icon,
-      this.color = DT.lime,
-      this.foreground = DT.onLime});
+      Color? color,
+      Color? foreground})
+      : color = color ?? DT.lime, foreground = foreground ?? DT.onLime;
 
   /// Key placed on the inner [ElevatedButton] (tests read its `onPressed`).
   final Key? buttonKey;
@@ -302,7 +312,8 @@ class PrimaryButton extends StatelessWidget {
 }
 
 class GhostButton extends StatelessWidget {
-  const GhostButton({super.key, this.buttonKey, required this.label, this.icon, this.onPressed, this.color = DT.text});
+  GhostButton({super.key, this.buttonKey, required this.label, this.icon, this.onPressed, Color? color})
+      : color = color ?? DT.text;
 
   /// Key placed on the inner [TextButton].
   final Key? buttonKey;
@@ -321,7 +332,7 @@ class GhostButton extends StatelessWidget {
             backgroundColor: DT.surfaceHigh,
             foregroundColor: color,
             disabledForegroundColor: DT.text3,
-            shape: const StadiumBorder(side: BorderSide(color: DT.stroke)),
+            shape: StadiumBorder(side: BorderSide(color: DT.stroke)),
             padding: const EdgeInsets.symmetric(horizontal: 18),
             textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
           ),
@@ -362,14 +373,14 @@ class DTextField extends StatelessWidget {
         maxLines: maxLines,
         autofocus: autofocus,
         style: DT.body.copyWith(fontSize: 15),
-        cursorColor: DT.lime,
+        cursorColor: DT.limeInk,
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
           prefixText: prefix,
           prefixStyle: DT.body.copyWith(color: DT.text2),
           labelStyle: DT.caption,
-          floatingLabelStyle: DT.caption.copyWith(color: DT.lime),
+          floatingLabelStyle: DT.caption.copyWith(color: DT.limeInk),
           hintStyle: DT.body.copyWith(color: DT.text3),
           filled: true,
           fillColor: DT.surfaceHigh,
@@ -377,7 +388,7 @@ class DTextField extends StatelessWidget {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(DT.rSmall), borderSide: BorderSide.none),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(DT.rSmall),
-            borderSide: const BorderSide(color: DT.lime, width: 1.2),
+            borderSide: BorderSide(color: DT.limeInk, width: 1.2),
           ),
         ),
       );
@@ -461,7 +472,7 @@ class CategoryBar extends StatelessWidget {
                 child: SizedBox(
                   height: 6,
                   child: Stack(children: [
-                    const Positioned.fill(child: ColoredBox(color: DT.surfaceHigh)),
+                    Positioned.fill(child: ColoredBox(color: DT.surfaceHigh)),
                     FractionallySizedBox(
                       widthFactor: fraction,
                       child: DecoratedBox(
@@ -484,17 +495,18 @@ class CategoryBar extends StatelessWidget {
 
 /// A transaction row: icon tile, title, caption, signed amount.
 class TxnRow extends StatelessWidget {
-  const TxnRow({
+  TxnRow({
     super.key,
     required this.title,
     required this.caption,
     required this.cents,
     required this.currency,
     required this.isIncome,
-    this.color = DT.text2,
+    Color? color,
     this.icon = Icons.receipt_rounded,
     this.onTap,
-  });
+  })
+      : color = color ?? DT.text2;
   final String title;
   final String caption;
   final int cents;
@@ -528,7 +540,7 @@ class TxnRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 12),
-          Text(isIncome ? '+$amount' : '−$amount', style: DT.bodyStrong.copyWith(color: isIncome ? DT.lime : DT.text)),
+          Text(isIncome ? '+$amount' : '−$amount', style: DT.bodyStrong.copyWith(color: isIncome ? DT.limeInk : DT.text)),
         ]),
       ),
     );
@@ -537,7 +549,8 @@ class TxnRow extends StatelessWidget {
 
 /// Small rounded label chip.
 class DChip extends StatelessWidget {
-  const DChip(this.text, {super.key, this.color = DT.text2, this.background, this.icon});
+  DChip(this.text, {super.key, Color? color, this.background, this.icon})
+      : color = color ?? DT.text2;
   final String text;
   final Color color;
   final Color? background;
@@ -572,7 +585,9 @@ class RoundIconButton extends StatelessWidget {
         message: tooltip ?? '',
         child: Material(
           color: DT.surface,
-          shape: const CircleBorder(side: BorderSide(color: DT.stroke)),
+          shape: const CircleBorder(),
+          elevation: DT.isDark ? 0 : 1,
+          shadowColor: const Color(0x22000000),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onPressed,
@@ -584,8 +599,9 @@ class RoundIconButton extends StatelessWidget {
 
 /// Selectable pill (wallet/category pickers).
 class SelectPill extends StatelessWidget {
-  const SelectPill(
-      {super.key, required this.label, required this.selected, required this.onTap, this.icon, this.color = DT.lime});
+  SelectPill(
+      {super.key, required this.label, required this.selected, required this.onTap, this.icon, Color? color})
+      : color = color ?? DT.limeInk;
   final String label;
   final bool selected;
   final VoidCallback onTap;

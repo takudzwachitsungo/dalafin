@@ -18,8 +18,8 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
   final _regretController = TextEditingController();
   bool _saving = false;
 
-  static const _moods = [
-    ('good', 'Good', Icons.sentiment_satisfied_alt_rounded, DT.lime),
+  static final _moods = [
+    ('good', 'Good', Icons.sentiment_satisfied_alt_rounded, DT.limeInk),
     ('okay', 'Okay', Icons.sentiment_neutral_rounded, DT.amber),
     ('rough', 'Rough', Icons.sentiment_dissatisfied_rounded, DT.coral),
   ];
@@ -35,11 +35,11 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const IconTile(icon: Icons.nightlight_round, color: DT.purple, size: 48),
+            IconTile(icon: Icons.nightlight_round, color: DT.purple, size: 48),
             const SizedBox(height: 14),
-            const Text('Nightly Reflection', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
+            Text('Nightly Reflection', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
             const SizedBox(height: 6),
-            const Text('How do you feel about your spending today?', style: TextStyle(color: DT.text2, fontSize: 14)),
+            Text('How do you feel about your spending today?', style: TextStyle(color: DT.text2, fontSize: 14)),
             const SizedBox(height: 18),
             Row(children: [
               for (final (value, label, icon, color) in _moods)
@@ -97,7 +97,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
             Center(
               child: TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Skip', style: TextStyle(color: DT.text3)),
+                child: Text('Skip', style: TextStyle(color: DT.text3)),
               ),
             ),
           ],
@@ -133,7 +133,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text('Reflection saved'), backgroundColor: DT.surfaceHigh),
+      SnackBar(content: Text('Reflection saved'), backgroundColor: DT.surfaceHigh),
     );
   }
 }

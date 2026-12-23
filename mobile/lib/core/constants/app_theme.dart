@@ -3,13 +3,15 @@ import 'package:google_fonts/google_fonts.dart';
 import '../ui/tokens.dart';
 
 class AppTheme {
-  static ThemeData get darkTheme {
-    final base = ThemeData.dark(useMaterial3: true);
+  /// The Material theme for the active [DT.palette].
+  static ThemeData get current {
+    final dark = DT.isDark;
+    final base = dark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
     final text = GoogleFonts.interTextTheme(base.textTheme).apply(bodyColor: DT.text, displayColor: DT.text);
     return base.copyWith(
       scaffoldBackgroundColor: DT.bg,
       canvasColor: DT.bg,
-      colorScheme: const ColorScheme.dark(
+      colorScheme: (dark ? ColorScheme.dark : ColorScheme.light)(
         primary: DT.lime,
         onPrimary: DT.onLime,
         secondary: DT.purple,
@@ -31,7 +33,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DT.rCard)),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: DT.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(DT.rHero))),
@@ -42,7 +44,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DT.rSmall)),
       ),
-      dividerTheme: const DividerThemeData(color: DT.stroke, thickness: 1),
+      dividerTheme: DividerThemeData(color: DT.stroke, thickness: 1),
       splashFactory: InkSparkle.splashFactory,
     );
   }

@@ -71,12 +71,12 @@ class TrendsReportsScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: data == null
-            ? const Center(child: CircularProgressIndicator(color: DT.lime))
+            ? Center(child: CircularProgressIndicator(color: DT.limeInk))
             : ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
                 children: [
                   Row(children: [
-                    const Expanded(child: Text('Budget', style: DT.title)),
+                    Expanded(child: Text('Budget', style: DT.title)),
                     RoundIconButton(
                       key: const Key('budget_add'),
                       icon: Icons.add_rounded,
@@ -105,7 +105,7 @@ class TrendsReportsScreen extends ConsumerWidget {
                       onTap: period == ReportPeriod.month ? () => _editLimit(context, ref, c) : null,
                     ),
                   if (period == ReportPeriod.month)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 8, left: 4),
                       child: Text('Tap a category to set a monthly limit.', style: DT.caption),
                     ),
@@ -118,8 +118,8 @@ class TrendsReportsScreen extends ConsumerWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       HeatGrid(days: data.heat),
                       const SizedBox(height: 14),
-                      const Wrap(spacing: 14, runSpacing: 6, children: [
-                        _Legend(color: DT.lime, label: 'Under'),
+                      Wrap(spacing: 14, runSpacing: 6, children: [
+                        _Legend(color: DT.limeInk, label: 'Under'),
                         _Legend(color: DT.amber, label: 'Close'),
                         _Legend(color: DT.danger, label: 'Over'),
                       ]),
@@ -139,9 +139,10 @@ class TrendsReportsScreen extends ConsumerWidget {
     return BudgetRing(
       size: 220,
       stroke: 22,
+      budgetCents: data.budgetSoFarCents,
       segments: [for (final c in data.categories) (DT.categoryColor(c.category), c.spentCents)],
       center: spent == 0
-          ? const Column(mainAxisSize: MainAxisSize.min, children: [
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.donut_large_rounded, color: DT.text3, size: 28),
               SizedBox(height: 6),
               Text('No spending yet', style: DT.caption, textAlign: TextAlign.center),
@@ -151,7 +152,7 @@ class TrendsReportsScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               KeyedSubtree(key: const Key('ring_total'), child: MoneyText(spent, style: DT.hero.copyWith(fontSize: 32))),
               const SizedBox(height: 8),
-              DChip('$percent% · ${onTrack ? 'on track' : 'over'}', color: onTrack ? DT.lime : DT.danger),
+              DChip('$percent% · ${onTrack ? 'on track' : 'over'}', color: onTrack ? DT.limeInk : DT.danger),
             ]),
     );
   }
@@ -161,11 +162,11 @@ class TrendsReportsScreen extends ConsumerWidget {
     return DCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(child: Text('Spent this week', style: DT.caption)),
+          Expanded(child: Text('Spent this week', style: DT.caption)),
           if (change != null)
             DChip(
               change <= 0 ? '▼ ${change.abs()}% vs last week' : '▲ $change% vs last week',
-              color: change <= 0 ? DT.lime : DT.coral,
+              color: change <= 0 ? DT.limeInk : DT.coral,
             ),
         ]),
         const SizedBox(height: 4),
@@ -221,9 +222,9 @@ class _LimitDialogState extends State<_LimitDialog> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           IconTile(icon: DT.categoryIcon(widget.category), color: DT.categoryColor(widget.category), size: 44),
           const SizedBox(height: 12),
-          Text('${widget.category} limit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
+          Text('${widget.category} limit', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
           const SizedBox(height: 4),
-          const Text('Monthly. Leave empty to remove.', style: DT.caption),
+          Text('Monthly. Leave empty to remove.', style: DT.caption),
           const SizedBox(height: 16),
           TextField(
             key: const Key('limit_field'),
@@ -232,7 +233,7 @@ class _LimitDialogState extends State<_LimitDialog> {
             onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: DT.cardNumber.copyWith(fontSize: 22),
-            cursorColor: DT.lime,
+            cursorColor: DT.limeInk,
             decoration: InputDecoration(
               prefixText: r'$ ',
               prefixStyle: DT.cardNumber.copyWith(fontSize: 22, color: DT.text2),

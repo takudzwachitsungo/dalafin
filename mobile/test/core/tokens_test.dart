@@ -12,20 +12,34 @@ double contrast(Color a, Color b) {
 
 void main() {
   test('tokens_match_spec', () {
+    DT.palette = DTPalette.dark;
     expect(DT.bg, const Color(0xFF0A0A0D));
     expect(DT.lime, const Color(0xFFC8F04B));
     expect(DT.categoryColor('Food & Dining'), DT.coral);
     expect(DT.categoryColor('Bills & Utilities'), DT.purple);
     expect(DT.categoryColor('Weird'), DT.text2);
+    DT.palette = DTPalette.light;
   });
 
-  test('text_contrast_readable', () {
-    expect(contrast(DT.text2, DT.surface), greaterThanOrEqualTo(4.5));
-    expect(contrast(DT.onLime, DT.lime), greaterThanOrEqualTo(7));
+  test('light_is_default', () {
+    expect(DT.palette.brightness, Brightness.light);
+    expect(DTPalette.light.lime, DTPalette.dark.lime, reason: 'the hero lime is the same in both');
   });
 
-  test('app_colors_are_dark', () {
+  for (final (name, p) in [('dark', DTPalette.dark), ('light', DTPalette.light)]) {
+    test('text_contrast_readable_$name', () {
+      expect(contrast(p.text, p.bg), greaterThanOrEqualTo(7));
+      expect(contrast(p.text2, p.surface), greaterThanOrEqualTo(4.5));
+      expect(contrast(p.limeInk, p.surface), greaterThanOrEqualTo(4.5), reason: 'accent text on cards');
+      expect(contrast(p.onLime, p.lime), greaterThanOrEqualTo(7));
+    });
+  }
+
+  test('app_colors_follow_palette', () {
+    DT.palette = DTPalette.dark;
     expect(AppColors.background.computeLuminance(), lessThan(0.02));
+    DT.palette = DTPalette.light;
+    expect(AppColors.background.computeLuminance(), greaterThan(0.8));
     expect(AppColors.textPrimary, DT.text);
   });
 

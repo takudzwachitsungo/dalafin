@@ -4,27 +4,27 @@ import '../ui/tokens.dart';
 /// Legacy colour names, re-pointed at the dark design tokens ([DT]).
 /// New code should use [DT] directly.
 class AppColors {
-  static const Color background = DT.bg;
-  static const Color surface = DT.surface;
-  static const Color surfaceLight = DT.surfaceHigh;
+  static Color get background => DT.bg;
+  static Color get surface => DT.surface;
+  static Color get surfaceLight => DT.surfaceHigh;
 
-  static const Color safeGreen = DT.lime;
+  static Color get safeGreen => DT.lime;
   static const Color safeBg = Color(0x1FC8F04B);
-  static const Color warningOrange = DT.amber;
+  static Color get warningOrange => DT.amber;
   static const Color warningBg = Color(0x1FFFB547);
-  static const Color dangerRed = DT.danger;
+  static Color get dangerRed => DT.danger;
   static const Color dangerBg = Color(0x1FFF5A5F);
-  static const Color neutralText = DT.text;
+  static Color get neutralText => DT.text;
 
-  static const Color primaryEmerald = DT.lime;
-  static const Color warningAmber = DT.amber;
-  static const Color dangerRose = DT.danger;
-  static const Color infoIndigo = DT.purple;
+  static Color get primaryEmerald => DT.lime;
+  static Color get warningAmber => DT.amber;
+  static Color get dangerRose => DT.danger;
+  static Color get infoIndigo => DT.purple;
 
-  static const Color textPrimary = DT.text;
-  static const Color textSecondary = DT.text2;
-  static const Color textMuted = DT.text3;
+  static Color get textPrimary => DT.text;
+  static Color get textSecondary => DT.text2;
+  static Color get textMuted => DT.text3;
 
-  static const Color glassBorder = DT.stroke;
-  static const Color glassHighlight = DT.surfaceHigh;
+  static Color get glassBorder => DT.stroke;
+  static Color get glassHighlight => DT.surfaceHigh;
 }

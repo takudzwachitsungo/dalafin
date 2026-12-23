@@ -142,7 +142,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                         ? _beforeYouBuyCard(hoursWorked, futureValue5YrCents)
                         : GestureDetector(
                             onTap: () => setState(() => _showBeforeYouBuy = true),
-                            child: const DChip('Before you buy', icon: Icons.insights_rounded, color: DT.purple),
+                            child: DChip('Before you buy', icon: Icons.insights_rounded, color: DT.purple),
                           ),
                   ),
                 ],
@@ -184,7 +184,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
           ),
           Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: DT.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(DT.rHero)),
               border: Border(top: BorderSide(color: DT.stroke)),
@@ -228,7 +228,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
           DChip('+${formatCents(tariff.feeCents)} fee · ${formatCents(tariff.totalCents)} total',
               icon: Icons.receipt_long_rounded, color: DT.amber)
         else
-          const Text('No fee from this wallet', style: DT.caption),
+          Text('No fee from this wallet', style: DT.caption),
       ]);
 
   Widget _sectionLabel(String text) => Padding(
@@ -242,7 +242,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Hours of work', style: DT.caption),
+              Text('Hours of work', style: DT.caption),
               const SizedBox(height: 4),
               Text('${hoursWorked.toStringAsFixed(1)} h', style: DT.cardNumber.copyWith(fontSize: 20, color: DT.amber)),
             ]),
@@ -251,9 +251,9 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Invested 5 yrs', style: DT.caption),
+              Text('Invested 5 yrs', style: DT.caption),
               const SizedBox(height: 4),
-              MoneyText(futureValue5YrCents, style: DT.cardNumber.copyWith(fontSize: 20), color: DT.lime),
+              MoneyText(futureValue5YrCents, style: DT.cardNumber.copyWith(fontSize: 20), color: DT.limeInk),
             ]),
           ),
         ]),
@@ -283,8 +283,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             borderRadius: BorderRadius.circular(DT.rSmall),
             child: Center(
               child: k == 'DEL'
-                  ? const Icon(Icons.backspace_rounded, size: 20, color: DT.text2)
-                  : Text(k, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: DT.text)),
+                  ? Icon(Icons.backspace_rounded, size: 20, color: DT.text2)
+                  : Text(k, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: DT.text)),
             ),
           ),
         );
@@ -433,17 +433,17 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const IconTile(icon: Icons.pause_rounded, color: DT.amber, size: 48),
+          IconTile(icon: Icons.pause_rounded, color: DT.amber, size: 48),
           const SizedBox(height: 14),
-          const Text('Emergency Pause', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
+          Text('Emergency Pause', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
           const SizedBox(height: 8),
           Text.rich(
             TextSpan(children: [
               const TextSpan(text: 'This is '),
-              TextSpan(text: formatCents(widget.amountCents), style: const TextStyle(color: DT.amber, fontWeight: FontWeight.w700)),
+              TextSpan(text: formatCents(widget.amountCents), style: TextStyle(color: DT.amber, fontWeight: FontWeight.w700)),
               const TextSpan(text: '. Put it on ice for 24 hours, or write why you need it now.'),
             ]),
-            style: const TextStyle(color: DT.text2, fontSize: 14, height: 1.4),
+            style: TextStyle(color: DT.text2, fontSize: 14, height: 1.4),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -459,7 +459,7 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
               filled: true,
               fillColor: DT.surface,
               counterText: '$length/$minJustificationChars',
-              counterStyle: DT.caption.copyWith(color: length >= minJustificationChars ? DT.lime : DT.text3),
+              counterStyle: DT.caption.copyWith(color: length >= minJustificationChars ? DT.limeInk : DT.text3),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(DT.rSmall), borderSide: BorderSide.none),
             ),
           ),

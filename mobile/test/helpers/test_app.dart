@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dalafin/core/providers.dart';
 import 'package:dalafin/core/storage/app_database.dart';
+import 'package:dalafin/core/ui/tokens.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/main.dart';
 import 'test_db.dart';
@@ -26,6 +27,7 @@ class TestHarness {
   /// inside a widget test never completes, so each harness wipes it instead.
   static Future<TestHarness> create(WidgetTester tester, {DateTime? now, BudgetSettings? settings}) async {
     SharedPreferences.setMockInitialValues({});
+    DT.palette = DTPalette.light; // each test starts on the default theme
     final prefs = await SharedPreferences.getInstance();
     final db = await openTestDb();
     final raw = await db.db;
