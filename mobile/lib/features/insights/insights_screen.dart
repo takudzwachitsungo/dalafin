@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
@@ -46,7 +47,8 @@ class InsightsScreen extends ConsumerWidget {
           backgroundColor: DT.surface,
           onRefresh: () async => ref.read(dataVersionProvider.notifier).state++,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+            key: const Key('insight_list'),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
               const _Header(),
               const SizedBox(height: 24),
@@ -75,6 +77,7 @@ class InsightsScreen extends ConsumerWidget {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WishlistScreen()));
       case 'budget':
         onSwitchTab?.call(1);
+        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
     }
   }
 }
@@ -84,29 +87,15 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Container(
-          width: 48,
-          height: 48,
-          padding: const EdgeInsets.all(2.5),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: SweepGradient(colors: [DT.limeInk, DT.purple, DT.sky, DT.coral, DT.limeInk]),
-          ),
-          child: Container(
-            decoration: BoxDecoration(color: DT.bg, shape: BoxShape.circle),
-            child: Icon(Icons.auto_awesome_rounded, color: DT.limeInk, size: 20),
-          ),
-        ),
-        const SizedBox(width: 12),
+        if (Navigator.of(context).canPop()) ...[
+          RoundIconButton(icon: Iconsax.arrow_left_copy, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Dalafin Insights', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
-            SizedBox(height: 2),
-            Row(children: [
-              Icon(Icons.circle, size: 7, color: DT.limeInk),
-              SizedBox(width: 6),
-              Flexible(child: Text('Based on your spending · on this phone', style: DT.caption, overflow: TextOverflow.ellipsis)),
-            ]),
+            Text('Notifications', style: DT.title),
+            const SizedBox(height: 2),
+            Text('Insights from your spending, worked out on this phone', style: DT.caption, overflow: TextOverflow.ellipsis),
           ]),
         ),
       ]);
@@ -119,7 +108,7 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) => DCard(
         padding: EdgeInsets.all(24),
         child: Column(children: [
-          IconTile(icon: Icons.auto_awesome_rounded, color: DT.limeInk, size: 52),
+          IconTile(icon: Iconsax.magic_star_copy, color: DT.limeInk, size: 52),
           SizedBox(height: 16),
           Text('Log a few days of spending and your insights show up here.',
               textAlign: TextAlign.center, style: TextStyle(color: DT.text2, fontSize: 14, height: 1.4)),
@@ -140,7 +129,7 @@ class _InsightCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.auto_awesome_rounded, size: 15, color: accent),
+          Icon(Iconsax.magic_star_copy, size: 15, color: accent),
           const SizedBox(width: 6),
           Text(insight.title, style: DT.label),
         ]),

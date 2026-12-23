@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 /// Dalafin design tokens (dark only). See docs/superpowers/specs/2026-12-14-dalafin-dark-ui-design.md.
 ///
@@ -123,24 +124,31 @@ abstract final class DT {
       };
 
   static IconData categoryIcon(String category) => switch (category) {
-        'Food & Dining' => Icons.restaurant_rounded,
-        'Transport' => Icons.directions_bus_rounded,
-        'Bills & Utilities' => Icons.receipt_long_rounded,
-        'Shopping' => Icons.shopping_bag_rounded,
-        'Entertainment' => Icons.movie_rounded,
-        'Health & Fitness' || 'Health' => Icons.favorite_rounded,
-        _ => Icons.more_horiz_rounded,
+        'Food & Dining' => Iconsax.coffee_copy,
+        'Transport' => Iconsax.bus_copy,
+        'Bills & Utilities' => Iconsax.receipt_item_copy,
+        'Shopping' => Iconsax.shopping_bag_copy,
+        'Entertainment' => Iconsax.video_play_copy,
+        'Health & Fitness' || 'Health' => Iconsax.heart_copy,
+        _ => Iconsax.more_copy,
       };
 
   static const _tab = [FontFeature.tabularFigures()];
 
-  static TextStyle get hero =>
-      TextStyle(fontSize: 40, fontWeight: FontWeight.w700, letterSpacing: -1.2, color: text, fontFeatures: _tab, height: 1.1);
-  static TextStyle get title => TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: text);
-  static TextStyle get cardNumber =>
-      TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.6, color: text, fontFeatures: _tab);
-  static TextStyle get body => TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: text);
+  /// Bundled fonts (see pubspec): Inter for text, Inter Display for big numbers.
+  static const font = 'Inter';
+  static const displayFont = 'InterDisplay';
+
+  // Sizes and weights measured from the reference (SF Pro on a 390pt-wide phone).
+  static TextStyle get hero => TextStyle(
+      fontFamily: displayFont, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -1.0, color: text,
+      fontFeatures: _tab, height: 1.1);
+  static TextStyle get title => TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: text);
+  static TextStyle get cardNumber => TextStyle(
+      fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: text,
+      fontFeatures: _tab);
+  static TextStyle get body => TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: text);
   static TextStyle get bodyStrong => TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text, fontFeatures: _tab);
-  static TextStyle get caption => TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: text2);
-  static TextStyle get label => TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: text);
+  static TextStyle get caption => TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: text2);
+  static TextStyle get label => TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text);
 }

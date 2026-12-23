@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/ui/kit.dart';
@@ -110,7 +111,7 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
             const SizedBox(height: 16),
             Row(children: [
               IconTile(
-                icon: _isTransfer ? Icons.swap_horiz_rounded : Icons.south_west_rounded,
+                icon: _isTransfer ? Iconsax.arrow_swap_horizontal_copy : Iconsax.money_recive_copy,
                 color: _isTransfer ? DT.sky : DT.limeInk,
                 size: 40,
               ),
@@ -187,7 +188,7 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
             SelectPill(
               key: Key('${prefix}_${a.account.id}'),
               label: a.account.name,
-              icon: Icons.account_balance_wallet_rounded,
+              icon: Iconsax.wallet_2_copy,
               selected: a.account.id == selected,
               color: _isTransfer && prefix == 'from' ? DT.coral : DT.limeInk,
               onTap: () => onPick(a.account.id),

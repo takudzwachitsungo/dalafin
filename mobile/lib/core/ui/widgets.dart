@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../money/money.dart';
 import 'tokens.dart';
 
@@ -131,9 +132,8 @@ class PillNavItem {
 }
 
 /// Floating pill tab bar; the active tab is a lime pill with its label.
-const _navBg = Color(0xFF17171C);
-const _navIcon = Color(0xFF8E8E99);
-
+/// Bottom tab bar, docked to the bottom edge. The active tab is a lime pill with its label,
+/// the others are outline icons, as in the reference.
 class PillNav extends StatelessWidget {
   const PillNav({super.key, required this.index, required this.items, required this.onTap});
   final int index;
@@ -145,18 +145,19 @@ class PillNav extends StatelessWidget {
     // The bar's size is fixed by design; a large system font would only push it off screen.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.0,
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.all(5),
-          // Always the reference's dark pill, in both themes.
-          decoration: BoxDecoration(
-            color: _navBg,
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 20, offset: Offset(0, 8))],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: DT.surface,
+          border: Border(top: BorderSide(color: DT.stroke)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            child: Row(children: [
+              for (var i = 0; i < items.length; i++) Expanded(flex: i == index ? 2 : 1, child: Center(heightFactor: 1, child: _item(i))),
+            ]),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < items.length; i++) i == index ? Flexible(child: _item(i)) : _item(i),
-          ]),
         ),
       ),
     );
@@ -176,19 +177,20 @@ class PillNav extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          height: 42,
-          padding: EdgeInsets.symmetric(horizontal: active ? 16 : 15),
+          height: 44,
+          padding: EdgeInsets.symmetric(horizontal: active ? 14 : 12),
           decoration:
               BoxDecoration(color: active ? DT.lime : Colors.transparent, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(item.icon, size: 19, color: active ? DT.onLime : _navIcon),
+            Icon(item.icon, size: 21, color: active ? DT.onLime : DT.text3),
             if (active) ...[
               const SizedBox(width: 6),
               Flexible(
                 child: Text(item.label,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: DT.onLime, fontWeight: FontWeight.w700, fontSize: 13)),
+                    overflow: TextOverflow.fade,
+                    softWrap: false,
+                    style: TextStyle(color: DT.onLime, fontWeight: FontWeight.w600, fontSize: 13)),
               ),
             ],
           ]),
@@ -503,7 +505,7 @@ class TxnRow extends StatelessWidget {
     required this.currency,
     required this.isIncome,
     Color? color,
-    this.icon = Icons.receipt_rounded,
+    this.icon = Iconsax.receipt_2_copy,
     this.onTap,
   })
       : color = color ?? DT.text2;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../../../core/ui/kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -19,9 +20,9 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
   bool _saving = false;
 
   static final _moods = [
-    ('good', 'Good', Icons.sentiment_satisfied_alt_rounded, DT.limeInk),
-    ('okay', 'Okay', Icons.sentiment_neutral_rounded, DT.amber),
-    ('rough', 'Rough', Icons.sentiment_dissatisfied_rounded, DT.coral),
+    ('good', 'Good', Iconsax.emoji_happy_copy, DT.limeInk),
+    ('okay', 'Okay', Iconsax.emoji_normal_copy, DT.amber),
+    ('rough', 'Rough', Iconsax.emoji_sad_copy, DT.coral),
   ];
 
   @override
@@ -35,7 +36,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IconTile(icon: Icons.nightlight_round, color: DT.purple, size: 48),
+            IconTile(icon: Iconsax.moon_copy, color: DT.purple, size: 48),
             const SizedBox(height: 14),
             Text('Nightly Reflection', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
             const SizedBox(height: 6),

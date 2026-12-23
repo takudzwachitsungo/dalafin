@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/ui/kit.dart';
@@ -84,7 +85,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Row(children: [
               if (Navigator.of(context).canPop())
-                RoundIconButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
+                RoundIconButton(icon: Iconsax.arrow_left_copy, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
               const SizedBox(width: 12),
               Expanded(child: Text(title, style: DT.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
             ]),
@@ -133,14 +134,14 @@ class _TxnRow extends StatelessWidget {
           'Into ${_name(txn.accountId)}',
           '+${formatMoney(txn.amountCents, currency)}',
           DT.limeInk,
-          Icons.south_west_rounded,
+          Iconsax.money_recive_copy,
         ),
       TxnType.transfer => (
           txn.note ?? 'Transfer',
           '${_name(txn.accountId)} → ${_name(txn.toAccountId)}${txn.feeCents > 0 ? ' · fee ${formatMoney(txn.feeCents, currency)}' : ''}',
           formatMoney(txn.amountCents, currency),
           DT.sky,
-          Icons.swap_horiz_rounded,
+          Iconsax.arrow_swap_horizontal_copy,
         ),
     };
 
@@ -152,7 +153,7 @@ class _TxnRow extends StatelessWidget {
         padding: const EdgeInsets.only(right: 22),
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(color: DT.danger.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(DT.rCard)),
-        child: const Icon(Icons.delete_rounded, color: Colors.white),
+        child: const Icon(Iconsax.trash_copy, color: Colors.white),
       ),
       confirmDismiss: (_) => showDialog<bool>(
         context: context,

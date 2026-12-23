@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../ui/tokens.dart';
 
 class AppTheme {
   /// The Material theme for the active [DT.palette].
   static ThemeData get current {
     final dark = DT.isDark;
-    final base = dark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
-    final text = GoogleFonts.interTextTheme(base.textTheme).apply(bodyColor: DT.text, displayColor: DT.text);
+    // Inter is bundled in assets/fonts, so it shows offline and on first launch.
+    final base = ThemeData(useMaterial3: true, brightness: dark ? Brightness.dark : Brightness.light, fontFamily: DT.font);
+    final text = base.textTheme.apply(bodyColor: DT.text, displayColor: DT.text, fontFamily: DT.font);
     return base.copyWith(
       scaffoldBackgroundColor: DT.bg,
       canvasColor: DT.bg,

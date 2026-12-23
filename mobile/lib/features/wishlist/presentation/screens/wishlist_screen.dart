@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/ui/kit.dart';
@@ -26,13 +27,14 @@ class WishlistScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
             Row(children: [
-              if (Navigator.of(context).canPop())
-                RoundIconButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
-              const SizedBox(width: 12),
-              Expanded(child: Text('Icebox', style: DT.title)),
+              if (Navigator.of(context).canPop()) ...[
+                RoundIconButton(icon: Iconsax.arrow_left_copy, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
+                const SizedBox(width: 12),
+              ],
+              Expanded(child: Text('Wishlist', style: DT.title)),
               RoundIconButton(
                 key: const Key('add_wishlist'),
-                icon: Icons.add_rounded,
+                icon: Iconsax.add_copy,
                 tooltip: 'Put something on ice',
                 onPressed: () => showDialog<void>(context: context, builder: (_) => const _AddWishlistDialog()),
               ),
@@ -41,9 +43,14 @@ class WishlistScreen extends ConsumerWidget {
             HeroCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Row(children: [
-                  Icon(Icons.ac_unit_rounded, size: 16),
+                  Icon(Iconsax.cloud_snow_copy, size: 16),
                   SizedBox(width: 6),
-                  Text('Saved by letting go', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  Flexible(
+                    child: Text('Saved by letting go',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                  ),
                 ]),
                 const SizedBox(height: 6),
                 KeyedSubtree(
@@ -106,7 +113,7 @@ class _ItemCard extends ConsumerWidget {
                   valueColor: AlwaysStoppedAnimation(accent),
                 ),
               ),
-              Icon(isReady ? Icons.check_rounded : Icons.ac_unit_rounded, color: accent, size: 20),
+              Icon(isReady ? Iconsax.tick_circle_copy : Iconsax.cloud_snow_copy, color: accent, size: 20),
             ]),
           ),
           const SizedBox(width: 14),
@@ -129,7 +136,7 @@ class _ItemCard extends ConsumerWidget {
             child: GhostButton(
               buttonKey: Key('letgo_${item.id}'),
               label: 'Let it go',
-              icon: Icons.waving_hand_rounded,
+              icon: Iconsax.happyemoji_copy,
               color: DT.limeInk,
               onPressed: () async {
                 await ref.read(wishlistRepositoryProvider).setStatus(item.id, 'let_go', ref.read(clockProvider)());

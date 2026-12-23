@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -23,6 +24,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final TextEditingController _income;
   late final TextEditingController _fixed;
   late final TextEditingController _savings;
+  late final TextEditingController _name;
   bool _busy = false;
 
   static String _input(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
@@ -34,6 +36,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _income = TextEditingController(text: _input(s.monthlyIncomeCents));
     _fixed = TextEditingController(text: _input(s.fixedExpensesCents));
     _savings = TextEditingController(text: _input(s.savingsTargetCents));
+    _name = TextEditingController(text: ref.read(userNameProvider));
   }
 
   @override
@@ -41,6 +44,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _income.dispose();
     _fixed.dispose();
     _savings.dispose();
+    _name.dispose();
     super.dispose();
   }
 
@@ -68,11 +72,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           children: [
             Row(children: [
               if (Navigator.of(context).canPop())
-                RoundIconButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
-              const SizedBox(width: 12),
-              Text('Settings', style: DT.title),
+                RoundIconButton(icon: Iconsax.arrow_left_copy, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
+              if (Navigator.of(context).canPop()) const SizedBox(width: 12),
+              Text('Profile', style: DT.title),
             ]),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            _profileCard(),
+            const SizedBox(height: 28),
             _heading('Monthly budget'),
             DCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -112,11 +118,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(color: DT.text2, fontSize: 13, height: 1.4),
               ),
             ),
-            _actionTile(const Key('backup_export'), Icons.cloud_upload_rounded, DT.limeInk, 'Back up',
+            _actionTile(const Key('backup_export'), Iconsax.document_upload_copy, DT.limeInk, 'Back up',
                 'Save a backup file and share it', _backup),
-            _actionTile(const Key('backup_restore'), Icons.settings_backup_restore_rounded, DT.amber, 'Restore',
+            _actionTile(const Key('backup_restore'), Iconsax.refresh_circle_copy, DT.amber, 'Restore',
                 'Replace this phone\'s data from a backup', _restore),
-            _actionTile(const Key('csv_export'), Icons.table_chart_rounded, DT.sky, 'Export CSV',
+            _actionTile(const Key('csv_export'), Iconsax.document_text_copy, DT.sky, 'Export CSV',
                 'All transactions, for Excel or Sheets', _exportCsv),
           ],
         ),
@@ -128,6 +134,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         padding: const EdgeInsets.only(bottom: 12, left: 4),
         child: Text(text.toUpperCase(), style: DT.caption.copyWith(letterSpacing: 1.1, fontSize: 11, fontWeight: FontWeight.w700)),
       );
+
+  /// Avatar with the name's initial, and the name used in the Home greeting.
+  Widget _profileCard() {
+    final saved = ref.watch(userNameProvider);
+    final initial = saved.isEmpty ? null : saved.characters.first.toUpperCase();
+    final changed = _name.text.trim() != saved;
+    return DCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(children: [
+        Container(
+          width: 52,
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: DT.lime, shape: BoxShape.circle),
+          child: initial == null
+              ? Icon(Iconsax.user_copy, color: DT.onLime, size: 22)
+              : Text(initial, style: TextStyle(color: DT.onLime, fontSize: 20, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: DTextField(
+            key: const Key('profile_name'),
+            controller: _name,
+            label: 'Your name',
+            hint: 'Shown in the Home greeting',
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        const SizedBox(width: 8),
+        RoundIconButton(
+          key: const Key('profile_name_save'),
+          icon: Iconsax.tick_circle_copy,
+          tooltip: 'Save name',
+          onPressed: changed
+              ? () async {
+                  await ref.read(userNameProvider.notifier).set(_name.text);
+                  _name.text = ref.read(userNameProvider);
+                  if (mounted) FocusScope.of(context).unfocus();
+                  setState(() {});
+                }
+              : null,
+        ),
+      ]),
+    );
+  }
 
   Widget _moneyField(String key, TextEditingController c, String label) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -160,7 +211,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Text(subtitle, style: DT.caption),
                 ]),
               ),
-              Icon(Icons.chevron_right_rounded, color: DT.text3),
+              Icon(Iconsax.arrow_right_3_copy, color: DT.text3),
             ]),
           ),
         ),

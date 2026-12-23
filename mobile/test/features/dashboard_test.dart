@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/data/wishlist_repository.dart';
@@ -68,11 +69,38 @@ void main() {
     }
   });
 
+  testWidgets('header_greets_by_name_with_date', (tester) async {
+    final h = await setup(tester);
+    await h.prefs.setString('user_name', 'Tendai');
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(find.text('Good afternoon · Tue 10 Nov'), findsOneWidget);
+    expect(find.text('Tendai'), findsOneWidget);
+    expect(find.byKey(const Key('open_settings')), findsNothing, reason: 'settings moved to Profile');
+    expect(find.text('d'), findsNothing, reason: 'no logo avatar');
+  });
+
+  testWidgets('header_without_name_shows_date', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(find.text('Good afternoon'), findsOneWidget);
+    expect(find.text('Tuesday, 10 November'), findsOneWidget);
+  });
+
+  testWidgets('bell_opens_insights_as_notifications', (tester) async {
+    final h = await setup(tester);
+    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 11, 9, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    await tester.tap(find.byKey(const Key('open_notifications')));
+    await tester.pumpAndSettle();
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.byKey(const Key('insight_list')), findsOneWidget);
+  });
+
   testWidgets('home_has_no_noise_chips', (tester) async {
     final h = await setup(tester);
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
     expect(find.textContaining('impulses avoided'), findsNothing);
-    expect(find.byIcon(Icons.nightlight_round), findsNothing);
+    expect(find.byIcon(Iconsax.moon_copy), findsNothing);
   });
 
   testWidgets('updates_after_logging', (tester) async {

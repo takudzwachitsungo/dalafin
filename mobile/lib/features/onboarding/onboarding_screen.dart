@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/ui/kit.dart';
@@ -144,7 +145,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ? PrimaryButton(
                       buttonKey: const Key('onboarding_next'),
                       label: 'Next',
-                      icon: Icons.arrow_forward_rounded,
+                      icon: Iconsax.arrow_right_3_copy,
                       onPressed: _canContinue ? _next : null,
                     )
                   : PrimaryButton(
@@ -185,7 +186,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _budgetPage() => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          IconTile(icon: Icons.bolt_rounded, color: DT.limeInk, size: 52),
+          IconTile(icon: Iconsax.flash_1_copy, color: DT.limeInk, size: 52),
           const SizedBox(height: 20),
           _title('Welcome to Dalafin', "Let's work out how much you can safely spend each day."),
           _moneyField('income_field', _income, 'Monthly income (USD)', hint: 'e.g. 600'),
@@ -197,7 +198,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _walletsPage() => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          IconTile(icon: Icons.account_balance_wallet_rounded, color: DT.sky, size: 52),
+          IconTile(icon: Iconsax.wallet_2_copy, color: DT.sky, size: 52),
           const SizedBox(height: 20),
           _title('Your wallets', 'Turn on where you keep money and enter what is in each right now.'),
           for (final w in _wallets) ...[
@@ -261,7 +262,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const SizedBox(height: 16),
         DCard(
           child: Row(children: [
-            Icon(Icons.lock_rounded, color: DT.text2, size: 18),
+            Icon(Iconsax.lock_copy, color: DT.text2, size: 18),
             SizedBox(width: 10),
             Expanded(
               child: Text('Everything stays on this phone. No account, no internet needed.',

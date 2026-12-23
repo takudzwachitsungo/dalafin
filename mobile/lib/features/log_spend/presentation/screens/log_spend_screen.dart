@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/money/money.dart';
@@ -117,7 +118,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
               if (canPop)
                 RoundIconButton(
                   key: const Key('close_log_spend'),
-                  icon: Icons.close_rounded,
+                  icon: Iconsax.close_circle_copy,
                   tooltip: 'Close',
                   onPressed: () => Navigator.of(context).maybePop(),
                 )
@@ -142,7 +143,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                         ? _beforeYouBuyCard(hoursWorked, futureValue5YrCents)
                         : GestureDetector(
                             onTap: () => setState(() => _showBeforeYouBuy = true),
-                            child: DChip('Before you buy', icon: Icons.insights_rounded, color: DT.purple),
+                            child: DChip('Before you buy', icon: Iconsax.chart_2_copy, color: DT.purple),
                           ),
                   ),
                 ],
@@ -158,7 +159,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                       final a = accounts[i];
                       return SelectPill(
                         label: a.account.name,
-                        icon: Icons.account_balance_wallet_rounded,
+                        icon: Iconsax.wallet_2_copy,
                         selected: a.account.id == account?.account.id,
                         onTap: () => setState(() => _selectedAccountId = a.account.id),
                       );
@@ -195,7 +196,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
               PrimaryButton(
                 buttonKey: const Key('save_expense'),
                 label: widget.editing == null ? 'Save expense' : 'Save changes',
-                icon: Icons.check_rounded,
+                icon: Iconsax.tick_circle_copy,
                 onPressed: canSave ? () => _onSavePressed(account, tariff) : null,
               ),
             ]),
@@ -226,7 +227,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         const SizedBox(height: 8),
         if (tariff.feeCents > 0)
           DChip('+${formatCents(tariff.feeCents)} fee · ${formatCents(tariff.totalCents)} total',
-              icon: Icons.receipt_long_rounded, color: DT.amber)
+              icon: Iconsax.receipt_item_copy, color: DT.amber)
         else
           Text('No fee from this wallet', style: DT.caption),
       ]);
@@ -283,7 +284,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             borderRadius: BorderRadius.circular(DT.rSmall),
             child: Center(
               child: k == 'DEL'
-                  ? Icon(Icons.backspace_rounded, size: 20, color: DT.text2)
+                  ? Icon(Iconsax.arrow_left_copy, size: 20, color: DT.text2)
                   : Text(k, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: DT.text)),
             ),
           ),
@@ -433,7 +434,7 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          IconTile(icon: Icons.pause_rounded, color: DT.amber, size: 48),
+          IconTile(icon: Iconsax.pause_copy, color: DT.amber, size: 48),
           const SizedBox(height: 14),
           Text('Emergency Pause', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
           const SizedBox(height: 8),
@@ -467,7 +468,7 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
           PrimaryButton(
             buttonKey: const Key('pause_wait'),
             label: 'Wait 24h',
-            icon: Icons.ac_unit_rounded,
+            icon: Iconsax.cloud_snow_copy,
             onPressed: () => Navigator.pop(context, const _PauseChoice.wait()),
           ),
           const SizedBox(height: 10),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -10,7 +11,8 @@ import 'core/providers.dart';
 import 'core/storage/app_database.dart';
 import 'core/ui/kit.dart';
 import 'features/dashboard/presentation/screens/today_dashboard_screen.dart';
-import 'features/insights/insights_screen.dart';
+import 'features/settings/settings_screen.dart';
+import 'features/wishlist/presentation/screens/wishlist_screen.dart';
 import 'features/log_spend/presentation/screens/log_spend_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/reports/presentation/screens/trends_reports_screen.dart';
@@ -110,31 +112,32 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
       );
 
   static const _items = [
-    PillNavItem(Icons.home_outlined, 'Home'),
-    PillNavItem(Icons.bar_chart_rounded, 'Budget'),
-    PillNavItem(Icons.auto_awesome_outlined, 'Insights'),
-    PillNavItem(Icons.account_balance_wallet_outlined, 'Wallets'),
+    PillNavItem(Iconsax.home_2_copy, 'Home'),
+    PillNavItem(Iconsax.chart_21_copy, 'Budget'),
+    PillNavItem(Iconsax.heart_copy, 'Wishlist'),
+    PillNavItem(Iconsax.wallet_2_copy, 'Wallets'),
+    PillNavItem(Iconsax.user_copy, 'Profile'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final screens = [
-      TodayDashboardScreen(onLogSpendPressed: _openLogSpend),
+      TodayDashboardScreen(
+        onLogSpendPressed: _openLogSpend,
+        onSwitchTab: (i) => setState(() => _currentIndex = i),
+      ),
       TrendsReportsScreen(onAdd: _openLogSpend),
-      InsightsScreen(onSwitchTab: (i) => setState(() => _currentIndex = i)),
+      const WishlistScreen(),
       const WalletsScreen(),
+      const SettingsScreen(),
     ];
     return Scaffold(
       backgroundColor: DT.bg,
-      extendBody: true,
       body: IndexedStack(index: _currentIndex, children: screens),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: PillNav(
-          index: _currentIndex,
-          items: _items,
-          onTap: (i) => setState(() => _currentIndex = i),
-        ),
+      bottomNavigationBar: PillNav(
+        index: _currentIndex,
+        items: _items,
+        onTap: (i) => setState(() => _currentIndex = i),
       ),
     );
   }

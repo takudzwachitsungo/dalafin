@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/providers.dart';
@@ -73,13 +74,13 @@ class TrendsReportsScreen extends ConsumerWidget {
         child: data == null
             ? Center(child: CircularProgressIndicator(color: DT.limeInk))
             : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
                 children: [
                   Row(children: [
                     Expanded(child: Text('Budget', style: DT.title)),
                     RoundIconButton(
                       key: const Key('budget_add'),
-                      icon: Icons.add_rounded,
+                      icon: Iconsax.add_copy,
                       tooltip: 'Log an expense',
                       onPressed: onAdd ??
                           () => Navigator.of(context).push(
@@ -143,7 +144,7 @@ class TrendsReportsScreen extends ConsumerWidget {
       segments: [for (final c in data.categories) (DT.categoryColor(c.category), c.spentCents)],
       center: spent == 0
           ? Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.donut_large_rounded, color: DT.text3, size: 28),
+              Icon(Iconsax.chart_2_copy, color: DT.text3, size: 28),
               SizedBox(height: 6),
               Text('No spending yet', style: DT.caption, textAlign: TextAlign.center),
             ])

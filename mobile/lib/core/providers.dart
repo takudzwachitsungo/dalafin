@@ -132,3 +132,18 @@ class ThemeChoiceNotifier extends StateNotifier<bool> {
 final darkThemeProvider = StateNotifierProvider<ThemeChoiceNotifier, bool>(
     (ref) => ThemeChoiceNotifier(ref.watch(sharedPrefsProvider)));
 
+/// The user's first name for the Home greeting; empty until they set it in Profile.
+class UserNameNotifier extends StateNotifier<String> {
+  UserNameNotifier(this._prefs) : super(_prefs.getString(_key) ?? '');
+  final SharedPreferences _prefs;
+  static const _key = 'user_name';
+
+  Future<void> set(String name) async {
+    state = name.trim();
+    await _prefs.setString(_key, state);
+  }
+}
+
+final userNameProvider =
+    StateNotifierProvider<UserNameNotifier, String>((ref) => UserNameNotifier(ref.watch(sharedPrefsProvider)));
+

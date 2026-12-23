@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/money/money.dart';
@@ -10,6 +11,7 @@ import '../../../../domain/models.dart';
 import '../../../history/history_screen.dart';
 import '../../../reflections/presentation/screens/nightly_reflection_dialog.dart';
 import '../../../settings/settings_screen.dart';
+import '../../../insights/insights_screen.dart';
 import '../../../wallets/money_movement_sheet.dart';
 import '../../../wishlist/presentation/screens/wishlist_screen.dart';
 
@@ -54,8 +56,11 @@ final recentTxnsProvider = FutureProvider<List<Txn>>((ref) async {
 });
 
 class TodayDashboardScreen extends ConsumerWidget {
-  const TodayDashboardScreen({super.key, required this.onLogSpendPressed});
+  const TodayDashboardScreen({super.key, required this.onLogSpendPressed, this.onSwitchTab});
   final VoidCallback onLogSpendPressed;
+
+  /// Lets a notification jump to another tab.
+  final ValueChanged<int>? onSwitchTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,9 +88,9 @@ class TodayDashboardScreen extends ConsumerWidget {
           onRefresh: () async => ref.read(dataVersionProvider.notifier).state++,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 120),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
             children: [
-              _header(context, now),
+              _header(context, now, ref.watch(userNameProvider), ref.watch(insightsProvider).valueOrNull?.length ?? 0),
               const SizedBox(height: 18),
               _BudgetHero(budget: budget),
               if (warning != null) ...[const SizedBox(height: 12), _PaceWarning(warning)],
@@ -114,35 +119,43 @@ class TodayDashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _header(BuildContext context, DateTime now) {
+  /// Greeting and name on the left, the notifications bell on the right, as in the reference.
+  /// Without a name, the date takes the bold line.
+  Widget _header(BuildContext context, DateTime now, String name, int unread) {
     final greeting = now.hour < 12 ? 'Good morning' : (now.hour < 17 ? 'Good afternoon' : 'Good evening');
+    final hasName = name.isNotEmpty;
     return Row(children: [
-      Container(
-        width: 40,
-        height: 40,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(shape: BoxShape.circle, color: DT.lime),
-        child: Container(
-          decoration: BoxDecoration(shape: BoxShape.circle, color: DT.bg),
-          alignment: Alignment.center,
-          child: Text('d', style: TextStyle(color: DT.limeInk, fontWeight: FontWeight.w800, fontSize: 18, height: 1)),
-        ),
-      ),
-      const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(greeting, style: DT.caption.copyWith(fontSize: 12)),
-          const SizedBox(height: 1),
-          Text(DateFormat('EEEE, d MMM').format(now),
-              style: DT.label.copyWith(fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(hasName ? '$greeting · ${DateFormat('EEE d MMM').format(now)}' : greeting,
+              style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 2),
+          Text(hasName ? name : DateFormat('EEEE, d MMMM').format(now),
+              style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
         ]),
       ),
-      RoundIconButton(
-        key: const Key('open_settings'),
-        icon: Icons.tune_rounded,
-        tooltip: 'Settings',
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
-      ),
+      Stack(clipBehavior: Clip.none, children: [
+        RoundIconButton(
+          key: const Key('open_notifications'),
+          icon: Iconsax.notification_copy,
+          tooltip: 'Notifications',
+          onPressed: () => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => InsightsScreen(onSwitchTab: onSwitchTab))),
+        ),
+        if (unread > 0)
+          Positioned(
+            right: 10,
+            top: 9,
+            child: IgnorePointer(
+              child: Container(
+                key: const Key('notifications_dot'),
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: DT.coral, shape: BoxShape.circle, border: Border.all(color: DT.surface, width: 1.5)),
+              ),
+            ),
+          ),
+      ]),
     ]);
   }
 
@@ -150,28 +163,28 @@ class TodayDashboardScreen extends ConsumerWidget {
         for (final b in [
           ActionButton(
             key: const Key('qa_log'),
-            icon: Icons.north_east_rounded,
+            icon: Iconsax.money_send_copy,
             label: 'Spend',
             color: DT.limeInk,
             onTap: onLogSpendPressed,
           ),
           ActionButton(
             key: const Key('qa_income'),
-            icon: Icons.south_west_rounded,
+            icon: Iconsax.money_recive_copy,
             label: 'Income',
             color: DT.purple,
             onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
           ),
           ActionButton(
             key: const Key('qa_transfer'),
-            icon: Icons.swap_horiz_rounded,
+            icon: Iconsax.arrow_swap_horizontal_copy,
             label: 'Transfer',
             color: DT.coral,
             onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
           ),
           ActionButton(
             key: const Key('qa_more'),
-            icon: Icons.grid_view_rounded,
+            icon: Iconsax.element_4_copy,
             label: 'More',
             color: DT.text,
             onTap: () => showDSheet<void>(context, const _MoreSheet()),
@@ -220,7 +233,7 @@ class TodayDashboardScreen extends ConsumerWidget {
           currency: currency,
           isIncome: true,
           color: DT.limeInk,
-          icon: Icons.south_west_rounded,
+          icon: Iconsax.money_recive_copy,
           onTap: open,
         ),
       TxnType.transfer => TxnRow(
@@ -230,7 +243,7 @@ class TodayDashboardScreen extends ConsumerWidget {
           currency: currency,
           isIncome: false,
           color: DT.sky,
-          icon: Icons.swap_horiz_rounded,
+          icon: Iconsax.arrow_swap_horizontal_copy,
           onTap: open,
         ),
     };
@@ -247,7 +260,8 @@ class TodayDashboardScreen extends ConsumerWidget {
   }
 }
 
-/// The lime card: what's left to spend today.
+/// The lime card, laid out like the reference's "Total balance": label, big number,
+/// a see-through chip bottom-left and a small detail bottom-right.
 class _BudgetHero extends StatelessWidget {
   const _BudgetHero({required this.budget});
   final TodayBudget budget;
@@ -257,57 +271,72 @@ class _BudgetHero extends StatelessWidget {
     final available = budget.availableCents;
     final left = available - budget.spentCents;
     final over = left < 0;
-    final small = TextStyle(fontSize: 12, color: DT.onLime, fontWeight: FontWeight.w500);
+    final ink = TextStyle(fontSize: 11.5, color: DT.onLime, fontWeight: FontWeight.w600);
     return HeroCard(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text(over ? 'Over today\'s budget' : 'Safe to spend today',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: DT.onLime)),
-          ),
-          Text('Spent ', style: small),
-          Flexible(
-            child: Text(formatCents(budget.spentCents),
-                key: const Key('spent_today'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small.copyWith(fontWeight: FontWeight.w800)),
-          ),
-        ]),
-        const SizedBox(height: 4),
+        Text(over ? 'Over today\'s budget' : 'Safe to spend today',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: DT.onLime)),
+        const SizedBox(height: 6),
         KeyedSubtree(
           key: const Key('hero_left'),
-          child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime, fontSize: 38)),
+          child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime)),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Row(children: [
-          if (over)
-            Flexible(
-              child: _DarkChip(
-                key: const Key('over_badge'),
-                icon: Icons.warning_amber_rounded,
-                text: 'Over by ${formatCents(-left)}',
-                color: DT.danger,
-              ),
-            )
-          else if (budget.rolloverCents > 0)
+          Flexible(
+            child: over
+                ? _DarkChip(
+                    key: const Key('over_badge'),
+                    icon: Iconsax.warning_2_copy,
+                    text: 'Over by ${formatCents(-left)}',
+                    color: DT.danger,
+                  )
+                : _SpentChip(spent: budget.spentCents, of: available, style: ink),
+          ),
+          if (!over && budget.rolloverCents > 0) ...[
+            const SizedBox(width: 6),
             Flexible(
               child: _DarkChip(
                 key: const Key('rollover_badge'),
-                icon: Icons.arrow_drop_up_rounded,
-                text: '+${formatCents(budget.rolloverCents)} rollover',
+                icon: Iconsax.arrow_up_3_copy,
+                text: '+${formatCents(budget.rolloverCents)}',
               ),
-            )
-          else
-            Flexible(child: _DarkChip(icon: Icons.today_rounded, text: 'of ${formatCents(available)} today')),
+            ),
+          ],
           const SizedBox(width: 10),
           const Spacer(),
-          Text('${budget.streak} day streak', style: small.copyWith(fontWeight: FontWeight.w700)),
+          Text('${budget.streak} day streak', style: ink),
         ]),
       ]),
     );
   }
+}
+
+/// "▲ $5.00 spent of $15.00", the reference's "12.4% this month" chip.
+class _SpentChip extends StatelessWidget {
+  const _SpentChip({required this.spent, required this.of, required this.style});
+  final int spent;
+  final int of;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: DT.onLime.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Iconsax.arrow_up_3_copy, size: 12, color: DT.onLime),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(formatCents(spent),
+                key: const Key('spent_today'), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+          ),
+          Flexible(
+            child: Text(' spent of ${formatCents(of)}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: style.copyWith(fontWeight: FontWeight.w500)),
+          ),
+        ]),
+      );
 }
 
 /// Chip on the lime card: see-through dark with dark text, like the reference's "12.4% this month".
@@ -354,7 +383,7 @@ class _PaceWarning extends StatelessWidget {
           border: Border.all(color: DT.amber.withValues(alpha: 0.3)),
         ),
         child: Row(children: [
-          Icon(Icons.speed_rounded, color: DT.amber, size: 20),
+          Icon(Iconsax.status_up_copy, color: DT.amber, size: 20),
           const SizedBox(width: 10),
           Expanded(
               child: Text(message, style: TextStyle(color: DT.amber, fontSize: 13, fontWeight: FontWeight.w600))),
@@ -381,7 +410,7 @@ class _MoreSheet extends ConsumerWidget {
         SizedBox(height: 12),
         _MoreRow(
           key: Key('more_icebox'),
-          icon: Icons.ac_unit_rounded,
+          icon: Iconsax.cloud_snow_copy,
           color: DT.sky,
           title: 'Icebox',
           subtitle: '$impulsesAvoided ${impulsesAvoided == 1 ? 'impulse' : 'impulses'} avoided this month',
@@ -389,7 +418,7 @@ class _MoreSheet extends ConsumerWidget {
         ),
         _MoreRow(
           key: Key('more_history'),
-          icon: Icons.receipt_long_rounded,
+          icon: Iconsax.receipt_item_copy,
           color: DT.purple,
           title: 'History',
           subtitle: 'Every entry from the last 90 days',
@@ -397,7 +426,7 @@ class _MoreSheet extends ConsumerWidget {
         ),
         _MoreRow(
           key: Key('more_reflection'),
-          icon: Icons.nightlight_round,
+          icon: Iconsax.moon_copy,
           color: DT.amber,
           title: 'Nightly reflection',
           subtitle: 'How did today go?',
@@ -408,7 +437,7 @@ class _MoreSheet extends ConsumerWidget {
         ),
         _MoreRow(
           key: const Key('more_settings'),
-          icon: Icons.tune_rounded,
+          icon: Iconsax.setting_4_copy,
           color: DT.text2,
           title: 'Settings',
           subtitle: 'Budget, backup and export',
@@ -444,7 +473,7 @@ class _MoreRow extends StatelessWidget {
                 Text(subtitle, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
               ]),
             ),
-            Icon(Icons.chevron_right_rounded, color: DT.text3),
+            Icon(Iconsax.arrow_right_3_copy, color: DT.text3),
           ]),
         ),
       );

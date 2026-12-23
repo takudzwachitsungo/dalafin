@@ -24,7 +24,7 @@ void main() {
     await h.prefsSave(tester);
     bigText(tester, 1.3);
     await h.pumpApp(tester, size: small);
-    for (final tab in ['insights', 'wallets', 'budget']) {
+    for (final tab in ['wishlist', 'wallets', 'profile', 'budget', 'home']) {
       await tester.tap(find.byKey(Key('nav_$tab')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: tab);

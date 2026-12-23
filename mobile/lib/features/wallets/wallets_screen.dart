@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/ui/kit.dart';
@@ -26,11 +27,11 @@ class WalletsScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
           children: [
             Row(children: [
               Expanded(child: Text('Wallets', style: DT.title)),
-              RoundIconButton(key: const Key('add_wallet'), icon: Icons.add_rounded, tooltip: 'Add wallet', onPressed: addWallet),
+              RoundIconButton(key: const Key('add_wallet'), icon: Iconsax.add_copy, tooltip: 'Add wallet', onPressed: addWallet),
             ]),
             const SizedBox(height: 18),
             HeroCard(
@@ -39,7 +40,7 @@ class WalletsScreen extends ConsumerWidget {
                 const Text('Total balance', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 MoneyText(usdTotal,
-                    style: DT.hero.copyWith(fontSize: 38, color: usdTotal < 0 ? DT.danger : DT.onLime)),
+                    style: DT.hero.copyWith(color: usdTotal < 0 ? DT.danger : DT.onLime)),
                 const SizedBox(height: 14),
                 Row(children: [
                   _HeroChip('${usd.length} USD wallet${usd.length == 1 ? '' : 's'}'),
@@ -57,28 +58,28 @@ class WalletsScreen extends ConsumerWidget {
               for (final b in [
                 ActionButton(
                   key: const Key('add_income'),
-                  icon: Icons.south_west_rounded,
+                  icon: Iconsax.money_recive_copy,
                   label: 'Income',
                   color: DT.purple,
                   onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.income()),
                 ),
                 ActionButton(
                   key: const Key('transfer'),
-                  icon: Icons.swap_horiz_rounded,
+                  icon: Iconsax.arrow_swap_horizontal_copy,
                   label: 'Transfer',
                   color: DT.coral,
                   onTap: () => MoneyMovementSheet.show(context, const MoneyMovementSheet.transfer()),
                 ),
                 ActionButton(
                   key: const Key('qa_add_wallet'),
-                  icon: Icons.add_card_rounded,
+                  icon: Iconsax.card_add_copy,
                   label: 'Add wallet',
                   color: DT.limeInk,
                   onTap: addWallet,
                 ),
                 ActionButton(
                   key: const Key('wallet_history'),
-                  icon: Icons.receipt_long_rounded,
+                  icon: Iconsax.receipt_item_copy,
                   label: 'History',
                   color: DT.sky,
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
@@ -124,9 +125,9 @@ class _WalletRow extends StatelessWidget {
   final AccountWithBalance wallet;
 
   (IconData, Color) get _look => switch (wallet.account.accountType) {
-        'cash' => (Icons.payments_rounded, DT.limeInk),
-        'mobile_money' => (Icons.phone_iphone_rounded, DT.sky),
-        _ => (Icons.credit_card_rounded, DT.purple),
+        'cash' => (Iconsax.moneys_copy, DT.limeInk),
+        'mobile_money' => (Iconsax.mobile_copy, DT.sky),
+        _ => (Iconsax.card_copy, DT.purple),
       };
 
   @override

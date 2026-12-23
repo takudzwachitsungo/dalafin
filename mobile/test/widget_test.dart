@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/core/ui/kit.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'helpers/test_app.dart';
@@ -11,10 +12,37 @@ void main() {
         settings: BudgetSettings(
             monthlyIncomeCents: 60000, fixedExpensesCents: 15000, onboarded: true, startDate: DateTime(2026, 11, 10)));
     await h.pumpApp(tester);
-    for (final k in ['nav_home', 'nav_budget', 'nav_insights', 'nav_wallets']) {
+    for (final k in ['nav_home', 'nav_budget', 'nav_wishlist', 'nav_wallets', 'nav_profile']) {
       expect(find.byKey(Key(k)), findsOneWidget, reason: k);
     }
-    expect(find.byKey(const Key('nav_add')), findsNothing, reason: 'four tabs, no separate button');
+    expect(find.byKey(const Key('nav_insights')), findsNothing, reason: 'insights live under the bell now');
+    expect(find.byKey(const Key('nav_add')), findsNothing);
+  });
+
+  testWidgets('nav_is_docked_full_width', (tester) async {
+    final h = await TestHarness.create(tester,
+        settings: BudgetSettings(
+            monthlyIncomeCents: 60000, fixedExpensesCents: 15000, onboarded: true, startDate: DateTime(2026, 11, 10)));
+    await h.pumpApp(tester);
+    final bar = tester.getRect(find.byType(PillNav));
+    final screen = tester.getRect(find.byType(MaterialApp));
+    expect(bar.width, screen.width, reason: 'edge to edge');
+    expect(bar.bottom, screen.bottom, reason: 'sits on the bottom edge');
+    expect(bar.height, lessThan(90), reason: 'a bar, not the whole screen');
+  });
+
+  testWidgets('wishlist_and_profile_tabs_open', (tester) async {
+    final h = await TestHarness.create(tester,
+        settings: BudgetSettings(
+            monthlyIncomeCents: 60000, fixedExpensesCents: 15000, onboarded: true, startDate: DateTime(2026, 11, 10)));
+    await h.pumpApp(tester);
+    await tester.tap(find.byKey(const Key('nav_wishlist')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('add_wishlist')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav_profile')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile_name')), findsOneWidget);
+    expect(find.byKey(const Key('settings_income')), findsOneWidget, reason: 'settings live in Profile');
   });
 
   testWidgets('add_opens_log_spend_and_back_returns', (tester) async {
