@@ -13,12 +13,16 @@ class NightlyReflectionDialog extends ConsumerStatefulWidget {
 }
 
 class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialog> {
-  String _selectedMood = '😄';
+  String _selectedMood = 'good';
   final _notesController = TextEditingController();
   final _regretController = TextEditingController();
   bool _saving = false;
 
-  final List<String> _moods = ['😄', '😐', '😔'];
+  static const _moods = [
+    ('good', 'Good', Icons.sentiment_satisfied_alt_rounded, DT.lime),
+    ('okay', 'Okay', Icons.sentiment_neutral_rounded, DT.amber),
+    ('rough', 'Rough', Icons.sentiment_dissatisfied_rounded, DT.coral),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -38,22 +42,36 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
             const Text('How do you feel about your spending today?', style: TextStyle(color: DT.text2, fontSize: 14)),
             const SizedBox(height: 18),
             Row(children: [
-              for (final mood in _moods)
+              for (final (value, label, icon, color) in _moods)
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: GestureDetector(
-                      onTap: () => setState(() => _selectedMood = mood),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: _selectedMood == mood ? DT.purple.withValues(alpha: 0.18) : DT.surface,
-                          borderRadius: BorderRadius.circular(DT.rSmall),
-                          border: Border.all(color: _selectedMood == mood ? DT.purple : DT.stroke, width: _selectedMood == mood ? 1.6 : 1),
+                    child: Semantics(
+                      button: true,
+                      selected: _selectedMood == value,
+                      label: label,
+                      child: GestureDetector(
+                        key: Key('mood_$value'),
+                        onTap: () => setState(() => _selectedMood = value),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          decoration: BoxDecoration(
+                            color: _selectedMood == value ? color.withValues(alpha: 0.16) : DT.surface,
+                            borderRadius: BorderRadius.circular(DT.rSmall),
+                            border: Border.all(
+                                color: _selectedMood == value ? color : DT.stroke, width: _selectedMood == value ? 1.6 : 1),
+                          ),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(icon, size: 28, color: _selectedMood == value ? color : DT.text2),
+                            const SizedBox(height: 6),
+                            Text(label,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: _selectedMood == value ? DT.text : DT.text2)),
+                          ]),
                         ),
-                        child: Text(mood, style: const TextStyle(fontSize: 28)),
                       ),
                     ),
                   ),
@@ -115,7 +133,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text('Reflection saved 🌙'), backgroundColor: DT.surfaceHigh),
+      const SnackBar(content: Text('Reflection saved'), backgroundColor: DT.surfaceHigh),
     );
   }
 }

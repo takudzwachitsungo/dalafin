@@ -50,7 +50,7 @@ class NotificationService {
   Future<void> showNightlyReflectionPrompt() async {
     await showNotification(
       id: 1001,
-      title: "Nightly Reflection Journal 🌙",
+      title: "Nightly reflection",
       body: "Did you stick to your daily allowance today? Take 10 seconds to reflect!",
     );
   }
@@ -59,7 +59,7 @@ class NotificationService {
   Future<void> showBillDueAlert(String billName, double amount, int daysRemaining) async {
     await showNotification(
       id: 1002,
-      title: "Upcoming Bill Alert 🔔",
+      title: "Upcoming bill",
       body: "$billName (\$$amount) is due in $daysRemaining days. Ensure funds are allocated!",
     );
   }
@@ -68,7 +68,7 @@ class NotificationService {
   Future<void> showWishlistCooldownExpired(String itemName) async {
     await showNotification(
       id: 1003,
-      title: "Wishlist Cooldown Expired 🎉",
+      title: "Icebox item ready",
       body: "Your cooling timer for '$itemName' has finished. Still want to buy it?",
     );
   }
