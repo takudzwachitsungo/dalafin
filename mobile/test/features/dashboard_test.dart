@@ -101,8 +101,10 @@ void main() {
     final h = await setup(tester);
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}), size: const Size(412, 900));
     final card = tester.getRect(find.byType(HeroCard));
-    expect(card.height, greaterThanOrEqualTo(170));
-    expect(card.width, greaterThanOrEqualTo(412 - 2 * 16), reason: 'nearly edge to edge');
+    expect(card.height, greaterThanOrEqualTo(200));
+    expect(card.width, greaterThanOrEqualTo(412 - 2 * 12), reason: 'nearly edge to edge');
+    final number = tester.widget<Text>(find.descendant(of: find.byKey(const Key('hero_left')), matching: find.byType(Text)));
+    expect(number.style?.fontSize, 46);
   });
 
   testWidgets('recent_scrolls_under_fixed_top', (tester) async {

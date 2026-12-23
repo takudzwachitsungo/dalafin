@@ -104,7 +104,7 @@ class TodayDashboardScreen extends ConsumerWidget {
           ]
         : [for (final t in recent) _row(context, t, wallets, now)];
     Future<void> refresh() async => ref.read(dataVersionProvider.notifier).state++;
-    const side = 16.0;
+    const side = 12.0;
 
     return Scaffold(
       backgroundColor: DT.bg,
@@ -304,16 +304,16 @@ class _BudgetHero extends StatelessWidget {
     final over = left < 0;
     final ink = TextStyle(fontSize: 11.5, color: DT.onLime, fontWeight: FontWeight.w600);
     return HeroCard(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+      padding: const EdgeInsets.fromLTRB(24, 26, 24, 28),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(over ? 'Over today\'s budget' : 'Safe to spend today',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime)),
-        const SizedBox(height: 10),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: DT.onLime)),
+        const SizedBox(height: 12),
         KeyedSubtree(
           key: const Key('hero_left'),
-          child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime, fontSize: 38)),
+          child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 40),
         Row(children: [
           Flexible(
             child: over

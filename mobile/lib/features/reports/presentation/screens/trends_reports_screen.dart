@@ -74,7 +74,7 @@ class TrendsReportsScreen extends ConsumerWidget {
         child: data == null
             ? Center(child: CircularProgressIndicator(color: DT.limeInk))
             : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 children: [
                   Row(children: [
                     Expanded(child: Text('Budget', style: DT.title)),
@@ -87,17 +87,18 @@ class TrendsReportsScreen extends ConsumerWidget {
                               MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LogSpendScreen())),
                     ),
                   ]),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   SegmentedPills(
                     keyPrefix: 'period',
                     options: const ['Week', 'Month', 'Year'],
                     selected: period.index,
                     onChanged: (i) => ref.read(reportPeriodProvider.notifier).state = ReportPeriod.values[i],
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 28),
                   Center(child: _ring(data)),
-                  const SizedBox(height: 24),
-                  for (final c in data.categories)
+                  const SizedBox(height: 28),
+                  // Like the reference: only categories with spending (or a limit to watch).
+                  for (final c in data.categories.where((c) => c.spentCents > 0 || c.limitCents != null))
                     CategoryBar(
                       category: c.category,
                       spentCents: c.spentCents,
@@ -105,11 +106,7 @@ class TrendsReportsScreen extends ConsumerWidget {
                       maxCents: data.categories.first.spentCents,
                       onTap: period == ReportPeriod.month ? () => _editLimit(context, ref, c) : null,
                     ),
-                  if (period == ReportPeriod.month)
-                    Padding(
-                      padding: EdgeInsets.only(top: 8, left: 4),
-                      child: Text('Tap a category to set a monthly limit.', style: DT.caption),
-                    ),
+                  if (period == ReportPeriod.month) _setLimitRow(context, ref, data),
                   const SizedBox(height: 24),
                   const SectionHeader('Last 7 days'),
                   _winsCard(data.wins),
@@ -138,8 +135,8 @@ class TrendsReportsScreen extends ConsumerWidget {
     final percent = budget <= 0 ? 0 : (spent * 100 / budget).round();
     final onTrack = spent <= budget;
     return BudgetRing(
-      size: 220,
-      stroke: 22,
+      size: 200,
+      stroke: 18,
       budgetCents: data.budgetSoFarCents,
       segments: [for (final c in data.categories) (DT.categoryColor(c.category), c.spentCents)],
       center: spent == 0
@@ -151,7 +148,7 @@ class TrendsReportsScreen extends ConsumerWidget {
           : Column(mainAxisSize: MainAxisSize.min, children: [
               Text('Spent of ${formatCents(budget)}', style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
-              KeyedSubtree(key: const Key('ring_total'), child: MoneyText(spent, style: DT.hero.copyWith(fontSize: 32))),
+              KeyedSubtree(key: const Key('ring_total'), child: MoneyText(spent, style: DT.hero.copyWith(fontSize: 30))),
               const SizedBox(height: 8),
               DChip('$percent% · ${onTrack ? 'on track' : 'over'}', color: onTrack ? DT.limeInk : DT.danger),
             ]),
@@ -179,6 +176,59 @@ class TrendsReportsScreen extends ConsumerWidget {
           _Stat(label: 'Saved', value: formatCents(w.savedCents)),
         ]),
       ]),
+    );
+  }
+
+  /// "Set a limit" for a category that has no spending yet; tapping a listed category edits its limit.
+  Widget _setLimitRow(BuildContext context, WidgetRef ref, ReportData data) {
+    final free = [for (final c in data.categories) if (c.limitCents == null) c];
+    if (free.isEmpty) return const SizedBox.shrink();
+    return InkWell(
+      key: const Key('add_category_limit'),
+      borderRadius: BorderRadius.circular(DT.rSmall),
+      onTap: () async {
+        final picked = await showFormSheet<String>(
+          context,
+          FormSheet(
+            title: 'Set a monthly limit',
+            icon: Iconsax.chart_21_copy,
+            submitLabel: 'Cancel',
+            onSubmit: () => Navigator.pop(context),
+            children: [
+              Text('Pick a category. Tap any listed category later to change its limit.', style: DT.caption),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final c in free)
+                  Builder(
+                    builder: (sheet) => SelectPill(
+                      key: Key('limitcat_${c.category}'),
+                      label: c.category,
+                      icon: DT.categoryIcon(c.category),
+                      color: DT.categoryColor(c.category),
+                      selected: false,
+                      onTap: () => Navigator.pop(sheet, c.category),
+                    ),
+                  ),
+              ]),
+            ],
+          ),
+        );
+        if (picked == null || !context.mounted) return;
+        await _editLimit(context, ref, free.firstWhere((c) => c.category == picked));
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: DT.surfaceHigh, borderRadius: BorderRadius.circular(10)),
+            child: Icon(Iconsax.add_copy, size: 18, color: DT.text2),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text('Set a limit for a category', style: DT.label.copyWith(color: DT.text2))),
+          Icon(Iconsax.arrow_right_3_copy, size: 16, color: DT.text3),
+        ]),
+      ),
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/core/ui/kit.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/domain/models.dart';
@@ -40,6 +41,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(await TransactionRepository(h.db).getCategoryLimits(), {'Shopping': 2000});
     expect(find.text(r'$70.00 / $20.00'), findsOneWidget);
+  });
+
+  testWidgets('only_spent_or_limited_categories_listed', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    expect(find.byType(CategoryBar), findsNWidgets(2), reason: 'Shopping and Food & Dining, like the reference');
+    expect(find.widgetWithText(CategoryBar, 'Transport'), findsNothing);
+  });
+
+  testWidgets('limit_for_unspent_category', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    await tester.ensureVisible(find.byKey(const Key('add_category_limit')));
+    await tester.tap(find.byKey(const Key('add_category_limit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('limitcat_Transport')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('limit_field')), '15');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await TransactionRepository(h.db).getCategoryLimits(), {'Transport': 1500});
+    expect(find.widgetWithText(CategoryBar, 'Transport'), findsOneWidget);
+  });
+
+  testWidgets('ring_is_reference_size', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    expect(tester.getSize(find.byType(BudgetRing)), const Size(200, 200));
   });
 
   testWidgets('week_toggle_changes_totals', (tester) async {

@@ -236,10 +236,10 @@ class SegmentedPills extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(4),
+        // Borderless track with a raised selected segment, as in the reference.
         decoration: BoxDecoration(
-          color: DT.surface,
-          borderRadius: BorderRadius.circular(DT.rSmall),
-          border: Border.all(color: DT.stroke),
+          color: DT.isDark ? DT.surface : DT.surfaceHigh,
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(children: [
           for (var i = 0; i < options.length; i++)
@@ -250,16 +250,20 @@ class SegmentedPills extends StatelessWidget {
                 onTap: () => onChanged(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
-                    color: i == selected ? DT.surfaceHigh : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
+                    color: i == selected ? (DT.isDark ? DT.surfaceHigh : DT.surface) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                    boxShadow: i == selected && !DT.isDark
+                        ? const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))]
+                        : null,
                   ),
                   alignment: Alignment.center,
                   child: Text(options[i],
                       style: DT.caption.copyWith(
+                          fontSize: 13,
                           color: i == selected ? DT.text : DT.text2,
-                          fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500)),
+                          fontWeight: i == selected ? FontWeight.w600 : FontWeight.w500)),
                 ),
               ),
             ),
@@ -581,9 +585,14 @@ class CategoryBar extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(children: [
-          IconTile(icon: DT.categoryIcon(category), color: color, size: 38),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(10)),
+            child: Icon(DT.categoryIcon(category), color: color, size: 18),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -594,14 +603,14 @@ class CategoryBar extends StatelessWidget {
                   limitCents == null
                       ? formatCents(spentCents)
                       : '${formatCents(spentCents)} / ${formatCents(limitCents!)}',
-                  style: DT.bodyStrong.copyWith(fontSize: 13, color: over ? DT.danger : DT.text),
+                  style: DT.bodyStrong.copyWith(color: over ? DT.coral : DT.text),
                 ),
               ]),
-              const SizedBox(height: 8),
+              const SizedBox(height: 9),
               ClipRRect(
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(4),
                 child: SizedBox(
-                  height: 6,
+                  height: 7,
                   child: Stack(children: [
                     Positioned.fill(child: ColoredBox(color: DT.surfaceHigh)),
                     FractionallySizedBox(
@@ -609,7 +618,7 @@ class CategoryBar extends StatelessWidget {
                       child: DecoratedBox(
                         key: const Key('category_bar_fill'),
                         decoration:
-                            BoxDecoration(color: over ? DT.danger : color, borderRadius: BorderRadius.circular(3)),
+                            BoxDecoration(color: over ? DT.danger : color, borderRadius: BorderRadius.circular(4)),
                         child: const SizedBox.expand(),
                       ),
                     ),
