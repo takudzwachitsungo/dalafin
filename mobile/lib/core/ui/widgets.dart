@@ -346,6 +346,19 @@ class GhostButton extends StatelessWidget {
       );
 }
 
+/// Small label that sits above a form field or a group of choices.
+class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 7),
+        child: Text(text, style: DT.caption.copyWith(fontWeight: FontWeight.w500, color: DT.text2)),
+      );
+}
+
+/// Text field: label above, soft filled box, lime outline while typing.
 class DTextField extends StatelessWidget {
   const DTextField({
     super.key,
@@ -368,33 +381,149 @@ class DTextField extends StatelessWidget {
   final bool autofocus;
 
   @override
-  Widget build(BuildContext context) => TextField(
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      FieldLabel(label),
+      TextField(
         controller: controller,
         onChanged: onChanged,
         keyboardType: keyboardType,
         maxLines: maxLines,
         autofocus: autofocus,
-        style: DT.body.copyWith(fontSize: 15),
+        style: DT.body.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
         cursorColor: DT.limeInk,
+        textCapitalization: keyboardType == null ? TextCapitalization.sentences : TextCapitalization.none,
         decoration: InputDecoration(
-          labelText: label,
+          isDense: true,
           hintText: hint,
           prefixText: prefix,
-          prefixStyle: DT.body.copyWith(color: DT.text2),
-          labelStyle: DT.caption,
-          floatingLabelStyle: DT.caption.copyWith(color: DT.limeInk),
-          hintStyle: DT.body.copyWith(color: DT.text3),
+          prefixStyle: DT.body.copyWith(fontSize: 15, color: DT.text2),
+          hintStyle: DT.body.copyWith(fontSize: 15, color: DT.text3),
           filled: true,
           fillColor: DT.surfaceHigh,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(DT.rSmall), borderSide: BorderSide.none),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(DT.rSmall),
-            borderSide: BorderSide(color: DT.limeInk, width: 1.2),
-          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
+          enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
+          focusedBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: DT.limeInk, width: 1.5)),
         ),
-      );
+      ),
+    ]);
+  }
 }
+
+/// One-of-many choice shown as chips (replaces dropdowns). Chip keys are `<keyPrefix>_<value key>`.
+class ChoiceChips<T> extends StatelessWidget {
+  const ChoiceChips({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    required this.keyPrefix,
+  });
+  final String label;
+
+  /// (value, chip text, key suffix).
+  final List<(T, String, String)> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FieldLabel(label),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (value, text, k) in options)
+            SelectPill(
+              key: Key('${keyPrefix}_$k'),
+              label: text,
+              selected: value == selected,
+              onTap: () => onChanged(value),
+            ),
+        ]),
+      ]);
+}
+
+/// Bottom-sheet form: handle, title, scrolling fields and a Save button that stays
+/// above the keyboard. Show it with [showFormSheet].
+class FormSheet extends StatelessWidget {
+  const FormSheet({
+    super.key,
+    required this.title,
+    required this.children,
+    required this.submitLabel,
+    required this.onSubmit,
+    this.submitKey,
+    this.icon,
+    this.iconColor,
+  });
+  final String title;
+  final IconData? icon;
+  final Color? iconColor;
+  final List<Widget> children;
+  final String submitLabel;
+  final Key? submitKey;
+  final VoidCallback? onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+                width: 40, height: 4, decoration: BoxDecoration(color: DT.stroke, borderRadius: BorderRadius.circular(2))),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+            child: Row(children: [
+              if (icon != null) ...[
+                IconTile(icon: icon!, color: iconColor ?? DT.limeInk, size: 40),
+                const SizedBox(width: 12),
+              ],
+              Expanded(child: Text(title, style: DT.title.copyWith(fontSize: 20), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: Icon(Iconsax.close_circle_copy, color: DT.text3, size: 22),
+              ),
+            ]),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 16),
+                  children[i],
+                ],
+              ]),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: PrimaryButton(buttonKey: submitKey, label: submitLabel, onPressed: onSubmit),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Shows a [FormSheet] (or any sheet with its own handle) from the bottom.
+Future<T?> showFormSheet<T>(BuildContext context, Widget sheet) => showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: DT.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(DT.rHero))),
+      builder: (_) => sheet,
+    );
 
 /// Dark rounded bottom sheet with a grab handle; scrolls above the keyboard.
 Future<T?> showDSheet<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(

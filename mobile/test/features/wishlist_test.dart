@@ -26,7 +26,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('wl_name')), 'Headphones');
     await tester.enterText(find.byKey(const Key('wl_price')), '65');
     await tester.pump();
-    await tester.tap(find.text('Put on Ice'));
+    await tester.tap(find.byKey(const Key('wl_save')));
     await tester.pumpAndSettle();
     final items = await WishlistRepository(h.db).list();
     expect(items.single.cooldownDays, 30);

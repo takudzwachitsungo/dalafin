@@ -183,10 +183,7 @@ class TrendsReportsScreen extends ConsumerWidget {
   }
 
   Future<void> _editLimit(BuildContext context, WidgetRef ref, CategoryProgress progress) async {
-    final cents = await showDialog<int>(
-      context: context,
-      builder: (_) => _LimitDialog(category: progress.category, current: progress.limitCents),
-    );
+    final cents = await showFormSheet<int>(context, _LimitDialog(category: progress.category, current: progress.limitCents));
     if (cents == null) return;
     await ref.read(transactionRepositoryProvider).setCategoryLimit(progress.category, cents);
     ref.read(dataVersionProvider.notifier).state++;
@@ -216,41 +213,24 @@ class _LimitDialogState extends State<_LimitDialog> {
   Widget build(BuildContext context) {
     final text = _field.text.trim();
     final cents = text.isEmpty ? 0 : parseToCents(text);
-    return Dialog(
-      backgroundColor: DT.surfaceHigh,
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          IconTile(icon: DT.categoryIcon(widget.category), color: DT.categoryColor(widget.category), size: 44),
-          const SizedBox(height: 12),
-          Text('${widget.category} limit', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
-          const SizedBox(height: 4),
-          Text('Monthly. Leave empty to remove.', style: DT.caption),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('limit_field'),
-            controller: _field,
-            autofocus: true,
-            onChanged: (_) => setState(() {}),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: DT.cardNumber.copyWith(fontSize: 22),
-            cursorColor: DT.limeInk,
-            decoration: InputDecoration(
-              prefixText: r'$ ',
-              prefixStyle: DT.cardNumber.copyWith(fontSize: 22, color: DT.text2),
-              filled: true,
-              fillColor: DT.surface,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(DT.rSmall), borderSide: BorderSide.none),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(children: [
-            Expanded(child: GhostButton(label: 'Cancel', color: DT.text2, onPressed: () => Navigator.pop(context))),
-            const SizedBox(width: 10),
-            Expanded(child: PrimaryButton(label: 'Save', onPressed: cents == null ? null : () => Navigator.pop(context, cents))),
-          ]),
-        ]),
-      ),
+    return FormSheet(
+      title: '${widget.category} limit',
+      icon: DT.categoryIcon(widget.category),
+      iconColor: DT.categoryColor(widget.category),
+      submitLabel: 'Save',
+      onSubmit: cents == null ? null : () => Navigator.pop(context, cents),
+      children: [
+        DTextField(
+          key: const Key('limit_field'),
+          controller: _field,
+          autofocus: true,
+          label: 'Monthly limit · leave empty to remove',
+          hint: '0.00',
+          prefix: r'$ ',
+          onChanged: (_) => setState(() {}),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+      ],
     );
   }
 }

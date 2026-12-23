@@ -4,6 +4,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/data/wishlist_repository.dart';
+import 'package:dalafin/core/ui/kit.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/features/dashboard/presentation/screens/today_dashboard_screen.dart';
 import 'package:dalafin/features/wishlist/presentation/screens/wishlist_screen.dart';
@@ -94,6 +95,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.byKey(const Key('insight_list')), findsOneWidget);
+  });
+
+  testWidgets('hero_card_is_roomy', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}), size: const Size(412, 900));
+    final card = tester.getRect(find.byType(HeroCard));
+    expect(card.height, greaterThanOrEqualTo(170));
+    expect(card.width, greaterThanOrEqualTo(412 - 2 * 16), reason: 'nearly edge to edge');
+  });
+
+  testWidgets('recent_scrolls_under_fixed_top', (tester) async {
+    final h = await setup(tester);
+    final repo = TransactionRepository(h.db);
+    for (var i = 0; i < 15; i++) {
+      await repo.add(testTxn('t$i', TxnType.expense, 'cash', amount: 100 + i, at: DateTime(2026, 11, 10, 11, 59 - i)));
+    }
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}), size: const Size(412, 900));
+    final heroBefore = tester.getRect(find.byType(HeroCard));
+    expect(find.byKey(const Key('recent_list')), findsOneWidget);
+    await tester.drag(find.byKey(const Key('recent_list')), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(HeroCard)), heroBefore, reason: 'the top stays put');
+    expect(find.text(r'−$1.14'), findsOneWidget, reason: 'the 15th item scrolled into view');
   });
 
   testWidgets('home_has_no_noise_chips', (tester) async {

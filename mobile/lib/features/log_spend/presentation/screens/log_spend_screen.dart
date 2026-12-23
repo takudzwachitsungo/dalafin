@@ -456,12 +456,16 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
             cursorColor: DT.amber,
             decoration: InputDecoration(
               hintText: 'Why do you really need this right now?',
-              hintStyle: DT.body.copyWith(color: DT.text3),
+              hintStyle: DT.body.copyWith(fontSize: 15, color: DT.text3),
               filled: true,
               fillColor: DT.surface,
+              contentPadding: const EdgeInsets.all(16),
               counterText: '$length/$minJustificationChars',
               counterStyle: DT.caption.copyWith(color: length >= minJustificationChars ? DT.limeInk : DT.text3),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(DT.rSmall), borderSide: BorderSide.none),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: DT.amber, width: 1.5)),
             ),
           ),
           const SizedBox(height: 16),

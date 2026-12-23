@@ -36,7 +36,7 @@ class WishlistScreen extends ConsumerWidget {
                 key: const Key('add_wishlist'),
                 icon: Iconsax.add_copy,
                 tooltip: 'Put something on ice',
-                onPressed: () => showDialog<void>(context: context, builder: (_) => const _AddWishlistDialog()),
+                onPressed: () => showFormSheet<void>(context, const _AddWishlistDialog()),
               ),
             ]),
             const SizedBox(height: 20),
@@ -190,49 +190,52 @@ class _AddWishlistDialogState extends ConsumerState<_AddWishlistDialog> {
   Widget build(BuildContext context) {
     final price = parseToCents(_price.text.trim()) ?? 0;
     final valid = _name.text.trim().isNotEmpty && price > 0;
-    return AlertDialog(
-      title: Text('Put it on ice', style: TextStyle(color: DT.text, fontWeight: FontWeight.w700)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DTextField(key: const Key('wl_name'), controller: _name, label: 'What is it?', hint: 'Shoes, headphones…',
-              onChanged: (_) => setState(() {})),
-          const SizedBox(height: 12),
-          DTextField(
-            key: const Key('wl_price'),
-            controller: _price,
-            label: 'Price',
-            prefix: r'$ ',
-            onChanged: (_) => setState(() {}),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          ),
-          if (price > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text('Cooldown: ${cooldownDaysFor(price)} days',
-                  style: DT.caption.copyWith(color: DT.sky)),
-            ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text('Cancel', style: TextStyle(color: DT.text2))),
-        ElevatedButton(
-          onPressed: valid
-              ? () async {
-                  await ref.read(wishlistRepositoryProvider).add(WishlistItem(
-                        id: const Uuid().v4(),
-                        name: _name.text.trim(),
-                        priceCents: price,
-                        cooldownDays: cooldownDaysFor(price),
-                        addedAt: ref.read(clockProvider)(),
-                      ));
-                  ref.read(dataVersionProvider.notifier).state++;
-                  if (context.mounted) Navigator.pop(context);
-                }
-              : null,
-          style: ElevatedButton.styleFrom(backgroundColor: DT.lime, foregroundColor: DT.onLime, shape: const StadiumBorder()),
-          child: const Text('Put on Ice', style: TextStyle(fontWeight: FontWeight.w700)),
+    return FormSheet(
+      title: 'Put it on ice',
+      icon: Iconsax.cloud_snow_copy,
+      iconColor: DT.sky,
+      submitLabel: 'Put on ice',
+      submitKey: const Key('wl_save'),
+      onSubmit: valid
+          ? () async {
+              await ref.read(wishlistRepositoryProvider).add(WishlistItem(
+                    id: const Uuid().v4(),
+                    name: _name.text.trim(),
+                    priceCents: price,
+                    cooldownDays: cooldownDaysFor(price),
+                    addedAt: ref.read(clockProvider)(),
+                  ));
+              ref.read(dataVersionProvider.notifier).state++;
+              if (context.mounted) Navigator.pop(context);
+            }
+          : null,
+      children: [
+        DTextField(
+            key: const Key('wl_name'),
+            controller: _name,
+            label: 'What is it?',
+            hint: 'Shoes, headphones…',
+            onChanged: (_) => setState(() {})),
+        DTextField(
+          key: const Key('wl_price'),
+          controller: _price,
+          label: 'Price',
+          hint: '0.00',
+          prefix: r'$ ',
+          onChanged: (_) => setState(() {}),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
+        Row(children: [
+          Icon(Iconsax.timer_1_copy, size: 16, color: DT.sky),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+                price > 0
+                    ? 'Cooldown: ${cooldownDaysFor(price)} days before you can buy it'
+                    : 'The pricier it is, the longer it waits.',
+                style: DT.caption.copyWith(color: price > 0 ? DT.sky : DT.text2)),
+          ),
+        ]),
       ],
     );
   }

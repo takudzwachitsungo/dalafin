@@ -20,7 +20,7 @@ class WalletsScreen extends ConsumerWidget {
     final zig = accounts.where((a) => a.account.currency == 'ZWG').toList();
     final usdTotal = usd.fold<int>(0, (sum, a) => sum + a.balanceCents);
     final zigTotal = zig.fold<int>(0, (sum, a) => sum + a.balanceCents);
-    void addWallet() => showDialog<void>(context: context, builder: (_) => const _AddWalletDialog());
+    void addWallet() => showFormSheet<void>(context, const _AddWalletDialog());
 
     return Scaffold(
       backgroundColor: DT.bg,
@@ -204,84 +204,68 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
     final opening =
         _opening.text.trim().isEmpty ? 0 : parseToCents(_opening.text.trim());
     final valid = _name.text.trim().isNotEmpty && opening != null;
-    return AlertDialog(
-      title: Text('Add wallet', style: TextStyle(fontWeight: FontWeight.w700, color: DT.text)),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DTextField(controller: _name, label: 'Name', onChanged: (_) => setState(() {})),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: _type,
-              decoration: const InputDecoration(labelText: 'Type'),
-              items: const [
-                DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                DropdownMenuItem(
-                    value: 'mobile_money', child: Text('Mobile money')),
-                DropdownMenuItem(value: 'bank', child: Text('Bank / card')),
-              ],
-              onChanged: (v) => setState(() => _type = v ?? 'cash'),
-            ),
-            DropdownButtonFormField<TariffType>(
-              initialValue: _tariff,
-              decoration: const InputDecoration(labelText: 'Fees'),
-              items: const [
-                DropdownMenuItem(
-                    value: TariffType.none, child: Text('No fees')),
-                DropdownMenuItem(
-                    value: TariffType.ecocashUsd,
-                    child: Text('EcoCash USD tariff')),
-                DropdownMenuItem(
-                    value: TariffType.ecocashZig,
-                    child: Text('EcoCash ZiG (2.5%)')),
-                DropdownMenuItem(
-                    value: TariffType.imtt2Percent, child: Text('2% IMTT')),
-              ],
-              onChanged: (v) => setState(() => _tariff = v ?? TariffType.none),
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: _currency,
-              decoration: const InputDecoration(labelText: 'Currency'),
-              items: const [
-                DropdownMenuItem(value: 'USD', child: Text('USD')),
-                DropdownMenuItem(value: 'ZWG', child: Text('ZiG')),
-              ],
-              onChanged: (v) => setState(() => _currency = v ?? 'USD'),
-            ),
-            const SizedBox(height: 10),
-            DTextField(
-              controller: _opening,
-              label: 'Balance now',
-              prefix: r'$ ',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              onChanged: (_) => setState(() {}),
-            ),
-          ],
+    return FormSheet(
+      title: 'Add wallet',
+      icon: Iconsax.wallet_2_copy,
+      submitLabel: 'Add wallet',
+      submitKey: const Key('wallet_save'),
+      onSubmit: valid
+          ? () async {
+              await ref.read(accountRepositoryProvider).create(Account(
+                    id: const Uuid().v4(),
+                    name: _name.text.trim(),
+                    accountType: _type,
+                    currency: _currency,
+                    openingBalanceCents: opening,
+                    tariff: _tariff,
+                    createdAt: ref.read(clockProvider)(),
+                  ));
+              ref.read(dataVersionProvider.notifier).state++;
+              if (context.mounted) Navigator.pop(context);
+            }
+          : null,
+      children: [
+        DTextField(
+          key: const Key('wallet_name'),
+          controller: _name,
+          label: 'Name',
+          hint: 'Cash, EcoCash, CBZ…',
+          onChanged: (_) => setState(() {}),
         ),
-      ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: TextStyle(color: DT.text2))),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: DT.lime, foregroundColor: DT.onLime, shape: const StadiumBorder()),
-          onPressed: valid
-              ? () async {
-                  await ref.read(accountRepositoryProvider).create(Account(
-                        id: const Uuid().v4(),
-                        name: _name.text.trim(),
-                        accountType: _type,
-                        currency: _currency,
-                        openingBalanceCents: opening,
-                        tariff: _tariff,
-                        createdAt: ref.read(clockProvider)(),
-                      ));
-                  ref.read(dataVersionProvider.notifier).state++;
-                  if (context.mounted) Navigator.pop(context);
-                }
-              : null,
-          child: const Text('Add'),
+        ChoiceChips<String>(
+          label: 'Type',
+          keyPrefix: 'wtype',
+          options: const [('cash', 'Cash', 'cash'), ('mobile_money', 'Mobile money', 'mobile_money'), ('bank', 'Bank / card', 'bank')],
+          selected: _type,
+          onChanged: (v) => setState(() => _type = v),
+        ),
+        ChoiceChips<String>(
+          label: 'Currency',
+          keyPrefix: 'wcur',
+          options: const [('USD', 'USD', 'usd'), ('ZWG', 'ZiG', 'zwg')],
+          selected: _currency,
+          onChanged: (v) => setState(() => _currency = v),
+        ),
+        ChoiceChips<TariffType>(
+          label: 'Fees when sending',
+          keyPrefix: 'wfee',
+          options: const [
+            (TariffType.none, 'No fees', 'none'),
+            (TariffType.ecocashUsd, 'EcoCash USD', 'ecocashUsd'),
+            (TariffType.ecocashZig, 'EcoCash ZiG 2.5%', 'ecocashZig'),
+            (TariffType.imtt2Percent, 'IMTT 2%', 'imtt2Percent'),
+          ],
+          selected: _tariff,
+          onChanged: (v) => setState(() => _tariff = v),
+        ),
+        DTextField(
+          key: const Key('wallet_opening'),
+          controller: _opening,
+          label: 'Balance now',
+          hint: '0.00',
+          prefix: _currency == 'ZWG' ? 'ZiG ' : r'$ ',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
         ),
       ],
     );

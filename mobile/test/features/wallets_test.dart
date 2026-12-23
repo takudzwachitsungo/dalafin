@@ -137,8 +137,43 @@ void main() {
     expect(find.byType(RoundIconButton), findsOneWidget, reason: 'one + in the header, like Budget');
     await tester.tap(find.byKey(const Key('add_wallet')));
     await tester.pumpAndSettle();
-    expect(find.text('Add wallet'), findsWidgets);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(FormSheet), findsOneWidget, reason: 'a bottom sheet like Income/Transfer, not a pop-up');
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing, reason: 'choices are chips');
+  });
+
+  testWidgets('add_wallet_sheet_creates_wallet', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const WalletsScreen());
+    await tester.tap(find.byKey(const Key('add_wallet')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('wallet_name')), 'EcoCash ZiG');
+    await tester.tap(find.byKey(const Key('wtype_mobile_money')));
+    await tester.tap(find.byKey(const Key('wcur_zwg')));
+    await tester.tap(find.byKey(const Key('wfee_ecocashZig')));
+    await tester.enterText(find.byKey(const Key('wallet_opening')), '12.50');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('wallet_save')));
+    await tester.pumpAndSettle();
+    final added = (await AccountRepository(h.db).listWithBalances()).where((a) => a.account.name == 'EcoCash ZiG').single;
+    expect(added.account.accountType, 'mobile_money');
+    expect(added.account.currency, 'ZWG');
+    expect(added.account.tariff, TariffType.ecocashZig);
+    expect(added.balanceCents, 1250);
+    expect(find.byType(FormSheet), findsNothing);
+  });
+
+  testWidgets('form_save_stays_above_keyboard', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const WalletsScreen(), size: const Size(360, 640));
+    await tester.tap(find.byKey(const Key('add_wallet')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 1.5);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    final save = tester.getRect(find.byKey(const Key('wallet_save')));
+    expect(save.bottom, lessThanOrEqualTo(640 - 300), reason: 'Save is never hidden behind the keyboard');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('long_wallet_name_no_overflow', (tester) async {

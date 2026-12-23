@@ -52,7 +52,7 @@ final recentTxnsProvider = FutureProvider<List<Txn>>((ref) async {
   final txns = await ref
       .watch(transactionRepositoryProvider)
       .inRange(DateTime(now.year, now.month, now.day - 30), DateTime(now.year, now.month, now.day + 1));
-  return txns.take(5).toList();
+  return txns.take(30).toList();
 });
 
 class TodayDashboardScreen extends ConsumerWidget {
@@ -78,43 +78,74 @@ class TodayDashboardScreen extends ConsumerWidget {
       nowTime: now,
     )['warningMessage'] as String?;
 
+    final top = <Widget>[
+      _header(context, now, ref.watch(userNameProvider), ref.watch(insightsProvider).valueOrNull?.length ?? 0),
+      const SizedBox(height: 22),
+      _BudgetHero(budget: budget),
+      if (warning != null) ...[const SizedBox(height: 12), _PaceWarning(warning)],
+      const SizedBox(height: 24),
+      _quickActions(context, ref),
+      const SizedBox(height: 24),
+      _spendingCard(week, now),
+      const SizedBox(height: 24),
+      SectionHeader(
+        'Recent',
+        action: 'See all',
+        actionKey: const Key('see_all_history'),
+        onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
+      ),
+    ];
+    final rows = recent.isEmpty
+        ? <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('Nothing logged yet. Tap Spend to log your first expense.', style: DT.caption),
+            ),
+          ]
+        : [for (final t in recent) _row(context, t, wallets, now)];
+    Future<void> refresh() async => ref.read(dataVersionProvider.notifier).state++;
+    const side = 16.0;
+
     return Scaffold(
       backgroundColor: DT.bg,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          color: DT.limeInk,
-          backgroundColor: DT.surface,
-          onRefresh: () async => ref.read(dataVersionProvider.notifier).state++,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-            children: [
-              _header(context, now, ref.watch(userNameProvider), ref.watch(insightsProvider).valueOrNull?.length ?? 0),
-              const SizedBox(height: 18),
-              _BudgetHero(budget: budget),
-              if (warning != null) ...[const SizedBox(height: 12), _PaceWarning(warning)],
-              const SizedBox(height: 20),
-              _quickActions(context, ref),
-              const SizedBox(height: 20),
-              _spendingCard(week, now),
-              const SizedBox(height: 22),
-              SectionHeader(
-                'Recent',
-                action: 'See all',
-                actionKey: const Key('see_all_history'),
-                onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
+        child: LayoutBuilder(builder: (context, box) {
+          // Tall enough: the top stays put and only Recent scrolls, like the reference.
+          // Short screens or big text: the whole page scrolls so nothing gets squeezed.
+          final roomy = box.maxHeight >= 720 && MediaQuery.textScalerOf(context).scale(10) <= 11.5;
+          if (!roomy) {
+            return RefreshIndicator(
+              color: DT.limeInk,
+              backgroundColor: DT.surface,
+              onRefresh: refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(side, 10, side, 28),
+                children: [...top, ...rows],
               ),
-              if (recent.isEmpty)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('Nothing logged yet. Tap Spend to log your first expense.', style: DT.caption),
-                )
-              else
-                for (final t in recent) _row(context, t, wallets, now),
-            ],
-          ),
-        ),
+            );
+          }
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(side, 10, side, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: top),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                color: DT.limeInk,
+                backgroundColor: DT.surface,
+                onRefresh: refresh,
+                child: ListView(
+                  key: const Key('recent_list'),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(side, 0, side, 20),
+                  children: rows,
+                ),
+              ),
+            ),
+          ]);
+        }),
       ),
     );
   }
@@ -273,16 +304,16 @@ class _BudgetHero extends StatelessWidget {
     final over = left < 0;
     final ink = TextStyle(fontSize: 11.5, color: DT.onLime, fontWeight: FontWeight.w600);
     return HeroCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(over ? 'Over today\'s budget' : 'Safe to spend today',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: DT.onLime)),
-        const SizedBox(height: 6),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime)),
+        const SizedBox(height: 10),
         KeyedSubtree(
           key: const Key('hero_left'),
-          child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime)),
+          child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime, fontSize: 38)),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 32),
         Row(children: [
           Flexible(
             child: over
