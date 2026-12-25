@@ -28,7 +28,7 @@ class WelcomeScreen extends ConsumerWidget {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(DT.gutter + 4, top + 14, DT.gutter, 28),
                     child: Column(children: [
-                      const Row(children: [_Mark(), SizedBox(width: 10), _Wordmark(), Spacer(), _ServerButton()]),
+                      const Row(children: [_Wordmark(), Spacer(), _ServerButton()]),
                       const SizedBox(height: 28),
                       SizedBox(height: (box.maxHeight * 0.38).clamp(220.0, 340.0), child: const _Illustration()),
                     ]),
