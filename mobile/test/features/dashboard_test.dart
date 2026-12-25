@@ -28,8 +28,19 @@ void main() {
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
     expect(find.textContaining(r'$20.00'), findsWidgets, reason: r'$15 limit + $5 rollover');
     expect(find.byKey(const Key('rollover_badge')), findsOneWidget);
-    expect(find.textContaining(r'+$5.00'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('rollover_badge'))).data,
+        r'Includes $5.00 carried over from earlier days');
     expect(find.text('1 day streak'), findsOneWidget);
+  });
+
+  testWidgets('hero_has_no_unexplained_arrows', (tester) async {
+    final h = await setup(tester);
+    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 11, 9, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    final hero = find.ancestor(of: find.byKey(const Key('hero_left')), matching: find.byType(HeroCard));
+    final arrows = find.descendant(
+        of: hero, matching: find.byWidgetPredicate((w) => w is Icon && w.icon == Iconsax.arrow_up_3_copy));
+    expect(arrows, findsNothing);
   });
 
   testWidgets('no_rollover_badge_when_zero', (tester) async {
@@ -116,7 +127,7 @@ void main() {
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}), size: const Size(412, 900));
     final heroBefore = tester.getRect(find.byType(HeroCard));
     expect(find.byKey(const Key('recent_list')), findsOneWidget);
-    await tester.drag(find.byKey(const Key('recent_list')), const Offset(0, -600));
+    await tester.drag(find.byKey(const Key('recent_list')), const Offset(0, -1500));
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byType(HeroCard)), heroBefore, reason: 'the top stays put');
     expect(find.text(r'−$1.14'), findsOneWidget, reason: 'the 15th item scrolled into view');

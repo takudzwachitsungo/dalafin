@@ -6,17 +6,16 @@ import 'package:dalafin/features/settings/settings_screen.dart';
 import '../helpers/test_app.dart';
 
 void main() {
-  testWidgets('profile_saves_name', (tester) async {
+  testWidgets('profile_shows_account_name_without_editing', (tester) async {
     final h = await TestHarness.create(tester);
+    await h.prefs.setString('user_name', 'Tendai');
     await h.prefsSave(tester);
     await h.pumpScreen(tester, const SettingsScreen());
     expect(find.text('Profile'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('profile_name')), '  Tendai ');
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('profile_name_save')));
-    await tester.pumpAndSettle();
-    expect(h.prefs.getString('user_name'), 'Tendai');
+    expect(find.text('Tendai'), findsOneWidget);
+    expect(find.text('tk@example.com'), findsOneWidget);
     expect(find.text('T'), findsOneWidget, reason: 'initial in the avatar');
+    expect(find.byKey(const Key('profile_name')), findsNothing, reason: 'the name comes from sign up');
   });
 
   test('theme_uses_bundled_inter', () {

@@ -313,7 +313,18 @@ class _BudgetHero extends StatelessWidget {
           key: const Key('hero_left'),
           child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
         ),
-        const SizedBox(height: 40),
+        if (!over && budget.rolloverCents > 0) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Includes ${formatCents(budget.rolloverCents)} carried over from earlier days',
+            key: const Key('rollover_badge'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.75)),
+          ),
+          const SizedBox(height: 30),
+        ] else
+          const SizedBox(height: 40),
         Row(children: [
           Flexible(
             child: over
@@ -325,16 +336,6 @@ class _BudgetHero extends StatelessWidget {
                   )
                 : _SpentChip(spent: budget.spentCents, of: available, style: ink),
           ),
-          if (!over && budget.rolloverCents > 0) ...[
-            const SizedBox(width: 6),
-            Flexible(
-              child: _DarkChip(
-                key: const Key('rollover_badge'),
-                icon: Iconsax.arrow_up_3_copy,
-                text: '+${formatCents(budget.rolloverCents)}',
-              ),
-            ),
-          ],
           const SizedBox(width: 10),
           const Spacer(),
           Text('${budget.streak} day streak', style: ink),
@@ -344,7 +345,7 @@ class _BudgetHero extends StatelessWidget {
   }
 }
 
-/// "▲ $5.00 spent of $15.00", the reference's "12.4% this month" chip.
+/// "$5.00 spent of $15.00": what today's spending has used of today's money.
 class _SpentChip extends StatelessWidget {
   const _SpentChip({required this.spent, required this.of, required this.style});
   final int spent;
@@ -353,11 +354,9 @@ class _SpentChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(color: DT.onLime.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(999)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Iconsax.arrow_up_3_copy, size: 12, color: DT.onLime),
-          const SizedBox(width: 4),
           Flexible(
             child: Text(formatCents(spent),
                 key: const Key('spent_today'), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),

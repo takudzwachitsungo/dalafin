@@ -28,7 +28,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final TextEditingController _income;
   late final TextEditingController _fixed;
   late final TextEditingController _savings;
-  late final TextEditingController _name;
   bool _busy = false;
 
   static String _input(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
@@ -40,7 +39,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _income = TextEditingController(text: _input(s.monthlyIncomeCents));
     _fixed = TextEditingController(text: _input(s.fixedExpensesCents));
     _savings = TextEditingController(text: _input(s.savingsTargetCents));
-    _name = TextEditingController(text: ref.read(userNameProvider));
   }
 
   @override
@@ -48,7 +46,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _income.dispose();
     _fixed.dispose();
     _savings.dispose();
-    _name.dispose();
     super.dispose();
   }
 
@@ -229,65 +226,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   /// Avatar with the name's initial, and the name used in the Home greeting.
+  /// Avatar, name (from sign up) and account email.
   Widget _profileCard() {
-    final saved = ref.watch(userNameProvider);
+    final name = ref.watch(userNameProvider);
     final email = ref.watch(authProvider.select((a) => a.email));
-    final initial = saved.isEmpty ? null : saved.characters.first.toUpperCase();
-    final changed = _name.text.trim() != saved;
+    final initial = name.isEmpty ? null : name.characters.first.toUpperCase();
     return DCard(
       padding: const EdgeInsets.all(18),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            width: 56,
-            height: 56,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: DT.lime, shape: BoxShape.circle),
-            child: initial == null
-                ? Icon(Iconsax.user_copy, color: DT.onLime, size: 24)
-                : Text(initial, style: TextStyle(color: DT.onLime, fontSize: 22, fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(saved.isEmpty ? 'Add your name' : saved,
-                  style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
-              if (email.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(email, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ],
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 18),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-            child: DTextField(
-              key: const Key('profile_name'),
-              controller: _name,
-              label: 'Name in your greeting',
-              hint: 'e.g. Takudzwa',
-              onChanged: (_) => setState(() {}),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: RoundIconButton(
-              key: const Key('profile_name_save'),
-              icon: Iconsax.tick_circle_copy,
-              tooltip: 'Save name',
-              onPressed: changed
-                  ? () async {
-                      await ref.read(userNameProvider.notifier).set(_name.text);
-                      _name.text = ref.read(userNameProvider);
-                      if (mounted) FocusScope.of(context).unfocus();
-                      setState(() {});
-                    }
-                  : null,
-            ),
-          ),
-        ]),
+      child: Row(children: [
+        Container(
+          width: 56,
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: DT.lime, shape: BoxShape.circle),
+          child: initial == null
+              ? Icon(Iconsax.user_copy, color: DT.onLime, size: 24)
+              : Text(initial, style: TextStyle(color: DT.onLime, fontSize: 22, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name.isEmpty ? 'Your account' : name,
+                style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (email.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(email, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
+          ]),
+        ),
       ]),
     );
   }

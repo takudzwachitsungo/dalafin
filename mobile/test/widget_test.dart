@@ -41,7 +41,7 @@ void main() {
     expect(find.byKey(const Key('add_wishlist')), findsOneWidget);
     await tester.tap(find.byKey(const Key('nav_profile')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('profile_name')), findsOneWidget);
+    expect(find.text('tk@example.com'), findsOneWidget, reason: 'the account card');
     expect(find.byKey(const Key('settings_income')), findsOneWidget, reason: 'settings live in Profile');
   });
 
