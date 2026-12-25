@@ -130,4 +130,12 @@ void main() {
     await pumpIn(tester, DTextField(controller: TextEditingController(), label: 'Email', errorText: 'Enter an email'));
     expect(find.text('Enter an email'), findsOneWidget);
   });
+
+  testWidgets('buttons_use_inter', (tester) async {
+    await pumpIn(tester, Column(children: [PrimaryButton(label: 'Go', onPressed: () {}), GhostButton(label: 'Back', onPressed: () {})]));
+    for (final label in ['Go', 'Back']) {
+      final style = DefaultTextStyle.of(tester.element(find.text(label))).style;
+      expect(style.fontFamily, DT.font, reason: '$label button label');
+    }
+  });
 }

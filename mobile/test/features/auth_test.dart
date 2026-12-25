@@ -110,11 +110,13 @@ void main() {
     await h.pumpApp(tester);
     await tester.tap(find.byKey(const Key('server_settings')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('server_url')), '192.168.1.20:8000');
+    await tester.enterText(find.byKey(const Key('server_url')), '10.0.0.5:9000');
     await tester.tap(find.byKey(const Key('server_save')));
     await tester.pumpAndSettle();
-    expect(h.prefs.getString('api_base_url'), 'http://192.168.1.20:8000');
-    expect(find.textContaining('192.168.1.20:8000'), findsOneWidget);
+    expect(h.prefs.getString('api_base_url'), 'http://10.0.0.5:9000');
+    await tester.tap(find.byKey(const Key('server_settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('http://10.0.0.5:9000'), findsOneWidget, reason: 'the sheet shows the saved address');
   });
 
   testWidgets('profile_shows_account_and_signs_out', (tester) async {

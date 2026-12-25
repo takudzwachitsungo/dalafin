@@ -8,58 +8,67 @@ import '../../core/ui/kit.dart';
 final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 const minPasswordLength = 8;
 
-/// First screen when nobody is signed in: what the app does, then sign up or sign in.
+/// First screen when nobody is signed in: a lime panel with the app's look, then the pitch and two ways in.
 class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       key: const Key('welcome'),
       backgroundColor: DT.bg,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(DT.gutter, 12, DT.gutter, 16),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight - 28),
-              child: IntrinsicHeight(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const _Mark(),
-                    const SizedBox(width: 10),
-                    Text('Dalafin', style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2)),
-                  ]),
-                  const SizedBox(height: 28),
-                  const _PreviewCard(),
-                  const SizedBox(height: 32),
-                  Text('Know what you can\nspend today.', style: DT.hero.copyWith(fontSize: 34, height: 1.12)),
-                  const SizedBox(height: 12),
-                  Text(
-                    'One safe number a day, worked out from your income, bills and savings. '
-                    'Fees and wallets included.',
-                    style: DT.body.copyWith(color: DT.text2, fontSize: 15, height: 1.45),
+      body: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _LimePanel(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(DT.gutter + 4, top + 14, DT.gutter, 28),
+                    child: Column(children: [
+                      const Row(children: [_Mark(), SizedBox(width: 10), _Wordmark(), Spacer(), _ServerButton()]),
+                      const SizedBox(height: 28),
+                      SizedBox(height: (box.maxHeight * 0.38).clamp(220.0, 340.0), child: const _Illustration()),
+                    ]),
                   ),
-                  const Spacer(),
-                  const SizedBox(height: 28),
-                  PrimaryButton(
-                    buttonKey: const Key('welcome_sign_up'),
-                    label: 'Create account',
-                    onPressed: () => Navigator.push(context, _route(const SignUpScreen())),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(DT.gutter + 4, 28, DT.gutter + 4, 0),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Know what you can\nspend today.', style: DT.hero.copyWith(fontSize: 32, height: 1.12, letterSpacing: -1)),
+                      const SizedBox(height: 12),
+                      Text('One safe number a day, worked out from your income, bills and savings.',
+                          style: DT.body.copyWith(color: DT.text2, fontSize: 15, height: 1.5)),
+                      const Spacer(),
+                      const SizedBox(height: 24),
+                    ]),
                   ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: GhostButton(
-                      buttonKey: const Key('welcome_sign_in'),
-                      label: 'I already have an account',
-                      onPressed: () => Navigator.push(context, _route(const SignInScreen())),
-                    ),
+                ),
+                SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: DT.gutter),
+                    child: Column(children: [
+                      PrimaryButton(
+                        buttonKey: const Key('welcome_sign_up'),
+                        label: 'Get started',
+                        onPressed: () => Navigator.push(context, _route(const SignUpScreen())),
+                      ),
+                      const SizedBox(height: 6),
+                      _SwitchLink(
+                        key: const Key('welcome_sign_in'),
+                        question: 'Already have an account?',
+                        action: 'Sign in',
+                        onTap: () => Navigator.push(context, _route(const SignInScreen())),
+                      ),
+                    ]),
                   ),
-                  const SizedBox(height: 12),
-                  const Center(child: ServerLink()),
-                ]),
-              ),
+                ),
+              ]),
             ),
           ),
         ),
@@ -70,72 +79,185 @@ class WelcomeScreen extends ConsumerWidget {
 
 Route<void> _route(Widget screen) => MaterialPageRoute(builder: (_) => screen);
 
-/// The app icon's shape: lime rounded square with a wallet.
+/// Lime block with rounded bottom corners and two soft light circles, like the Home card.
+class _LimePanel extends StatelessWidget {
+  const _LimePanel({required this.child, this.rounded = true});
+  final Widget child;
+
+  /// The welcome panel; the account screens use a square one with a single glow.
+  final bool rounded;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(rounded ? 36 : 0)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color.lerp(DT.lime, Colors.white, 0.18)!, DT.lime],
+            ),
+          ),
+          child: Stack(children: [
+            Positioned(right: -70, top: -50, child: _Glow(220)),
+            if (rounded) Positioned(left: -60, bottom: -90, child: _Glow(200)),
+            child,
+          ]),
+        ),
+      );
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow(this.size);
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.22)),
+      );
+}
+
+/// The app icon's shape: dark rounded square with a lime wallet.
 class _Mark extends StatelessWidget {
-  const _Mark();
+  const _Mark({this.size = 38});
+  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(color: DT.lime, borderRadius: BorderRadius.circular(11)),
-        child: Icon(Iconsax.wallet_2, size: 19, color: DT.onLime),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: DT.onLime, borderRadius: BorderRadius.circular(size * 0.3)),
+        child: Icon(Iconsax.wallet_2, size: size * 0.52, color: DT.lime),
       );
 }
 
-/// A small copy of the Home card, so the first screen shows what the app gives you.
-class _PreviewCard extends StatelessWidget {
-  const _PreviewCard();
+class _Wordmark extends StatelessWidget {
+  const _Wordmark();
+  @override
+  Widget build(BuildContext context) =>
+      Text('Dalafin', style: DT.label.copyWith(fontSize: 18, letterSpacing: -0.3, color: DT.onLime));
+}
+
+/// A drawing of the app (not real figures): the budget ring card with two floating chips.
+class _Illustration extends StatelessWidget {
+  const _Illustration();
 
   @override
-  Widget build(BuildContext context) => HeroCard(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Safe to spend today', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: DT.onLime)),
-          const SizedBox(height: 6),
-          Text(r'$24.50', style: DT.hero.copyWith(fontSize: 44, letterSpacing: -1.3, color: DT.onLime)),
-          const SizedBox(height: 22),
-          Row(children: [
-            _GlassChip(icon: Iconsax.trend_down_copy, text: r'$5.50 spent'),
-            const Spacer(),
-            Text('6 day streak', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: DT.onLime)),
-          ]),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final card = Colors.white;
+    const ink = Color(0xFF0D0E0B);
+    return LayoutBuilder(builder: (context, box) {
+      final h = box.maxHeight;
+      return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+        Transform.rotate(
+          angle: -0.06,
+          child: Container(
+            width: h * 0.95,
+            height: h * 0.86,
+            padding: EdgeInsets.all(h * 0.07),
+            decoration: BoxDecoration(
+              color: card,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 30, offset: Offset(0, 14))],
+            ),
+            child: Column(children: [
+              Expanded(
+                child: FittedBox(
+                  child: BudgetRing(
+                    size: 160,
+                    stroke: 16,
+                    budgetCents: 100,
+                    segments: [(DT.lime, 34), (const Color(0xFF8B7CF6), 18), (const Color(0xFFFF8A65), 12)],
+                    center: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Iconsax.wallet_money_copy, color: ink.withValues(alpha: 0.75), size: 30),
+                      const SizedBox(height: 6),
+                      Container(width: 54, height: 8, decoration: _bar(ink.withValues(alpha: 0.85))),
+                      const SizedBox(height: 6),
+                      Container(width: 34, height: 6, decoration: _bar(ink.withValues(alpha: 0.18))),
+                    ]),
+                  ),
+                ),
+              ),
+              SizedBox(height: h * 0.05),
+              for (final (color, w) in [(DT.lime, 0.62), (const Color(0xFF8B7CF6), 0.4)]) ...[
+                Row(children: [
+                  Container(width: 14, height: 14, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: w,
+                      child: Container(height: 7, decoration: _bar(ink.withValues(alpha: 0.12))),
+                    ),
+                  ),
+                ]),
+                SizedBox(height: h * 0.03),
+              ],
+            ]),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: h * 0.12,
+          child: const _FloatChip(icon: Iconsax.shield_tick_copy, text: 'Fees included', dark: true),
+        ),
+        Positioned(
+          right: 0,
+          bottom: h * 0.1,
+          child: const _FloatChip(icon: Iconsax.flash_1_copy, text: 'Daily limit'),
+        ),
+      ]);
+    });
+  }
+
+  static BoxDecoration _bar(Color c) => BoxDecoration(color: c, borderRadius: BorderRadius.circular(4));
 }
 
-class _GlassChip extends StatelessWidget {
-  const _GlassChip({required this.icon, required this.text});
+class _FloatChip extends StatelessWidget {
+  const _FloatChip({required this.icon, required this.text, this.dark = false});
   final IconData icon;
   final String text;
+  final bool dark;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(color: const Color(0x1F000000), borderRadius: BorderRadius.circular(999)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 14, color: DT.onLime),
-          const SizedBox(width: 6),
-          Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: DT.onLime)),
-        ]),
-      );
-}
-
-/// "Server: host" under the auth buttons; opens a sheet to change it.
-class ServerLink extends ConsumerWidget {
-  const ServerLink({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final host = ref.watch(serverUrlProvider).replaceFirst(RegExp(r'^https?://'), '');
-    return TextButton.icon(
-      key: const Key('server_settings'),
-      onPressed: () => showServerSheet(context),
-      style: TextButton.styleFrom(foregroundColor: DT.text3),
-      icon: const Icon(Iconsax.global_copy, size: 15),
-      label: Text('Server: $host', style: DT.caption.copyWith(color: DT.text3)),
+  Widget build(BuildContext context) {
+    final bg = dark ? const Color(0xFF0D0E0B) : Colors.white;
+    final fg = dark ? DT.lime : const Color(0xFF0D0E0B);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 15, color: fg),
+        const SizedBox(width: 6),
+        Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: dark ? Colors.white : fg)),
+      ]),
     );
   }
+}
+
+/// Small round button that opens the server address sheet.
+class _ServerButton extends StatelessWidget {
+  const _ServerButton();
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Server address',
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.45),
+          shape: const CircleBorder(),
+          child: InkWell(
+            key: const Key('server_settings'),
+            customBorder: const CircleBorder(),
+            onTap: () => showServerSheet(context),
+            child: SizedBox(width: 40, height: 40, child: Icon(Iconsax.setting_2_copy, size: 19, color: DT.onLime)),
+          ),
+        ),
+      );
 }
 
 /// Lets the user point the app at their own server.
@@ -186,7 +308,8 @@ class _ServerSheetState extends ConsumerState<_ServerSheet> {
       );
 }
 
-/// Shared layout for Sign in and Sign up: header, title block, fields, error, button, footer.
+/// Shared layout for the account screens: lime header with back, logo and title;
+/// a white sheet with the fields; the main button pinned at the bottom.
 class _AuthScaffold extends StatelessWidget {
   const _AuthScaffold({
     required this.title,
@@ -204,47 +327,90 @@ class _AuthScaffold extends StatelessWidget {
   final Widget footer;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: DT.bg,
-        body: SafeArea(
-          child: AutofillGroup(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(DT.gutter, 12, DT.gutter, 24),
-              children: [
-                const PageHeader(title: ''),
-                const SizedBox(height: 20),
-                Text(title, style: DT.hero.copyWith(fontSize: 30, letterSpacing: -0.8)),
-                const SizedBox(height: 8),
-                Text(subtitle, style: DT.body.copyWith(color: DT.text2, fontSize: 15, height: 1.45)),
-                const SizedBox(height: 28),
-                ...fields,
-                if (error != null) ...[
-                  Container(
-                    key: const Key('auth_error'),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: DT.danger.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(DT.rSmall),
-                    ),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Icon(Iconsax.info_circle_copy, size: 18, color: DT.danger),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(error!, style: DT.body.copyWith(color: DT.danger, height: 1.4))),
-                    ]),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                const SizedBox(height: 8),
-                button,
-                const SizedBox(height: 18),
-                Center(child: footer),
-                const SizedBox(height: 4),
-                const Center(child: ServerLink()),
-              ],
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final canPop = Navigator.of(context).canPop();
+    return Scaffold(
+      backgroundColor: DT.surface,
+      body: AutofillGroup(
+        child: CustomScrollView(slivers: [
+          SliverToBoxAdapter(
+            child: _LimePanel(
+              rounded: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(DT.gutter, top + 10, DT.gutter, 30),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    if (canPop)
+                      Material(
+                        color: Colors.white.withValues(alpha: 0.45),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          key: const Key('page_back'),
+                          customBorder: const CircleBorder(),
+                          onTap: () => Navigator.of(context).maybePop(),
+                          child: SizedBox(width: 40, height: 40, child: Icon(Iconsax.arrow_left_copy, size: 20, color: DT.onLime)),
+                        ),
+                      ),
+                    const Spacer(),
+                    const _ServerButton(),
+                  ]),
+                  const SizedBox(height: 22),
+                  const _Mark(size: 46),
+                  const SizedBox(height: 18),
+                  Text(title, style: DT.hero.copyWith(fontSize: 30, letterSpacing: -0.9, color: DT.onLime)),
+                  const SizedBox(height: 6),
+                  Text(subtitle,
+                      style: DT.body.copyWith(color: DT.onLime.withValues(alpha: 0.72), fontSize: 15, height: 1.45)),
+                ]),
+              ),
             ),
           ),
-        ),
-      );
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: ColoredBox(
+              color: DT.lime,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: DT.surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+                ),
+                padding: const EdgeInsets.fromLTRB(DT.gutter + 4, 28, DT.gutter + 4, 0),
+                child: SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ...fields,
+                    if (error != null) ...[
+                      const SizedBox(height: 4),
+                      Container(
+                        key: const Key('auth_error'),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: DT.danger.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(DT.rSmall),
+                        ),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Icon(Iconsax.info_circle_copy, size: 18, color: DT.danger),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(error!, style: DT.body.copyWith(color: DT.danger, height: 1.4))),
+                        ]),
+                      ),
+                    ],
+                    const Spacer(),
+                    const SizedBox(height: 28),
+                    button,
+                    const SizedBox(height: 6),
+                    Center(child: footer),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// "Question? Action" line under the button.
@@ -333,16 +499,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _Submitting {
             controller: _email,
             label: 'Email',
             hint: 'you@example.com',
+            icon: Iconsax.sms_copy,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             textInputAction: TextInputAction.next,
             errorText: _emailError,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           DTextField(
             key: const Key('auth_password'),
             controller: _password,
             label: 'Password',
+            icon: Iconsax.lock_1_copy,
             password: true,
             autofillHints: const [AutofillHints.password],
             textInputAction: TextInputAction.done,
@@ -416,27 +584,30 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _Submitting {
             controller: _name,
             label: 'Your name',
             hint: 'Shown in your Home greeting',
+            icon: Iconsax.user_copy,
             autofillHints: const [AutofillHints.givenName],
             textInputAction: TextInputAction.next,
             errorText: _nameError,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           DTextField(
             key: const Key('auth_email'),
             controller: _email,
             label: 'Email',
             hint: 'you@example.com',
+            icon: Iconsax.sms_copy,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             textInputAction: TextInputAction.next,
             errorText: _emailError,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           DTextField(
             key: const Key('auth_password'),
             controller: _password,
             label: 'Password',
             hint: 'At least $minPasswordLength characters',
+            icon: Iconsax.lock_1_copy,
             password: true,
             autofillHints: const [AutofillHints.newPassword],
             textInputAction: TextInputAction.done,
@@ -516,6 +687,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> with 
             controller: _email,
             label: 'Email',
             hint: 'you@example.com',
+            icon: Iconsax.sms_copy,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             textInputAction: TextInputAction.done,
@@ -542,17 +714,19 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> with 
           controller: _code,
           label: 'Code',
           hint: '123456',
+          icon: Iconsax.password_check_copy,
           keyboardType: TextInputType.number,
           autofillHints: const [AutofillHints.oneTimeCode],
           textInputAction: TextInputAction.next,
           errorText: _codeError,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         DTextField(
           key: const Key('auth_password'),
           controller: _password,
           label: 'New password',
           hint: 'At least $minPasswordLength characters',
+          icon: Iconsax.lock_1_copy,
           password: true,
           autofillHints: const [AutofillHints.newPassword],
           textInputAction: TextInputAction.done,

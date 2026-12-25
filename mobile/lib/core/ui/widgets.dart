@@ -306,7 +306,7 @@ class PrimaryButton extends StatelessWidget {
           disabledBackgroundColor: DT.surfaceHigh,
           disabledForegroundColor: DT.text3,
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          textStyle: const TextStyle(fontFamily: DT.font, fontWeight: FontWeight.w700, fontSize: 15),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 20, color: enabled ? foreground : DT.text3), const SizedBox(width: 8)],
@@ -340,7 +340,7 @@ class GhostButton extends StatelessWidget {
             disabledForegroundColor: DT.text3,
             shape: StadiumBorder(side: BorderSide(color: DT.stroke)),
             padding: const EdgeInsets.symmetric(horizontal: 18),
-            textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            textStyle: const TextStyle(fontFamily: DT.font, fontWeight: FontWeight.w600, fontSize: 14),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
@@ -381,7 +381,11 @@ class DTextField extends StatefulWidget {
     this.textInputAction,
     this.onSubmitted,
     this.enabled = true,
+    this.icon,
   });
+
+  /// Optional leading icon inside the box (email, lock…).
+  final IconData? icon;
   final TextEditingController controller;
   final String label;
   final String? prefix;
@@ -440,6 +444,11 @@ class _DTextFieldState extends State<DTextField> {
           filled: true,
           fillColor: DT.surfaceHigh,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          prefixIcon: w.icon == null ? null : Padding(
+            padding: const EdgeInsets.only(left: 14, right: 10),
+            child: Icon(w.icon, size: 20, color: DT.text2),
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 20),
           suffixIcon: w.password
               ? IconButton(
                   key: Key('${keyName}_toggle'),
