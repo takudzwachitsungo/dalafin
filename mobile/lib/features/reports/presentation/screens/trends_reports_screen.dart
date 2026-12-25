@@ -74,11 +74,11 @@ class TrendsReportsScreen extends ConsumerWidget {
         child: data == null
             ? Center(child: CircularProgressIndicator(color: DT.limeInk))
             : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                padding: pagePadding(bottom: 28),
                 children: [
-                  Row(children: [
-                    Expanded(child: Text('Budget', style: DT.title)),
-                    RoundIconButton(
+                  PageHeader(
+                    title: 'Budget',
+                    trailing: RoundIconButton(
                       key: const Key('budget_add'),
                       icon: Iconsax.add_copy,
                       tooltip: 'Log an expense',
@@ -86,8 +86,8 @@ class TrendsReportsScreen extends ConsumerWidget {
                           () => Navigator.of(context).push(
                               MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LogSpendScreen())),
                     ),
-                  ]),
-                  const SizedBox(height: 18),
+                  ),
+                  const SizedBox(height: 16),
                   SegmentedPills(
                     keyPrefix: 'period',
                     options: const ['Week', 'Month', 'Year'],

@@ -27,17 +27,18 @@ class WalletsScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          padding: pagePadding(bottom: 28),
           children: [
-            Row(children: [
-              Expanded(child: Text('Wallets', style: DT.title)),
-              RoundIconButton(key: const Key('add_wallet'), icon: Iconsax.add_copy, tooltip: 'Add wallet', onPressed: addWallet),
-            ]),
-            const SizedBox(height: 18),
+            PageHeader(
+              title: 'Wallets',
+              trailing:
+                  RoundIconButton(key: const Key('add_wallet'), icon: Iconsax.add_copy, tooltip: 'Add wallet', onPressed: addWallet),
+            ),
+            const SizedBox(height: 16),
             HeroCard(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Total balance', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                const Text('Total balance', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 MoneyText(usdTotal,
                     style: DT.hero.copyWith(color: usdTotal < 0 ? DT.danger : DT.onLime)),
@@ -115,7 +116,7 @@ class _HeroChip extends StatelessWidget {
         child: Text(text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: DT.onLime, fontSize: 11.5, fontWeight: FontWeight.w600)),
+            style: TextStyle(color: DT.onLime, fontSize: 12.5, fontWeight: FontWeight.w600)),
       );
 }
 

@@ -31,7 +31,7 @@ void main() {
     final items = await WishlistRepository(h.db).list();
     expect(items.single.cooldownDays, 30);
     expect(items.single.priceCents, 6500);
-    expect(find.text('30 days cooldown remaining'), findsOneWidget);
+    expect(find.text('30 days left to cool off'), findsOneWidget);
   });
 
   testWidgets('ready_after_cooldown', (tester) async {
@@ -39,8 +39,8 @@ void main() {
     await WishlistRepository(h.db).add(item('a', 'Keyboard', 4500, 14, DateTime(2026, 11, 1)));
     await WishlistRepository(h.db).add(item('b', 'Watch', 9000, 30, DateTime(2026, 11, 10)));
     await h.pumpScreen(tester, const WishlistScreen());
-    expect(find.text('Ready to buy!'), findsOneWidget);
-    expect(find.text('20 days cooldown remaining'), findsOneWidget);
+    expect(find.text('Ready to buy'), findsOneWidget);
+    expect(find.text('20 days left to cool off'), findsOneWidget);
     expect(find.byKey(const Key('buy_a')), findsOneWidget);
     expect(find.byKey(const Key('buy_b')), findsNothing, reason: 'waiting items cannot be bought yet');
     expect(find.byKey(const Key('letgo_b')), findsOneWidget);

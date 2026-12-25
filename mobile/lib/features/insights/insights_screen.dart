@@ -48,10 +48,10 @@ class InsightsScreen extends ConsumerWidget {
           onRefresh: () async => ref.read(dataVersionProvider.notifier).state++,
           child: ListView(
             key: const Key('insight_list'),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            padding: pagePadding(),
             children: [
-              const _Header(),
-              const SizedBox(height: 24),
+              const PageHeader(title: 'Notifications', subtitle: 'Insights from your spending'),
+              const SizedBox(height: 20),
               ...insights.when(
                 loading: () => [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: DT.limeInk)))],
                 error: (e, _) => [Text('Couldn\'t load insights: $e', style: DT.caption)],
@@ -80,25 +80,6 @@ class InsightsScreen extends ConsumerWidget {
         if (Navigator.of(context).canPop()) Navigator.of(context).pop();
     }
   }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        if (Navigator.of(context).canPop()) ...[
-          RoundIconButton(icon: Iconsax.arrow_left_copy, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
-          const SizedBox(width: 12),
-        ],
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Notifications', style: DT.title),
-            const SizedBox(height: 2),
-            Text('Insights from your spending, worked out on this phone', style: DT.caption, overflow: TextOverflow.ellipsis),
-          ]),
-        ),
-      ]);
 }
 
 class _Empty extends StatelessWidget {
@@ -142,7 +123,7 @@ class _InsightCard extends StatelessWidget {
                 style: highlight ? TextStyle(color: accent, fontWeight: FontWeight.w700) : null,
               ),
           ]),
-          style: TextStyle(color: DT.text, fontSize: 14.5, height: 1.45),
+          style: DT.body.copyWith(height: 1.5),
         ),
         if (compare != null) ...[
           const SizedBox(height: 14),
@@ -162,7 +143,6 @@ class _InsightCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: DT.surfaceHigh,
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: DT.stroke),
                   ),
                   child: Text(a.label, style: DT.caption.copyWith(color: DT.text, fontWeight: FontWeight.w600)),
                 ),

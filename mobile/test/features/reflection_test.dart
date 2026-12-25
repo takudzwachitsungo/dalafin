@@ -41,12 +41,12 @@ void main() {
     await tester.enterText(find.byKey(const Key('reflection_regret')), 'Fast food after work');
     await tester.enterText(find.byKey(const Key('reflection_notes')), 'Pack lunch');
     await tester.pump();
-    await tester.tap(find.text('Complete Reflection'));
+    await tester.tap(find.byKey(const Key('reflection_save')));
     await tester.pumpAndSettle();
 
     final r = await ReflectionRepository(h.db).forDate('2026-11-20');
     expect(r!.mood, 'rough');
     expect(r.note, 'Regret: Fast food after work\nNotes: Pack lunch');
-    expect(find.text('Nightly Reflection'), findsNothing, reason: 'dialog closed');
+    expect(find.text('Nightly reflection'), findsNothing, reason: 'dialog closed');
   });
 }

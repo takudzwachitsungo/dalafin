@@ -27,83 +27,73 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: DT.surfaceHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DT.rCard)),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            IconTile(icon: Iconsax.moon_copy, color: DT.purple, size: 48),
-            const SizedBox(height: 14),
-            Text('Nightly Reflection', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
-            const SizedBox(height: 6),
-            Text('How do you feel about your spending today?', style: TextStyle(color: DT.text2, fontSize: 14)),
-            const SizedBox(height: 18),
-            Row(children: [
-              for (final (value, label, icon, color) in _moods)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Semantics(
-                      button: true,
-                      selected: _selectedMood == value,
-                      label: label,
-                      child: GestureDetector(
-                        key: Key('mood_$value'),
-                        onTap: () => setState(() => _selectedMood = value),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            color: _selectedMood == value ? color.withValues(alpha: 0.16) : DT.surface,
-                            borderRadius: BorderRadius.circular(DT.rSmall),
-                            border: Border.all(
-                                color: _selectedMood == value ? color : DT.stroke, width: _selectedMood == value ? 1.6 : 1),
-                          ),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(icon, size: 28, color: _selectedMood == value ? color : DT.text2),
-                            const SizedBox(height: 6),
-                            Text(label,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: _selectedMood == value ? DT.text : DT.text2)),
-                          ]),
-                        ),
+    return DDialog(
+      icon: Iconsax.moon_copy,
+      iconColor: DT.purple,
+      title: 'Nightly reflection',
+      message: const Text('How do you feel about your spending today?'),
+      children: [
+        Row(children: [
+          for (final (value, label, icon, color) in _moods)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Semantics(
+                  button: true,
+                  selected: _selectedMood == value,
+                  label: label,
+                  child: GestureDetector(
+                    key: Key('mood_$value'),
+                    onTap: () => setState(() => _selectedMood = value),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
+                        color: _selectedMood == value ? color.withValues(alpha: 0.14) : DT.surfaceHigh,
+                        borderRadius: BorderRadius.circular(DT.rSmall),
+                        border: Border.all(color: _selectedMood == value ? color : Colors.transparent, width: 1.4),
                       ),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(icon, size: 26, color: _selectedMood == value ? color : DT.text2),
+                        const SizedBox(height: 6),
+                        Text(label,
+                            style: DT.caption.copyWith(
+                                fontWeight: FontWeight.w600, color: _selectedMood == value ? DT.text : DT.text2)),
+                      ]),
                     ),
                   ),
                 ),
-            ]),
-            const SizedBox(height: 18),
-            DTextField(
-              key: const Key('reflection_regret'),
-              controller: _regretController,
-              label: 'A purchase you regret, or are proud of?',
-              hint: r'e.g. $12 on fast food when stressed',
-            ),
-            const SizedBox(height: 12),
-            DTextField(
-              key: const Key('reflection_notes'),
-              controller: _notesController,
-              label: 'Anything you learned today?',
-              maxLines: 2,
-            ),
-            const SizedBox(height: 18),
-            PrimaryButton(label: 'Complete Reflection', onPressed: _saving ? null : _submitReflection),
-            const SizedBox(height: 6),
-            Center(
-              child: TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text('Skip', style: TextStyle(color: DT.text3)),
               ),
             ),
-          ],
+        ]),
+        const SizedBox(height: 18),
+        DTextField(
+          key: const Key('reflection_regret'),
+          controller: _regretController,
+          label: 'A purchase you regret, or are proud of?',
+          hint: r'e.g. $12 on fast food when stressed',
         ),
-      ),
+        const SizedBox(height: 14),
+        DTextField(
+          key: const Key('reflection_notes'),
+          controller: _notesController,
+          label: 'Anything you learned today?',
+          maxLines: 2,
+        ),
+        const SizedBox(height: 20),
+        PrimaryButton(
+          buttonKey: const Key('reflection_save'),
+          label: 'Save reflection',
+          onPressed: _saving ? null : _submitReflection,
+        ),
+        const SizedBox(height: 4),
+        Center(
+          child: TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Skip for today', style: DT.body.copyWith(color: DT.text2, fontWeight: FontWeight.w500)),
+          ),
+        ),
+      ],
     );
   }
 
@@ -134,7 +124,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(
-      SnackBar(content: Text('Reflection saved'), backgroundColor: DT.surfaceHigh),
+      const SnackBar(content: Text('Reflection saved')),
     );
   }
 }

@@ -63,18 +63,30 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final title = accountId == null ? 'History' : (accounts[accountId]?.name ?? 'History');
 
     final now = ref.watch(clockProvider)();
-    final rows = <Widget>[];
-    String? lastDay;
+    // One card per day, newest first, under a day label.
+    final days = <String, List<Txn>>{};
     for (final t in txns) {
-      final day = dayKey(t.occurredAt);
-      if (day != lastDay) {
-        rows.add(Padding(
-          padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
-          child: Text(_dayLabel(t.occurredAt, now), style: DT.caption.copyWith(fontWeight: FontWeight.w700)),
-        ));
-        lastDay = day;
-      }
-      rows.add(_TxnRow(txn: t, accounts: accounts, onDelete: _delete));
+      days.putIfAbsent(dayKey(t.occurredAt), () => []).add(t);
+    }
+    final sections = <Widget>[];
+    for (final group in days.values) {
+      final spent = group.where((t) => t.type == TxnType.expense).fold<int>(0, (s, t) => s + t.totalCents);
+      sections.add(Padding(
+        padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+        child: Row(children: [
+          Expanded(child: Text(_dayLabel(group.first.occurredAt, now), style: DT.label)),
+          if (spent > 0) Text('−${formatCents(spent)}', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
+        ]),
+      ));
+      sections.add(DCard(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(children: [
+          for (var i = 0; i < group.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, indent: 68, endIndent: 16, color: DT.stroke),
+            _TxnRow(txn: group[i], accounts: accounts, onDelete: _delete),
+          ],
+        ]),
+      ));
     }
 
     return Scaffold(
@@ -82,18 +94,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       body: SafeArea(
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Row(children: [
-              if (Navigator.of(context).canPop())
-                RoundIconButton(icon: Iconsax.arrow_left_copy, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
-              const SizedBox(width: 12),
-              Expanded(child: Text(title, style: DT.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            ]),
+            padding: const EdgeInsets.fromLTRB(DT.gutter, 12, DT.gutter, 0),
+            child: PageHeader(
+              title: title,
+              subtitle: txns.isEmpty ? null : 'Last $historyDays days · swipe left to delete',
+            ),
           ),
           Expanded(
             child: txns.isEmpty
-                ? Center(child: Text('Nothing logged in the last 90 days.', style: DT.caption))
-                : ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: rows),
+                ? Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      IconTile(icon: Iconsax.receipt_item_copy, color: DT.text2, size: 52),
+                      const SizedBox(height: 14),
+                      Text('Nothing logged in the last $historyDays days.', style: DT.body.copyWith(color: DT.text2)),
+                    ]),
+                  )
+                : ListView(padding: const EdgeInsets.fromLTRB(DT.gutter, 0, DT.gutter, 32), children: sections),
           ),
         ]),
       ),
@@ -125,7 +141,7 @@ class _TxnRow extends StatelessWidget {
       TxnType.expense => (
           txn.note ?? txn.category ?? 'Expense',
           '${txn.category ?? 'Other'} · ${_name(txn.accountId)}${txn.feeCents > 0 ? ' · fee ${formatMoney(txn.feeCents, currency)}' : ''}',
-          '-${formatMoney(txn.totalCents, currency)}',
+          '−${formatMoney(txn.totalCents, currency)}',
           DT.categoryColor(txn.category ?? ''),
           DT.categoryIcon(txn.category ?? ''),
         ),
@@ -151,43 +167,39 @@ class _TxnRow extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 22),
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(color: DT.danger.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(DT.rCard)),
+        color: DT.danger,
         child: const Icon(Iconsax.trash_copy, color: Colors.white),
       ),
-      confirmDismiss: (_) => showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Delete this entry?', style: TextStyle(fontWeight: FontWeight.w700, color: DT.text)),
-          content: Text('$title · $amount', style: DT.body.copyWith(color: DT.text2)),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: TextStyle(color: DT.text2))),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Delete', style: TextStyle(color: DT.danger, fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-      ).then((v) => v ?? false),
+      confirmDismiss: (_) => confirmDialog(
+        context,
+        icon: Iconsax.trash_copy,
+        title: 'Delete this entry?',
+        message: '$title · $amount',
+        confirmLabel: 'Delete',
+        danger: true,
+      ),
       onDismissed: (_) => onDelete(txn, title),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: DCard(
-          padding: const EdgeInsets.all(14),
-          onTap: () => _edit(context),
+      child: InkWell(
+        onTap: () => _edit(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(children: [
-            IconTile(icon: icon, color: color, size: 42),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.14), shape: BoxShape.circle),
+              child: Icon(icon, color: color, size: 19),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: DT.label.copyWith(fontSize: 14.5), maxLines: 1, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 3),
+                Text(title, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 2),
                 Text(subtitle, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
               ]),
             ),
             const SizedBox(width: 10),
-            Text(amount,
-                style: DT.bodyStrong.copyWith(color: txn.type == TxnType.income ? DT.limeInk : DT.text, fontSize: 14.5)),
+            Text(amount, style: DT.bodyStrong.copyWith(color: txn.type == TxnType.income ? DT.limeInk : DT.text)),
           ]),
         ),
       ),

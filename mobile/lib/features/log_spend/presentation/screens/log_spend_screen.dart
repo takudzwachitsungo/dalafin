@@ -113,7 +113,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
       body: SafeArea(
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(DT.gutter, 12, DT.gutter, 0),
             child: Row(children: [
               if (canPop)
                 RoundIconButton(
@@ -126,14 +126,14 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                 const SizedBox(width: 44),
               Expanded(
                 child: Text(widget.editing == null ? 'Log expense' : 'Edit expense',
-                    textAlign: TextAlign.center, style: DT.label.copyWith(fontSize: 16)),
+                    textAlign: TextAlign.center, style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2)),
               ),
               const SizedBox(width: 44),
             ]),
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              padding: const EdgeInsets.fromLTRB(DT.gutter, 24, DT.gutter, 16),
               children: [
                 _amountDisplay(isUsd, tariff),
                 if (amountCents > 0 && income > 0 && isUsd) ...[
@@ -147,8 +147,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                           ),
                   ),
                 ],
-                const SizedBox(height: 22),
-                _sectionLabel('From'),
+                const SizedBox(height: 28),
+                const SectionHeader('From'),
                 SizedBox(
                   height: 44,
                   child: ListView.separated(
@@ -166,8 +166,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 18),
-                _sectionLabel('Category'),
+                const SizedBox(height: 22),
+                const SectionHeader('Category'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final cat in expenseCategories)
                     SelectPill(
@@ -178,17 +178,17 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                       onTap: () => setState(() => _selectedCategory = cat),
                     ),
                 ]),
-                const SizedBox(height: 18),
+                const SizedBox(height: 22),
                 DTextField(controller: _noteController, label: "What's it for? (optional)", hint: 'Coffee, lunch, groceries…'),
               ],
             ),
           ),
           Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            padding: const EdgeInsets.fromLTRB(DT.gutter, 16, DT.gutter, 12),
             decoration: BoxDecoration(
               color: DT.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(DT.rHero)),
-              border: Border(top: BorderSide(color: DT.stroke)),
+              boxShadow: DT.isDark ? null : const [BoxShadow(color: Color(0x12000000), blurRadius: 24, offset: Offset(0, -6))],
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               // While the system keyboard is up (typing the note) the keypad steps aside.
@@ -232,11 +232,6 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
           Text('No fee from this wallet', style: DT.caption),
       ]);
 
-  Widget _sectionLabel(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Text(text.toUpperCase(), style: DT.caption.copyWith(letterSpacing: 1.1, fontSize: 11, fontWeight: FontWeight.w700)),
-      );
-
   Widget _beforeYouBuyCard(double hoursWorked, int futureValue5YrCents) => DCard(
         padding: const EdgeInsets.all(16),
         onTap: () => setState(() => _showBeforeYouBuy = false),
@@ -268,9 +263,9 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        childAspectRatio: 2.6,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
+        childAspectRatio: 2.4,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
       ),
       itemCount: keys.length,
       itemBuilder: (ctx, idx) {
@@ -284,8 +279,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             borderRadius: BorderRadius.circular(DT.rSmall),
             child: Center(
               child: k == 'DEL'
-                  ? Icon(Iconsax.arrow_left_copy, size: 20, color: DT.text2)
-                  : Text(k, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: DT.text)),
+                  ? Icon(Iconsax.arrow_left_copy, size: 22, color: DT.text2)
+                  : Text(k, style: DT.hero.copyWith(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: 0)),
             ),
           ),
         );
@@ -428,73 +423,62 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
   @override
   Widget build(BuildContext context) {
     final length = _reason.text.trim().length;
-    return Dialog(
-      backgroundColor: DT.surfaceHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DT.rCard)),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(22),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          IconTile(icon: Iconsax.pause_copy, color: DT.amber, size: 48),
-          const SizedBox(height: 14),
-          Text('Emergency Pause', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: DT.text)),
-          const SizedBox(height: 8),
-          Text.rich(
-            TextSpan(children: [
-              const TextSpan(text: 'This is '),
-              TextSpan(text: formatCents(widget.amountCents), style: TextStyle(color: DT.amber, fontWeight: FontWeight.w700)),
-              const TextSpan(text: '. Put it on ice for 24 hours, or write why you need it now.'),
-            ]),
-            style: TextStyle(color: DT.text2, fontSize: 14, height: 1.4),
+    return DDialog(
+      icon: Iconsax.pause_copy,
+      iconColor: DT.amber,
+      title: 'Emergency pause',
+      message: Text.rich(TextSpan(children: [
+        const TextSpan(text: 'This is '),
+        TextSpan(text: formatCents(widget.amountCents), style: TextStyle(color: DT.text, fontWeight: FontWeight.w700)),
+        const TextSpan(text: '. Put it on ice for 24 hours, or write why you need it now.'),
+      ])),
+      children: [
+        TextField(
+          key: const Key('pause_reason'),
+          controller: _reason,
+          maxLines: 3,
+          onChanged: (_) => setState(() {}),
+          style: DT.body.copyWith(fontSize: 15),
+          cursorColor: DT.limeInk,
+          decoration: InputDecoration(
+            hintText: 'Why do you really need this right now?',
+            hintStyle: DT.body.copyWith(fontSize: 15, color: DT.text3),
+            filled: true,
+            fillColor: DT.surfaceHigh,
+            contentPadding: const EdgeInsets.all(16),
+            counterText: '$length/$minJustificationChars',
+            counterStyle: DT.caption.copyWith(color: length >= minJustificationChars ? DT.limeInk : DT.text3),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: DT.limeInk, width: 1.5)),
           ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('pause_reason'),
-            controller: _reason,
-            maxLines: 3,
-            onChanged: (_) => setState(() {}),
-            style: DT.body,
-            cursorColor: DT.amber,
-            decoration: InputDecoration(
-              hintText: 'Why do you really need this right now?',
-              hintStyle: DT.body.copyWith(fontSize: 15, color: DT.text3),
-              filled: true,
-              fillColor: DT.surface,
-              contentPadding: const EdgeInsets.all(16),
-              counterText: '$length/$minJustificationChars',
-              counterStyle: DT.caption.copyWith(color: length >= minJustificationChars ? DT.limeInk : DT.text3),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-              focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: DT.amber, width: 1.5)),
+        ),
+        const SizedBox(height: 16),
+        PrimaryButton(
+          buttonKey: const Key('pause_wait'),
+          label: 'Wait 24 hours',
+          icon: Iconsax.cloud_snow_copy,
+          onPressed: () => Navigator.pop(context, const _PauseChoice.wait()),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: GhostButton(label: 'Cancel', color: DT.text2, onPressed: () => Navigator.pop(context)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GhostButton(
+              buttonKey: const Key('pause_override'),
+              label: 'Buy anyway',
+              color: DT.danger,
+              onPressed: length >= minJustificationChars
+                  ? () => Navigator.pop(context, _PauseChoice.override(_reason.text.trim()))
+                  : null,
             ),
           ),
-          const SizedBox(height: 16),
-          PrimaryButton(
-            buttonKey: const Key('pause_wait'),
-            label: 'Wait 24h',
-            icon: Iconsax.cloud_snow_copy,
-            onPressed: () => Navigator.pop(context, const _PauseChoice.wait()),
-          ),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(
-              child: GhostButton(label: 'Cancel', color: DT.text2, onPressed: () => Navigator.pop(context)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: PrimaryButton(
-                buttonKey: const Key('pause_override'),
-                label: 'Buy anyway',
-                color: DT.surface,
-                foreground: DT.danger,
-                onPressed: length >= minJustificationChars
-                    ? () => Navigator.pop(context, _PauseChoice.override(_reason.text.trim()))
-                    : null,
-              ),
-            ),
-          ]),
         ]),
-      ),
+      ],
     );
   }
 }

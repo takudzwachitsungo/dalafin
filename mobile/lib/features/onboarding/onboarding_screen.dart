@@ -115,21 +115,39 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Row(children: [
-                for (var i = 0; i < 3; i++)
-                  Expanded(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      height: 4,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        color: i <= _page ? DT.lime : DT.stroke,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+              padding: const EdgeInsets.fromLTRB(DT.gutter, 12, DT.gutter, 0),
+              child: SizedBox(
+                height: 44,
+                child: Row(children: [
+                  if (_page > 0) ...[
+                    RoundIconButton(
+                      key: const Key('onboarding_back'),
+                      icon: Iconsax.arrow_left_copy,
+                      tooltip: 'Back',
+                      onPressed: () => _pages.previousPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
                     ),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Row(children: [
+                      for (var i = 0; i < 3; i++)
+                        Expanded(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+                            height: 6,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: BoxDecoration(
+                              color: i <= _page ? DT.lime : DT.surfaceHigh,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        ),
+                    ]),
                   ),
-              ]),
+                  const SizedBox(width: 14),
+                  Text('${_page + 1} of 3', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
+                ]),
+              ),
             ),
             Expanded(
               child: PageView(
@@ -140,7 +158,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(DT.gutter, 8, DT.gutter, 16),
               child: _page < 2
                   ? PrimaryButton(
                       buttonKey: const Key('onboarding_next'),
@@ -163,9 +181,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _title(String title, String subtitle) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: DT.title.copyWith(fontSize: 28)),
-          const SizedBox(height: 8),
-          Text(subtitle, style: TextStyle(fontSize: 14, color: DT.text2, height: 1.4)),
+          Text(title, style: DT.hero.copyWith(fontSize: 30, letterSpacing: -0.8, height: 1.15)),
+          const SizedBox(height: 10),
+          Text(subtitle, style: DT.body.copyWith(fontSize: 15, color: DT.text2, height: 1.45)),
           const SizedBox(height: 28),
         ],
       );
@@ -184,11 +202,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
 
   Widget _budgetPage() => ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
         children: [
-          IconTile(icon: Iconsax.flash_1_copy, color: DT.limeInk, size: 52),
-          const SizedBox(height: 20),
-          _title('Welcome to Dalafin', "Let's work out how much you can safely spend each day."),
+          _title('Your monthly money', "Let's work out how much you can safely spend each day."),
           _moneyField('income_field', _income, 'Monthly income (USD)', hint: 'e.g. 600'),
           _moneyField('fixed_field', _fixed, 'Fixed bills each month', hint: 'Rent, ZESA, school fees, data'),
           _moneyField('savings_field', _savings, 'Savings target each month', hint: 'Optional'),
@@ -196,16 +212,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
 
   Widget _walletsPage() => ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
         children: [
-          IconTile(icon: Iconsax.wallet_2_copy, color: DT.sky, size: 52),
-          const SizedBox(height: 20),
           _title('Your wallets', 'Turn on where you keep money and enter what is in each right now.'),
           for (final w in _wallets) ...[
             DCard(
-              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
               child: Column(children: [
                 Row(children: [
+                  IconTile(icon: _walletIcon(w.accountType), color: w.enabled ? DT.limeInk : DT.text3, size: 40),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(w.name, style: DT.label.copyWith(fontSize: 15)),
@@ -222,7 +238,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                 ]),
                 if (w.enabled) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   DTextField(
                     key: Key('opening_${w.name}'),
                     controller: w.opening,
@@ -242,16 +258,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final settings = _draftSettings();
     final limit = dailyLimitCents(settings, ref.read(clockProvider)());
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
       children: [
         _title("You're set", 'Spend within this each day. Unspent money rolls over, up to 3 days\' worth.'),
         HeroCard(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 26, 24, 26),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Your safe daily spend', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            const Text('Your safe daily spend', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            MoneyText(limit, style: DT.hero.copyWith(color: DT.onLime, fontSize: 48)),
-            const SizedBox(height: 12),
+            MoneyText(limit, style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+            const SizedBox(height: 28),
             Text(
               '${formatCents(settings.monthlyIncomeCents)} income − ${formatCents(settings.fixedExpensesCents)} bills'
               ' − ${formatCents(settings.savingsTargetCents)} savings',
@@ -261,18 +277,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         const SizedBox(height: 16),
         DCard(
+          padding: const EdgeInsets.all(16),
           child: Row(children: [
-            Icon(Iconsax.lock_copy, color: DT.text2, size: 18),
-            SizedBox(width: 10),
+            IconTile(icon: Iconsax.lock_copy, color: DT.limeInk, size: 40),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text('Everything stays on this phone. No account, no internet needed.',
-                  style: TextStyle(color: DT.text2, fontSize: 13)),
+              child: Text('Your wallets and spending are kept on this phone. Back them up any time from Profile.',
+                  style: DT.body.copyWith(color: DT.text2, height: 1.4)),
             ),
           ]),
         ),
       ],
     );
   }
+
+  static IconData _walletIcon(String type) => switch (type) {
+        'mobile_money' => Iconsax.mobile_copy,
+        'bank' => Iconsax.card_copy,
+        _ => Iconsax.money_copy,
+      };
 
   static String _tariffLabel(TariffType t) => switch (t) {
         TariffType.none => 'No fees',

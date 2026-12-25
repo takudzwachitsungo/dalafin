@@ -61,12 +61,12 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
-    expect(find.text('Emergency Pause'), findsOneWidget);
+    expect(find.text('Emergency pause'), findsOneWidget);
 
     final override = find.byKey(const Key('pause_override'));
     await tester.enterText(find.byKey(const Key('pause_reason')), 'x' * 19);
     await tester.pump();
-    expect(tester.widget<ElevatedButton>(override).onPressed, isNull);
+    expect(tester.widget<TextButton>(override).onPressed, isNull);
     await tester.enterText(find.byKey(const Key('pause_reason')), 'Replacing broken shoes');
     await tester.pump();
     await tester.tap(override);
@@ -102,7 +102,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
-    expect(find.text('Emergency Pause'), findsNothing);
+    expect(find.text('Emergency pause'), findsNothing);
     expect(await balance(h), 10000 - 6000 - 185);
   });
 
@@ -132,7 +132,7 @@ void main() {
     await h.pumpScreen(tester, const LogSpendScreen(prefillName: 'Jacket', prefillCents: 6000, fromWishlistId: 'w'));
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
-    expect(find.text('Emergency Pause'), findsNothing, reason: 'the icebox already made them wait');
+    expect(find.text('Emergency pause'), findsNothing, reason: 'the icebox already made them wait');
     expect((await WishlistRepository(h.db).list()).single.status, 'purchased');
     expect(await balance(h), 10000 - 6000 - 185);
   });
@@ -149,7 +149,7 @@ void main() {
     expect(find.text('ZiG'), findsOneWidget, reason: 'amount shown in the wallet currency');
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
-    expect(find.text('Emergency Pause'), findsNothing, reason: 'the \$50 threshold is a USD amount');
+    expect(find.text('Emergency pause'), findsNothing, reason: 'the \$50 threshold is a USD amount');
     final zig = (await AccountRepository(h.db).listWithBalances()).firstWhere((a) => a.account.id == 'zig');
     expect(zig.balanceCents, 100000 - 50000);
   });

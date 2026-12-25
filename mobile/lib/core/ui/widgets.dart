@@ -110,7 +110,7 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(children: [
-          Expanded(child: Text(title, style: DT.label.copyWith(fontSize: 15))),
+          Expanded(child: Text(title, style: DT.label.copyWith(fontSize: 16, letterSpacing: -0.2))),
           if (action != null)
             GestureDetector(
               key: actionKey,

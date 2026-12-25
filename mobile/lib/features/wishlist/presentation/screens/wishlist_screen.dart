@@ -24,22 +24,18 @@ class WishlistScreen extends ConsumerWidget {
       backgroundColor: DT.bg,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: pagePadding(),
           children: [
-            Row(children: [
-              if (Navigator.of(context).canPop()) ...[
-                RoundIconButton(icon: Iconsax.arrow_left_copy, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
-                const SizedBox(width: 12),
-              ],
-              Expanded(child: Text('Wishlist', style: DT.title)),
-              RoundIconButton(
+            PageHeader(
+              title: 'Wishlist',
+              trailing: RoundIconButton(
                 key: const Key('add_wishlist'),
                 icon: Iconsax.add_copy,
                 tooltip: 'Put something on ice',
                 onPressed: () => showFormSheet<void>(context, const _AddWishlistDialog()),
               ),
-            ]),
-            const SizedBox(height: 20),
+            ),
+            const SizedBox(height: 16),
             HeroCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Row(children: [
@@ -49,7 +45,7 @@ class WishlistScreen extends ConsumerWidget {
                     child: Text('Saved by letting go',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   ),
                 ]),
                 const SizedBox(height: 6),
@@ -59,20 +55,25 @@ class WishlistScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text('$lettingGo ${lettingGo == 1 ? 'thing' : 'things'} you decided you didn\'t need',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               ]),
             ),
             const SizedBox(height: 14),
             Text(
               'Wants cool off for 14–45 days depending on price. If you still want it when the timer ends, buy it guilt-free.',
-              style: TextStyle(color: DT.text2, fontSize: 13, height: 1.4),
+              style: DT.caption.copyWith(fontSize: 13, height: 1.45),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
+            const SectionHeader('Cooling off'),
             if (active.isEmpty)
               DCard(
-                padding: EdgeInsets.all(24),
-                child: Text('Nothing on ice. Add things you want so you can decide later.',
-                    textAlign: TextAlign.center, style: TextStyle(color: DT.text2)),
+                padding: const EdgeInsets.all(24),
+                child: Column(children: [
+                  IconTile(icon: Iconsax.cloud_snow_copy, color: DT.sky, size: 48),
+                  const SizedBox(height: 14),
+                  Text('Nothing on ice. Tap + to add something you want, and decide later.',
+                      textAlign: TextAlign.center, style: DT.body.copyWith(color: DT.text2, height: 1.45)),
+                ]),
               )
             else
               for (final item in active) ...[_ItemCard(item: item, now: now), const SizedBox(height: 10)],
@@ -119,16 +120,16 @@ class _ItemCard extends ConsumerWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.name, style: DT.label.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(item.name, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
               Text(
-                isReady ? 'Ready to buy!' : '$remaining ${remaining == 1 ? 'day' : 'days'} cooldown remaining',
-                style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w600),
+                isReady ? 'Ready to buy' : '$remaining ${remaining == 1 ? 'day' : 'days'} left to cool off',
+                style: DT.caption.copyWith(color: accent, fontWeight: FontWeight.w600),
               ),
             ]),
           ),
           const SizedBox(width: 10),
-          Text(formatCents(item.priceCents), style: DT.bodyStrong.copyWith(fontSize: 16)),
+          Text(formatCents(item.priceCents), style: DT.bodyStrong.copyWith(fontSize: 15)),
         ]),
         const SizedBox(height: 14),
         Row(children: [

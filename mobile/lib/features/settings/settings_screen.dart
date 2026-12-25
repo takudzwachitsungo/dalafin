@@ -308,21 +308,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _restore() async {
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
     if (picked.isEmpty || !mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Restore backup?'),
-        content: const Text('This replaces all data on this phone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Replace', style: TextStyle(color: DT.danger)),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      icon: Iconsax.refresh_circle_copy,
+      title: 'Restore backup?',
+      message: 'This replaces all wallets and spending on this phone with the backup.',
+      confirmLabel: 'Replace',
+      danger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     await ref.read(backupServiceProvider).restoreJson(await picked.single.xFile.readAsString());
     ref.read(settingsProvider.notifier).reload();
     ref.read(dataVersionProvider.notifier).state++;
