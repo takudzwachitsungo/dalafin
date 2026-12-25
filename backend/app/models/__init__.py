@@ -9,6 +9,7 @@ from app.models.rollover import BudgetRollover
 from app.models.celebration import Celebration
 from app.models.income import Income
 from app.models.avoided_impulse import AvoidedImpulse
+from app.models.account_data import PasswordResetCode, UserSnapshot
 
 __all__ = [
     "User",
@@ -22,4 +23,6 @@ __all__ = [
     "Celebration",
     "Income",
     "AvoidedImpulse",
+    "PasswordResetCode",
+    "UserSnapshot",
 ]

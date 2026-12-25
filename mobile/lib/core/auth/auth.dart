@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers.dart';
 
@@ -8,10 +9,21 @@ import '../providers.dart';
 const defaultServerUrl = String.fromEnvironment('DALAFIN_API', defaultValue: 'http://10.0.2.2:8000');
 
 class AuthException implements Exception {
-  const AuthException(this.message);
+  const AuthException(this.message, {this.statusCode});
   final String message;
+
+  /// HTTP status, or null when the server couldn't be reached.
+  final int? statusCode;
+
+  bool get unauthorized => statusCode == 401;
+
   @override
   String toString() => message;
+}
+
+/// The session can't be renewed; the user has to sign in again.
+class SessionExpired extends AuthException {
+  const SessionExpired() : super('Your session ended. Sign in again to sync.', statusCode: 401);
 }
 
 class AuthTokens {
@@ -26,40 +38,76 @@ class AuthUser {
   final String email;
 }
 
+/// Turns a Dio failure into a message a person can act on.
+AuthException apiError(DioException e, String base) {
+  final res = e.response;
+  if (res == null) {
+    return AuthException("Can't reach the server at ${base.replaceFirst(RegExp(r'^https?://'), '')}. "
+        'Check your connection or the server address.');
+  }
+  final data = res.data;
+  final detail = data is Map ? data['detail'] : null;
+  String msg;
+  if (detail is String && detail.isNotEmpty) {
+    msg = detail;
+  } else if (detail is List && detail.isNotEmpty && detail.first is Map && (detail.first as Map)['msg'] is String) {
+    final first = detail.first as Map;
+    final loc = first['loc'];
+    final field = loc is List && loc.isNotEmpty ? '${loc.last}'.replaceAll('_', ' ') : '';
+    final text = first['msg'] as String;
+    msg = field.isEmpty ? _capital(text) : '${_capital(field)}: $text';
+  } else {
+    msg = 'Something went wrong (${res.statusCode}). Try again.';
+  }
+  return AuthException(msg, statusCode: res.statusCode);
+}
+
+String _capital(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// A Dio client for [base] with the app's timeouts.
+Dio apiDio({HttpClientAdapter? adapter}) {
+  final dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 10),
+    receiveTimeout: const Duration(seconds: 20),
+    responseType: ResponseType.json,
+  ));
+  if (adapter != null) dio.httpClientAdapter = adapter;
+  return dio;
+}
+
+String trimBase(String url) => url.replaceAll(RegExp(r'/+$'), '');
+
 /// The backend's account endpoints (FastAPI `/api/v1/auth/*`).
 abstract class AuthApi {
   Future<void> register(String name, String email, String password);
   Future<AuthTokens> login(String email, String password);
   Future<AuthUser> me(String token);
+  Future<AuthTokens> refresh(String refreshToken);
+  Future<void> forgotPassword(String email);
+  Future<void> resetPassword(String email, String code, String newPassword);
 }
 
 class HttpAuthApi implements AuthApi {
   HttpAuthApi(String baseUrl, {HttpClientAdapter? adapter})
-      : _base = baseUrl.replaceAll(RegExp(r'/+$'), ''),
-        _dio = Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 15),
-          responseType: ResponseType.json,
-        )) {
-    if (adapter != null) _dio.httpClientAdapter = adapter;
-  }
+      : _base = trimBase(baseUrl),
+        _dio = apiDio(adapter: adapter);
 
   final String _base;
   final Dio _dio;
 
   String _url(String path) => '$_base/api/v1/auth$path';
+  static final _json = Options(contentType: Headers.jsonContentType);
 
   @override
-  Future<void> register(String name, String email, String password) => _guard(() => _dio.post(_url('/register'),
-      data: {'name': name, 'email': email, 'password': password}, options: Options(contentType: Headers.jsonContentType)));
+  Future<void> register(String name, String email, String password) =>
+      _guard(() => _dio.post(_url('/register'), data: {'name': name, 'email': email, 'password': password}, options: _json));
 
   @override
   Future<AuthTokens> login(String email, String password) async {
     final res = await _guard(() => _dio.post(_url('/login'),
         data: {'username': email, 'password': password},
         options: Options(contentType: Headers.formUrlEncodedContentType)));
-    final data = res.data as Map;
-    return AuthTokens(data['access_token'] as String, (data['refresh_token'] as String?) ?? '');
+    return _tokens(res.data as Map);
   }
 
   @override
@@ -69,36 +117,97 @@ class HttpAuthApi implements AuthApi {
     return AuthUser(name: (data['name'] as String?) ?? '', email: (data['email'] as String?) ?? '');
   }
 
+  @override
+  Future<AuthTokens> refresh(String refreshToken) async {
+    final res = await _guard(() => _dio.post(_url('/refresh'), data: {'refresh_token': refreshToken}, options: _json));
+    final data = res.data as Map;
+    return AuthTokens(data['access_token'] as String, (data['refresh_token'] as String?) ?? refreshToken);
+  }
+
+  @override
+  Future<void> forgotPassword(String email) =>
+      _guard(() => _dio.post(_url('/forgot-password'), data: {'email': email}, options: _json));
+
+  @override
+  Future<void> resetPassword(String email, String code, String newPassword) => _guard(() => _dio.post(
+      _url('/reset-password'),
+      data: {'email': email, 'code': code, 'new_password': newPassword},
+      options: _json));
+
+  static AuthTokens _tokens(Map data) =>
+      AuthTokens(data['access_token'] as String, (data['refresh_token'] as String?) ?? '');
+
   Future<Response<dynamic>> _guard(Future<Response<dynamic>> Function() call) async {
     try {
       return await call();
     } on DioException catch (e) {
-      throw AuthException(_message(e));
+      throw apiError(e, _base);
     }
   }
-
-  String _message(DioException e) {
-    final res = e.response;
-    if (res == null) {
-      return "Can't reach the server at ${_base.replaceFirst(RegExp(r'^https?://'), '')}. "
-          'Check your connection or the server address.';
-    }
-    final data = res.data;
-    final detail = data is Map ? data['detail'] : null;
-    if (detail is String && detail.isNotEmpty) return detail;
-    if (detail is List && detail.isNotEmpty) {
-      final first = detail.first;
-      if (first is Map && first['msg'] is String) {
-        final field = (first['loc'] is List && (first['loc'] as List).isNotEmpty) ? '${(first['loc'] as List).last}' : '';
-        final msg = (first['msg'] as String);
-        return field.isEmpty ? _capital(msg) : '${_capital(field)}: $msg';
-      }
-    }
-    return 'Something went wrong (${res.statusCode}). Try again.';
-  }
-
-  static String _capital(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
+
+/// Where the session tokens live: the platform keystore (Android Keystore / iOS Keychain).
+abstract class TokenStore {
+  Future<AuthTokens?> read();
+  Future<void> write(AuthTokens tokens);
+  Future<void> clear();
+}
+
+class SecureTokenStore implements TokenStore {
+  SecureTokenStore([FlutterSecureStorage? storage]) : _s = storage ?? const FlutterSecureStorage();
+  final FlutterSecureStorage _s;
+  static const _access = 'dalafin_access', _refresh = 'dalafin_refresh';
+
+  @override
+  Future<AuthTokens?> read() async {
+    final a = await _s.read(key: _access);
+    if (a == null || a.isEmpty) return null;
+    return AuthTokens(a, await _s.read(key: _refresh) ?? '');
+  }
+
+  @override
+  Future<void> write(AuthTokens t) async {
+    await _s.write(key: _access, value: t.access);
+    await _s.write(key: _refresh, value: t.refresh);
+  }
+
+  @override
+  Future<void> clear() async {
+    await _s.delete(key: _access);
+    await _s.delete(key: _refresh);
+  }
+}
+
+class MemoryTokenStore implements TokenStore {
+  MemoryTokenStore([this.tokens]);
+  AuthTokens? tokens;
+
+  @override
+  Future<AuthTokens?> read() async => tokens;
+  @override
+  Future<void> write(AuthTokens t) async => tokens = t;
+  @override
+  Future<void> clear() async => tokens = null;
+}
+
+/// Reads the saved session at start-up, moving tokens an older build kept in
+/// plain shared preferences into the secure store.
+Future<AuthTokens?> loadTokens(TokenStore store, SharedPreferences prefs) async {
+  final legacy = prefs.getString('auth_token');
+  if (legacy != null && legacy.isNotEmpty) {
+    final moved = AuthTokens(legacy, prefs.getString('auth_refresh') ?? '');
+    await store.write(moved);
+    await prefs.remove('auth_token');
+    await prefs.remove('auth_refresh');
+    return moved;
+  }
+  return store.read();
+}
+
+final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
+
+/// The session read by [loadTokens] before the app starts (main overrides it).
+final initialTokensProvider = Provider<AuthTokens?>((ref) => null);
 
 /// Server address, saved on the phone so a real device can reach a server on the network.
 class ServerUrlNotifier extends StateNotifier<String> {
@@ -107,7 +216,7 @@ class ServerUrlNotifier extends StateNotifier<String> {
   static const _key = 'api_base_url';
 
   static String normalise(String raw) {
-    var v = raw.trim().replaceAll(RegExp(r'/+$'), '');
+    var v = trimBase(raw.trim());
     if (v.isEmpty) return defaultServerUrl;
     if (!RegExp(r'^https?://').hasMatch(v)) v = 'http://$v';
     return v;
@@ -125,27 +234,24 @@ final serverUrlProvider =
 final authApiProvider = Provider<AuthApi>((ref) => HttpAuthApi(ref.watch(serverUrlProvider)));
 
 class AuthState {
-  const AuthState({this.token, this.email = '', this.name = ''});
-  final String? token;
+  const AuthState({this.tokens, this.email = '', this.name = ''});
+  final AuthTokens? tokens;
   final String email;
   final String name;
-  bool get signedIn => token != null && token!.isNotEmpty;
+  bool get signedIn => tokens != null && tokens!.access.isNotEmpty;
 }
 
-/// Who is signed in. The token lives in shared preferences, like the rest of the app's settings.
+/// Who is signed in. Tokens go to the secure store; email and name to preferences.
 class AuthController extends StateNotifier<AuthState> {
-  AuthController(this._ref, this._prefs)
-      : super(AuthState(
-          token: _prefs.getString(_token),
-          email: _prefs.getString(_email) ?? '',
-          name: _prefs.getString(_name) ?? '',
-        ));
+  AuthController(this._ref, this._prefs, AuthTokens? initial)
+      : super(AuthState(tokens: initial, email: _prefs.getString(_email) ?? '', name: _prefs.getString(_name) ?? ''));
 
   final Ref _ref;
   final SharedPreferences _prefs;
-  static const _token = 'auth_token', _refresh = 'auth_refresh', _email = 'auth_email', _name = 'auth_name';
+  static const _email = 'auth_email', _name = 'auth_name';
 
   AuthApi get _api => _ref.read(authApiProvider);
+  TokenStore get _store => _ref.read(tokenStoreProvider);
 
   static String cleanEmail(String email) => email.trim().toLowerCase();
 
@@ -153,12 +259,12 @@ class AuthController extends StateNotifier<AuthState> {
     final e = cleanEmail(email);
     final tokens = await _api.login(e, password);
     final user = await _api.me(tokens.access);
-    await _prefs.setString(_token, tokens.access);
-    await _prefs.setString(_refresh, tokens.refresh);
-    await _prefs.setString(_email, user.email.isEmpty ? e : user.email);
+    final savedEmail = user.email.isEmpty ? e : user.email;
+    await _store.write(tokens);
+    await _prefs.setString(_email, savedEmail);
     await _prefs.setString(_name, user.name);
     if (user.name.trim().isNotEmpty) await _ref.read(userNameProvider.notifier).set(user.name);
-    state = AuthState(token: tokens.access, email: user.email.isEmpty ? e : user.email, name: user.name);
+    state = AuthState(tokens: tokens, email: savedEmail, name: user.name);
   }
 
   Future<void> signUp(String name, String email, String password) async {
@@ -166,14 +272,43 @@ class AuthController extends StateNotifier<AuthState> {
     await signIn(email, password);
   }
 
+  Future<void> requestReset(String email) => _api.forgotPassword(cleanEmail(email));
+
+  /// Sets the new password with the emailed code, then signs in with it.
+  Future<void> resetPassword(String email, String code, String newPassword) async {
+    await _api.resetPassword(cleanEmail(email), code.trim(), newPassword);
+    await signIn(email, newPassword);
+  }
+
+  /// Runs [call] with the access token, renewing the session once if it has expired.
+  Future<T> authorized<T>(Future<T> Function(String accessToken) call) async {
+    final tokens = state.tokens;
+    if (tokens == null) throw const SessionExpired();
+    try {
+      return await call(tokens.access);
+    } on AuthException catch (e) {
+      if (!e.unauthorized) rethrow;
+    }
+    final AuthTokens renewed;
+    try {
+      renewed = await _api.refresh(tokens.refresh);
+    } on AuthException catch (e) {
+      if (e.unauthorized || e.statusCode == 422) throw const SessionExpired();
+      rethrow;
+    }
+    await _store.write(renewed);
+    state = AuthState(tokens: renewed, email: state.email, name: state.name);
+    return call(renewed.access);
+  }
+
   /// Forgets the account on this phone. Local data (wallets, spending) stays.
   Future<void> signOut() async {
-    for (final k in [_token, _refresh, _email, _name]) {
-      await _prefs.remove(k);
-    }
+    await _store.clear();
+    await _prefs.remove(_email);
+    await _prefs.remove(_name);
     state = const AuthState();
   }
 }
 
 final authProvider = StateNotifierProvider<AuthController, AuthState>(
-    (ref) => AuthController(ref, ref.watch(sharedPrefsProvider)));
+    (ref) => AuthController(ref, ref.watch(sharedPrefsProvider), ref.watch(initialTokensProvider)));

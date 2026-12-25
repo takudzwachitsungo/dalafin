@@ -8,6 +8,7 @@ import 'package:dalafin/core/ui/tokens.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/main.dart';
 import 'package:dalafin/core/auth/auth.dart';
+import 'package:dalafin/core/sync/sync.dart';
 import 'fake_auth.dart';
 import 'test_db.dart';
 
@@ -21,8 +22,19 @@ class TestHarness {
   /// Answers sign in / sign up; set `auth.error` to make them fail.
   final FakeAuthApi auth = FakeAuthApi();
 
+  /// The account's copy of the data, for sync.
+  final FakeSnapshotApi remote = FakeSnapshotApi();
+
+  /// The secure store; holds a session when the harness starts signed in.
+  late final MemoryTokenStore tokens = MemoryTokenStore(signedIn ? const AuthTokens('test-token', 'test-refresh') : null);
+  bool signedIn = true;
+
   List<Override> get overrides => [
         authApiProvider.overrideWithValue(auth),
+        tokenStoreProvider.overrideWithValue(tokens),
+        initialTokensProvider.overrideWithValue(tokens.tokens),
+        snapshotApiProvider.overrideWithValue(remote),
+        autoSyncProvider.overrideWithValue(false),
         databaseProvider.overrideWithValue(db),
         sharedPrefsProvider.overrideWithValue(prefs),
         clockProvider.overrideWithValue(() => now),
@@ -34,8 +46,7 @@ class TestHarness {
   /// Starts signed in (as most screens assume) unless [signedIn] is false.
   static Future<TestHarness> create(WidgetTester tester,
       {DateTime? now, BudgetSettings? settings, bool signedIn = true}) async {
-    SharedPreferences.setMockInitialValues(
-        signedIn ? {'auth_token': 'test-token', 'auth_email': 'tk@example.com'} : <String, Object>{});
+    SharedPreferences.setMockInitialValues(signedIn ? {'auth_email': 'tk@example.com'} : <String, Object>{});
     DT.palette = DTPalette.light; // each test starts on the default theme
     final prefs = await SharedPreferences.getInstance();
     final db = await openTestDb();
@@ -43,7 +54,7 @@ class TestHarness {
     for (final t in ['transactions', 'day_closes', 'wishlist_items', 'category_limits', 'reflections', 'accounts']) {
       await raw.delete(t);
     }
-    final h = TestHarness(db, prefs, now ?? DateTime(2026, 11, 10, 12));
+    final h = TestHarness(db, prefs, now ?? DateTime(2026, 11, 10, 12))..signedIn = signedIn;
     if (settings != null) {
       await ProviderContainer(overrides: h.overrides).read(settingsProvider.notifier).save(settings);
     }

@@ -10,6 +10,7 @@ import 'core/constants/app_theme.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/providers.dart';
 import 'core/storage/app_database.dart';
+import 'core/sync/sync.dart';
 import 'core/ui/kit.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/dashboard/presentation/screens/today_dashboard_screen.dart';
@@ -31,9 +32,18 @@ void main() async {
   await NotificationService.instance.initialize();
   final prefs = await SharedPreferences.getInstance();
   final dbPath = p.join(await getDatabasesPath(), 'dalafin.db');
+  final tokenStore = SecureTokenStore();
+  AuthTokens? tokens;
+  try {
+    tokens = await loadTokens(tokenStore, prefs);
+  } catch (_) {
+    tokens = null; // keystore unreadable (e.g. after a restore to a new phone): sign in again
+  }
   runApp(ProviderScope(
     overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
+      tokenStoreProvider.overrideWithValue(tokenStore),
+      initialTokensProvider.overrideWithValue(tokens),
       databaseProvider.overrideWithValue(AppDatabase(factory: databaseFactory, path: dbPath)),
     ],
     child: const DalafinApp(),
@@ -98,6 +108,10 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Start syncing: pushes this phone's data after changes while signed in.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(autoSyncProvider)) ref.read(syncProvider.notifier).push();
+    });
   }
 
   @override

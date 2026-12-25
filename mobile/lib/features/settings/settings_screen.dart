@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:intl/intl.dart';
 import '../../core/auth/auth.dart';
+import '../../core/sync/sync.dart';
 import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
@@ -147,6 +149,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 28),
             const SectionHeader('Account'),
             GroupCard(children: [
+              _syncRow(),
               GroupRow(
                 key: const Key('server_row'),
                 icon: Iconsax.global_copy,
@@ -180,7 +183,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       confirmLabel: 'Sign out',
       danger: true,
     );
-    if (yes) await ref.read(authProvider.notifier).signOut();
+    if (!yes) return;
+    ref.read(syncProvider.notifier).reset();
+    await ref.read(authProvider.notifier).signOut();
+  }
+
+  /// Sync state of the account copy; tap to sync now.
+  Widget _syncRow() {
+    final s = ref.watch(syncProvider);
+    final now = ref.watch(clockProvider)();
+    String when(DateTime at) {
+      final mins = now.difference(at).inMinutes;
+      if (mins < 1) return 'just now';
+      if (mins < 60) return '$mins min ago';
+      if (dayKey(at) == dayKey(now)) return 'at ${DateFormat('HH:mm').format(at)}';
+      return 'on ${DateFormat('d MMM').format(at)}';
+    }
+
+    final (subtitle, color) = switch (s.phase) {
+      SyncPhase.syncing => ('Syncing…', DT.sky),
+      SyncPhase.failed => (s.message ?? 'Sync failed', DT.danger),
+      SyncPhase.needsSignIn => (s.message ?? 'Sign in again to sync', DT.amber),
+      SyncPhase.otherAccount => (s.message ?? 'Not synced', DT.amber),
+      _ => (s.at == null ? 'Not synced yet' : 'Synced ${when(s.at!)}', DT.limeInk),
+    };
+    return GroupRow(
+      key: const Key('sync_row'),
+      icon: Iconsax.cloud_change_copy,
+      color: color,
+      title: 'Sync',
+      subtitle: subtitle,
+      onTap: s.phase == SyncPhase.syncing
+          ? null
+          : (s.phase == SyncPhase.needsSignIn ? _signInAgain : () => ref.read(syncProvider.notifier).push(force: true)),
+      trailing: s.phase == SyncPhase.syncing
+          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: DT.sky))
+          : null,
+    );
+  }
+
+  /// The session can't be renewed: sign out (data stays) so the user can sign in again.
+  Future<void> _signInAgain() async {
+    ref.read(syncProvider.notifier).reset();
+    await ref.read(authProvider.notifier).signOut();
   }
 
   /// Avatar with the name's initial, and the name used in the Home greeting.

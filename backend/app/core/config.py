@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
     
+    # Email for password reset codes (optional; see app/core/mailer.py)
+    SMTP_HOST: Optional[str] = None
+    SMTP_PORT: int = 587
+    SMTP_USER: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    SMTP_FROM: Optional[str] = None
+    RESET_CODE_MINUTES: int = 15
+
     # Rate Limiting
     RATE_LIMIT_TRANSACTIONS: int = 100
     RATE_LIMIT_AUTH_ATTEMPTS: int = 5

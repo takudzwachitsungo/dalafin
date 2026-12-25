@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../core/auth/auth.dart';
+import '../../core/sync/sync.dart';
 import '../../core/ui/kit.dart';
 
 final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -271,8 +272,9 @@ mixin _Submitting<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool busy = false;
   String? error;
 
-  /// Runs [action]; on success clears the auth screens so the app's home shows.
-  Future<void> submit(Future<void> Function() action) async {
+  /// Runs [action]. When it signs in, sync runs (it may restore this account's data)
+  /// and the auth screens close so the app's home shows.
+  Future<void> submit(Future<void> Function() action, {bool signsIn = true}) async {
     FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
@@ -280,6 +282,8 @@ mixin _Submitting<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     });
     try {
       await action();
+      if (!signsIn) return;
+      await ref.read(syncProvider.notifier).afterSignIn();
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } on AuthException catch (e) {
       if (mounted) setState(() => error = e.message);
@@ -345,7 +349,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _Submitting {
             onSubmitted: (_) => _go(),
             errorText: _passwordError,
           ),
-          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const Key('forgot_password'),
+              style: TextButton.styleFrom(foregroundColor: DT.limeInk),
+              onPressed: () => Navigator.push(context, _route(ResetPasswordScreen(email: _email.text.trim()))),
+              child: Text('Forgot password?', style: DT.bodyStrong.copyWith(color: DT.limeInk)),
+            ),
+          ),
         ],
         button: PrimaryButton(
           buttonKey: const Key('sign_in_submit'),
@@ -445,4 +457,124 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _Submitting {
           onTap: () => Navigator.pushReplacement(context, _route(const SignInScreen())),
         ),
       );
+}
+
+/// Forgot password: send a 6-digit code to the email, then set a new password with it.
+class ResetPasswordScreen extends ConsumerStatefulWidget {
+  const ResetPasswordScreen({super.key, this.email = ''});
+  final String email;
+
+  @override
+  ConsumerState<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
+}
+
+class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> with _Submitting {
+  late final _email = TextEditingController(text: widget.email);
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  bool _sent = false;
+  String? _emailError, _codeError, _passwordError;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final email = _email.text.trim();
+    setState(() => _emailError =
+        email.isEmpty ? 'Enter your email' : (_emailPattern.hasMatch(email) ? null : 'Enter a valid email'));
+    if (_emailError != null) return;
+    await submit(() async {
+      await ref.read(authProvider.notifier).requestReset(email);
+      if (mounted) setState(() => _sent = true);
+    }, signsIn: false);
+  }
+
+  void _reset() {
+    setState(() {
+      _codeError = RegExp(r'^\d{6}$').hasMatch(_code.text.trim()) ? null : 'Enter the 6-digit code';
+      _passwordError = _password.text.length < minPasswordLength ? 'Use at least $minPasswordLength characters' : null;
+    });
+    if (_codeError != null || _passwordError != null) return;
+    submit(() => ref.read(authProvider.notifier).resetPassword(_email.text, _code.text, _password.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_sent) {
+      return _AuthScaffold(
+        title: 'Reset your password',
+        subtitle: 'Enter your account email and we\'ll send you a 6-digit code.',
+        error: error,
+        fields: [
+          DTextField(
+            key: const Key('reset_email'),
+            controller: _email,
+            label: 'Email',
+            hint: 'you@example.com',
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _send(),
+            errorText: _emailError,
+          ),
+          const SizedBox(height: 16),
+        ],
+        button: PrimaryButton(
+          buttonKey: const Key('reset_send'),
+          label: busy ? 'Sending…' : 'Send code',
+          onPressed: busy ? null : _send,
+        ),
+        footer: _SwitchLink(question: 'Remembered it?', action: 'Sign in', onTap: () => Navigator.pop(context)),
+      );
+    }
+    return _AuthScaffold(
+      title: 'Check your email',
+      subtitle: 'If ${_email.text.trim()} has an account, a 6-digit code is on its way. It works for 15 minutes.',
+      error: error,
+      fields: [
+        DTextField(
+          key: const Key('reset_code'),
+          controller: _code,
+          label: 'Code',
+          hint: '123456',
+          keyboardType: TextInputType.number,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          textInputAction: TextInputAction.next,
+          errorText: _codeError,
+        ),
+        const SizedBox(height: 14),
+        DTextField(
+          key: const Key('auth_password'),
+          controller: _password,
+          label: 'New password',
+          hint: 'At least $minPasswordLength characters',
+          password: true,
+          autofillHints: const [AutofillHints.newPassword],
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _reset(),
+          errorText: _passwordError,
+        ),
+        const SizedBox(height: 16),
+      ],
+      button: PrimaryButton(
+        buttonKey: const Key('reset_submit'),
+        label: busy ? 'Saving…' : 'Set new password',
+        onPressed: busy ? null : _reset,
+      ),
+      footer: _SwitchLink(
+        key: const Key('reset_resend'),
+        question: 'No code?',
+        action: 'Send a new one',
+        onTap: () => setState(() {
+          _sent = false;
+          error = null;
+        }),
+      ),
+    );
+  }
 }
