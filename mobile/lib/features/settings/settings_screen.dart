@@ -6,12 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../core/auth/auth.dart';
 import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../data/backup_service.dart';
 import '../../domain/budget_engine.dart';
 import '../../domain/models.dart';
+import '../auth/auth_screens.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -68,32 +70,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       backgroundColor: DT.bg,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: pagePadding(),
           children: [
-            Row(children: [
-              if (Navigator.of(context).canPop())
-                RoundIconButton(icon: Iconsax.arrow_left_copy, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
-              if (Navigator.of(context).canPop()) const SizedBox(width: 12),
-              Text('Profile', style: DT.title),
-            ]),
-            const SizedBox(height: 20),
+            const PageHeader(title: 'Profile'),
+            const SizedBox(height: 16),
             _profileCard(),
             const SizedBox(height: 28),
-            _heading('Monthly budget'),
+            const SectionHeader('Monthly budget'),
             DCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _moneyField('settings_income', _income, 'Monthly income'),
                 _moneyField('settings_fixed', _fixed, 'Fixed bills each month'),
                 _moneyField('settings_savings', _savings, 'Savings target each month'),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Row(children: [
-                  Expanded(child: Text('Safe daily spend', style: DT.caption)),
+                  Expanded(child: Text('Safe daily spend', style: DT.body.copyWith(color: DT.text2))),
                   Text(
                     draft == null ? 'Enter a monthly income.' : formatCents(dailyLimitCents(draft, now)),
-                    style: DT.bodyStrong.copyWith(color: DT.limeInk, fontSize: 18),
+                    style: DT.cardNumber.copyWith(color: DT.limeInk, fontSize: 20),
                   ),
                 ]),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 PrimaryButton(
                   buttonKey: const Key('settings_save'),
                   label: 'Save budget',
@@ -102,7 +99,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ]),
             ),
             const SizedBox(height: 28),
-            _heading('Appearance'),
+            const SectionHeader('Appearance'),
             SegmentedPills(
               keyPrefix: 'appearance',
               options: const ['Light', 'Dark'],
@@ -110,72 +107,142 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onChanged: (i) => ref.read(darkThemeProvider.notifier).setDark(i == 1),
             ),
             const SizedBox(height: 28),
-            _heading('Your data'),
+            const SectionHeader('Your data'),
+            Opacity(
+              opacity: _busy ? 0.5 : 1,
+              child: GroupCard(children: [
+                GroupRow(
+                  key: const Key('backup_export'),
+                  icon: Iconsax.document_upload_copy,
+                  color: DT.limeInk,
+                  title: 'Back up',
+                  subtitle: 'Save a backup file and share it',
+                  onTap: _busy ? null : () => _guard(_backup),
+                ),
+                GroupRow(
+                  key: const Key('backup_restore'),
+                  icon: Iconsax.refresh_circle_copy,
+                  color: DT.amber,
+                  title: 'Restore',
+                  subtitle: 'Replace this phone\'s data from a backup',
+                  onTap: _busy ? null : () => _guard(_restore),
+                ),
+                GroupRow(
+                  key: const Key('csv_export'),
+                  icon: Iconsax.document_text_copy,
+                  color: DT.sky,
+                  title: 'Export CSV',
+                  subtitle: 'All transactions, for Excel or Sheets',
+                  onTap: _busy ? null : () => _guard(_exportCsv),
+                ),
+              ]),
+            ),
             Padding(
-              padding: EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
               child: Text(
-                'Everything stays on this phone. Back up to a file you keep somewhere safe (Drive, email, WhatsApp to yourself).',
-                style: TextStyle(color: DT.text2, fontSize: 13, height: 1.4),
+                'Your wallets and spending are kept on this phone. Back up to a file you keep somewhere safe.',
+                style: DT.caption.copyWith(height: 1.45),
               ),
             ),
-            _actionTile(const Key('backup_export'), Iconsax.document_upload_copy, DT.limeInk, 'Back up',
-                'Save a backup file and share it', _backup),
-            _actionTile(const Key('backup_restore'), Iconsax.refresh_circle_copy, DT.amber, 'Restore',
-                'Replace this phone\'s data from a backup', _restore),
-            _actionTile(const Key('csv_export'), Iconsax.document_text_copy, DT.sky, 'Export CSV',
-                'All transactions, for Excel or Sheets', _exportCsv),
+            const SizedBox(height: 28),
+            const SectionHeader('Account'),
+            GroupCard(children: [
+              GroupRow(
+                key: const Key('server_row'),
+                icon: Iconsax.global_copy,
+                color: DT.purple,
+                title: 'Server',
+                subtitle: ref.watch(serverUrlProvider).replaceFirst(RegExp(r'^https?://'), ''),
+                onTap: () => showServerSheet(context),
+              ),
+              GroupRow(
+                key: const Key('sign_out'),
+                icon: Iconsax.logout_copy,
+                color: DT.danger,
+                title: 'Sign out',
+                titleColor: DT.danger,
+                onTap: _signOut,
+                trailing: const SizedBox.shrink(),
+              ),
+            ]),
           ],
         ),
       ),
     );
   }
 
-  Widget _heading(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 12, left: 4),
-        child: Text(text.toUpperCase(), style: DT.caption.copyWith(letterSpacing: 1.1, fontSize: 11, fontWeight: FontWeight.w700)),
-      );
+  Future<void> _signOut() async {
+    final yes = await confirmDialog(
+      context,
+      icon: Iconsax.logout_copy,
+      title: 'Sign out?',
+      message: 'Your wallets and spending stay on this phone. Sign in again to keep using Dalafin.',
+      confirmLabel: 'Sign out',
+      danger: true,
+    );
+    if (yes) await ref.read(authProvider.notifier).signOut();
+  }
 
   /// Avatar with the name's initial, and the name used in the Home greeting.
   Widget _profileCard() {
     final saved = ref.watch(userNameProvider);
+    final email = ref.watch(authProvider.select((a) => a.email));
     final initial = saved.isEmpty ? null : saved.characters.first.toUpperCase();
     final changed = _name.text.trim() != saved;
     return DCard(
-      padding: const EdgeInsets.all(16),
-      child: Row(children: [
-        Container(
-          width: 52,
-          height: 52,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: DT.lime, shape: BoxShape.circle),
-          child: initial == null
-              ? Icon(Iconsax.user_copy, color: DT.onLime, size: 22)
-              : Text(initial, style: TextStyle(color: DT.onLime, fontSize: 20, fontWeight: FontWeight.w700)),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: DTextField(
-            key: const Key('profile_name'),
-            controller: _name,
-            label: 'Your name',
-            hint: 'Shown in the Home greeting',
-            onChanged: (_) => setState(() {}),
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: DT.lime, shape: BoxShape.circle),
+            child: initial == null
+                ? Icon(Iconsax.user_copy, color: DT.onLime, size: 24)
+                : Text(initial, style: TextStyle(color: DT.onLime, fontSize: 22, fontWeight: FontWeight.w700)),
           ),
-        ),
-        const SizedBox(width: 8),
-        RoundIconButton(
-          key: const Key('profile_name_save'),
-          icon: Iconsax.tick_circle_copy,
-          tooltip: 'Save name',
-          onPressed: changed
-              ? () async {
-                  await ref.read(userNameProvider.notifier).set(_name.text);
-                  _name.text = ref.read(userNameProvider);
-                  if (mounted) FocusScope.of(context).unfocus();
-                  setState(() {});
-                }
-              : null,
-        ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(saved.isEmpty ? 'Add your name' : saved,
+                  style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (email.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(email, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: DTextField(
+              key: const Key('profile_name'),
+              controller: _name,
+              label: 'Name in your greeting',
+              hint: 'e.g. Takudzwa',
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: RoundIconButton(
+              key: const Key('profile_name_save'),
+              icon: Iconsax.tick_circle_copy,
+              tooltip: 'Save name',
+              onPressed: changed
+                  ? () async {
+                      await ref.read(userNameProvider.notifier).set(_name.text);
+                      _name.text = ref.read(userNameProvider);
+                      if (mounted) FocusScope.of(context).unfocus();
+                      setState(() {});
+                    }
+                  : null,
+            ),
+          ),
+        ]),
       ]),
     );
   }
@@ -189,31 +256,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           prefix: r'$ ',
           onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-      );
-
-  Widget _actionTile(Key key, IconData icon, Color color, String title, String subtitle, Future<void> Function() onTap) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Opacity(
-          opacity: _busy ? 0.5 : 1,
-          child: DCard(
-            key: key,
-            padding: const EdgeInsets.all(14),
-            onTap: _busy ? null : () => _guard(onTap),
-            child: Row(children: [
-              IconTile(icon: icon, color: color, size: 42),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: DT.label.copyWith(fontSize: 15)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: DT.caption),
-                ]),
-              ),
-              Icon(Iconsax.arrow_right_3_copy, color: DT.text3),
-            ]),
-          ),
         ),
       );
 

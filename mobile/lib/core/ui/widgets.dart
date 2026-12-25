@@ -363,7 +363,8 @@ class FieldLabel extends StatelessWidget {
 }
 
 /// Text field: label above, soft filled box, lime outline while typing.
-class DTextField extends StatelessWidget {
+/// With [password] it hides the text and shows an eye button keyed `<key>_toggle`.
+class DTextField extends StatefulWidget {
   const DTextField({
     super.key,
     required this.controller,
@@ -374,6 +375,12 @@ class DTextField extends StatelessWidget {
     this.maxLines = 1,
     this.hint,
     this.autofocus = false,
+    this.password = false,
+    this.errorText,
+    this.autofillHints,
+    this.textInputAction,
+    this.onSubmitted,
+    this.enabled = true,
   });
   final TextEditingController controller;
   final String label;
@@ -383,33 +390,70 @@ class DTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final int maxLines;
   final bool autofocus;
+  final bool password;
+  final String? errorText;
+  final Iterable<String>? autofillHints;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final bool enabled;
+
+  @override
+  State<DTextField> createState() => _DTextFieldState();
+}
+
+class _DTextFieldState extends State<DTextField> {
+  bool _hidden = true;
 
   @override
   Widget build(BuildContext context) {
+    final w = widget;
     final radius = BorderRadius.circular(14);
+    final keyName = w.key is ValueKey<String> ? (w.key as ValueKey<String>).value : 'field';
+    final plain = w.keyboardType == null && !w.password;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      FieldLabel(label),
+      FieldLabel(w.label),
       TextField(
-        controller: controller,
-        onChanged: onChanged,
-        keyboardType: keyboardType,
-        maxLines: maxLines,
-        autofocus: autofocus,
+        controller: w.controller,
+        onChanged: w.onChanged,
+        onSubmitted: w.onSubmitted,
+        keyboardType: w.keyboardType,
+        maxLines: w.password ? 1 : w.maxLines,
+        autofocus: w.autofocus,
+        enabled: w.enabled,
+        obscureText: w.password && _hidden,
+        autocorrect: !w.password && w.keyboardType != TextInputType.emailAddress,
+        enableSuggestions: !w.password,
+        autofillHints: w.autofillHints,
+        textInputAction: w.textInputAction,
         style: DT.body.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
         cursorColor: DT.limeInk,
-        textCapitalization: keyboardType == null ? TextCapitalization.sentences : TextCapitalization.none,
+        textCapitalization: plain ? TextCapitalization.sentences : TextCapitalization.none,
         decoration: InputDecoration(
           isDense: true,
-          hintText: hint,
-          prefixText: prefix,
+          hintText: w.hint,
+          prefixText: w.prefix,
           prefixStyle: DT.body.copyWith(fontSize: 15, color: DT.text2),
           hintStyle: DT.body.copyWith(fontSize: 15, color: DT.text3),
+          errorText: w.errorText,
+          errorStyle: DT.caption.copyWith(color: DT.danger, fontWeight: FontWeight.w500),
+          errorMaxLines: 2,
           filled: true,
           fillColor: DT.surfaceHigh,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          suffixIcon: w.password
+              ? IconButton(
+                  key: Key('${keyName}_toggle'),
+                  tooltip: _hidden ? 'Show password' : 'Hide password',
+                  icon: Icon(_hidden ? Iconsax.eye_copy : Iconsax.eye_slash_copy, size: 20, color: DT.text2),
+                  onPressed: () => setState(() => _hidden = !_hidden),
+                )
+              : null,
           border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
           enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
+          disabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
           focusedBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: DT.limeInk, width: 1.5)),
+          errorBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: DT.danger, width: 1.2)),
+          focusedErrorBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: DT.danger, width: 1.5)),
         ),
       ),
     ]);

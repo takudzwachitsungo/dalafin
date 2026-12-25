@@ -7,6 +7,8 @@ import 'package:dalafin/core/storage/app_database.dart';
 import 'package:dalafin/core/ui/tokens.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/main.dart';
+import 'package:dalafin/core/auth/auth.dart';
+import 'fake_auth.dart';
 import 'test_db.dart';
 
 /// Everything a widget test needs: an in-memory DB, mock prefs and a clock.
@@ -16,7 +18,11 @@ class TestHarness {
   final SharedPreferences prefs;
   DateTime now;
 
+  /// Answers sign in / sign up; set `auth.error` to make them fail.
+  final FakeAuthApi auth = FakeAuthApi();
+
   List<Override> get overrides => [
+        authApiProvider.overrideWithValue(auth),
         databaseProvider.overrideWithValue(db),
         sharedPrefsProvider.overrideWithValue(prefs),
         clockProvider.overrideWithValue(() => now),
@@ -25,8 +31,11 @@ class TestHarness {
 
   /// sqflite keeps one shared in-memory database per path, and closing it
   /// inside a widget test never completes, so each harness wipes it instead.
-  static Future<TestHarness> create(WidgetTester tester, {DateTime? now, BudgetSettings? settings}) async {
-    SharedPreferences.setMockInitialValues({});
+  /// Starts signed in (as most screens assume) unless [signedIn] is false.
+  static Future<TestHarness> create(WidgetTester tester,
+      {DateTime? now, BudgetSettings? settings, bool signedIn = true}) async {
+    SharedPreferences.setMockInitialValues(
+        signedIn ? {'auth_token': 'test-token', 'auth_email': 'tk@example.com'} : <String, Object>{});
     DT.palette = DTPalette.light; // each test starts on the default theme
     final prefs = await SharedPreferences.getInstance();
     final db = await openTestDb();

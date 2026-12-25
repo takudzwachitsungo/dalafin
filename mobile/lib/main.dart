@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
+import 'core/auth/auth.dart';
 import 'core/constants/app_theme.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/providers.dart';
 import 'core/storage/app_database.dart';
 import 'core/ui/kit.dart';
+import 'features/auth/auth_screens.dart';
 import 'features/dashboard/presentation/screens/today_dashboard_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/wishlist/presentation/screens/wishlist_screen.dart';
@@ -46,6 +48,7 @@ class DalafinApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onboarded = ref.watch(settingsProvider.select((s) => s.onboarded));
+    final signedIn = ref.watch(authProvider.select((a) => a.signedIn));
     final dark = ref.watch(darkThemeProvider); // the notifier also switches DT.palette
     if (_shownDark != null && _shownDark != dark) {
       // Colours are read while building, so every widget must rebuild; state is kept.
@@ -65,7 +68,9 @@ class DalafinApp extends ConsumerWidget {
         ),
         child: child!,
       ),
-      home: onboarded ? const MainNavigationWrapper() : const OnboardingScreen(),
+      home: !signedIn
+          ? const WelcomeScreen()
+          : (onboarded ? const MainNavigationWrapper() : const OnboardingScreen()),
     );
   }
 }

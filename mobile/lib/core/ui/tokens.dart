@@ -113,6 +113,9 @@ abstract final class DT {
   static const rHero = 28.0;
   static const rSmall = 14.0;
 
+  /// Side padding of every screen.
+  static const gutter = 16.0;
+
   static Color categoryColor(String category) => switch (category) {
         'Food & Dining' => coral,
         'Transport' => sky,

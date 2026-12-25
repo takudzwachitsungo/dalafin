@@ -71,4 +71,63 @@ void main() {
     expect(sum(over), closeTo(sum(full), 0.001), reason: 'over budget fills the ring');
     expect(sum(full), lessThan(2 * math.pi));
   });
+
+  testWidgets('page_header_back_only_when_pushed', (tester) async {
+    await pumpIn(tester, const PageHeader(title: 'History'));
+    expect(find.text('History'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('History')).style!.fontSize, 22);
+    expect(find.byKey(const Key('page_back')), findsNothing);
+  });
+
+  testWidgets('group_card_divides_rows', (tester) async {
+    await pumpIn(
+      tester,
+      GroupCard(children: [
+        GroupRow(icon: Icons.add, color: Colors.green, title: 'One', onTap: () {}),
+        GroupRow(icon: Icons.add, color: Colors.green, title: 'Two', subtitle: 'sub', onTap: () {}),
+        GroupRow(icon: Icons.add, color: Colors.green, title: 'Three', onTap: () {}),
+      ]),
+    );
+    expect(find.byType(Divider), findsNWidgets(2));
+    expect(find.text('sub'), findsOneWidget);
+  });
+
+  testWidgets('confirm_dialog_answers', (tester) async {
+    bool? answer;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (ctx) => TextButton(
+          onPressed: () async => answer = await confirmDialog(ctx,
+              icon: Icons.delete, title: 'Delete?', message: 'Gone for good', confirmLabel: 'Delete', danger: true),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gone for good'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dialog_cancel')));
+    await tester.pumpAndSettle();
+    expect(answer, isFalse);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dialog_confirm')));
+    await tester.pumpAndSettle();
+    expect(answer, isTrue);
+  });
+
+  testWidgets('password_field_toggles_visibility', (tester) async {
+    final c = TextEditingController(text: 'secret');
+    await pumpIn(tester, DTextField(key: const Key('pw'), controller: c, label: 'Password', password: true));
+    EditableText field() => tester.widget<EditableText>(find.byType(EditableText));
+    expect(field().obscureText, isTrue);
+    await tester.tap(find.byKey(const Key('pw_toggle')));
+    await tester.pump();
+    expect(field().obscureText, isFalse);
+  });
+
+  testWidgets('text_field_shows_error', (tester) async {
+    await pumpIn(tester, DTextField(controller: TextEditingController(), label: 'Email', errorText: 'Enter an email'));
+    expect(find.text('Enter an email'), findsOneWidget);
+  });
 }
