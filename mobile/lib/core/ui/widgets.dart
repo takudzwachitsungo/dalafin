@@ -35,6 +35,10 @@ class HeroCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
 
+  /// Every lime card (Home, Wallets, Wishlist) is at least this tall, so they match.
+  /// A child Column with spaceBetween spreads to fill it.
+  static const double minHeight = 220;
+
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(DT.rHero),
@@ -53,7 +57,14 @@ class HeroCard extends StatelessWidget {
             DefaultTextStyle.merge(
               style: TextStyle(color: DT.onLime),
               child: IconTheme.merge(
-                  data: IconThemeData(color: DT.onLime), child: Padding(padding: padding, child: child)),
+                  data: IconThemeData(color: DT.onLime),
+                  child: Padding(
+                    padding: padding,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: minHeight - padding.vertical),
+                      child: child,
+                    ),
+                  )),
             ),
           ]),
         ),

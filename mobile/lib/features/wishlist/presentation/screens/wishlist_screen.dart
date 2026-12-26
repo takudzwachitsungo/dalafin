@@ -37,26 +37,38 @@ class WishlistScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             HeroCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Row(children: [
-                  Icon(Iconsax.cloud_snow_copy, size: 16),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: Text('Saved by letting go',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  ),
-                ]),
-                const SizedBox(height: 6),
-                KeyedSubtree(
-                  key: const Key('icebox_saved'),
-                  child: MoneyText(savedCents, style: DT.hero.copyWith(color: DT.onLime)),
-                ),
-                const SizedBox(height: 6),
-                Text('$lettingGo ${lettingGo == 1 ? 'thing' : 'things'} you decided you didn\'t need',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-              ]),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Row(children: [
+                      Icon(Iconsax.cloud_snow_copy, size: 16),
+                      SizedBox(width: 6),
+                      Flexible(
+                        child: Text('Saved by letting go',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      ),
+                    ]),
+                    const SizedBox(height: 12),
+                    KeyedSubtree(
+                      key: const Key('icebox_saved'),
+                      child: MoneyText(savedCents,
+                          style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text('$lettingGo ${lettingGo == 1 ? 'thing' : 'things'} you decided you didn\'t need',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
+                  ]),
+                  Text('${active.length} cooling off',
+                      key: const Key('icebox_waiting'),
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
             Text(

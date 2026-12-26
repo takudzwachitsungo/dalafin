@@ -36,23 +36,34 @@ class WalletsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             HeroCard(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Total balance', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                MoneyText(usdTotal,
-                    style: DT.hero.copyWith(color: usdTotal < 0 ? DT.danger : DT.onLime)),
-                const SizedBox(height: 14),
-                Row(children: [
-                  _HeroChip('${usd.length} USD wallet${usd.length == 1 ? '' : 's'}'),
-                  if (zig.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Flexible(child: _HeroChip(formatMoney(zigTotal, 'ZWG'))),
-                  ],
-                  const Spacer(),
-                  const Text('USD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                ]),
-              ]),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Total balance', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 12),
+                    MoneyText(usdTotal,
+                        style: DT.hero.copyWith(
+                            color: usdTotal < 0 ? DT.danger : DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+                    const SizedBox(height: 4),
+                    Text('Across your USD wallets',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
+                  ]),
+                  Row(children: [
+                    Flexible(child: _HeroChip('${usd.length} USD wallet${usd.length == 1 ? '' : 's'}')),
+                    if (zig.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Flexible(child: _HeroChip(formatMoney(zigTotal, 'ZWG'))),
+                    ],
+                    const SizedBox(width: 8),
+                    const Spacer(),
+                    const Text('USD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  ]),
+                ],
+              ),
             ),
             const SizedBox(height: 20),
             Row(children: [
