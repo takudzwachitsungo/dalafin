@@ -26,6 +26,7 @@ dependencies:
   image_picker: ^1.2.4
   local_auth: ^3.0.4
   timezone: ^0.9.4
+  blobatar: ^0.1.0
 
 dev_dependencies:
   flutter_test:

@@ -11,6 +11,7 @@ import 'package:dalafin/core/auth/auth.dart';
 import 'package:dalafin/core/sync/sync.dart';
 import 'package:dalafin/core/media/photo_picker.dart';
 import 'package:dalafin/core/money/rates.dart';
+import 'package:dalafin/core/ui/blob_avatar.dart';
 import 'package:dalafin/core/notifications/reminders.dart';
 import 'package:dalafin/core/security/app_lock.dart';
 import 'fake_auth.dart';
@@ -68,6 +69,7 @@ class TestHarness {
       {DateTime? now, BudgetSettings? settings, bool signedIn = true}) async {
     SharedPreferences.setMockInitialValues(signedIn ? {'auth_email': 'tk@example.com'} : <String, Object>{});
     DT.palette = DTPalette.light; // each test starts on the default theme
+    BlobAvatar.animate = false; // idle motion never settles
     final prefs = await SharedPreferences.getInstance();
     final db = await openTestDb();
     final raw = await db.db;

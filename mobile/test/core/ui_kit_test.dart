@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:blobatar/flutter.dart';
 import 'package:dalafin/core/ui/kit.dart';
 
 Future<void> pumpIn(WidgetTester tester, Widget child, {double width = 400}) => tester.pumpWidget(MaterialApp(
@@ -185,10 +186,12 @@ void main() {
     expect(find.text('Deleted Lunch'), findsNothing);
   });
 
-  test('blob_palette_is_stable_per_seed', () {
-    expect(BlobAvatar.paletteFor('tk@example.com'), BlobAvatar.paletteFor('tk@example.com'));
-    expect(BlobAvatar.paletteFor('tk@example.com'), hasLength(3));
-    expect(BlobAvatar.paletteFor('tk@example.com'), isNot(BlobAvatar.paletteFor('rudo@example.com')));
+  testWidgets('avatar_is_a_blobatar_seeded_by_email', (tester) async {
+    await pumpIn(tester, const Center(child: BlobAvatar(seed: 'tk@example.com', size: 56)));
+    final b = tester.widget<AnimatedBlobatar>(find.byType(AnimatedBlobatar));
+    expect(b.name, 'tk@example.com');
+    expect(b.options.background, Backdrop.circle);
+    expect(b.animation, BlobatarAnimation.always);
   });
 
   testWidgets('blob_avatar_paints', (tester) async {
