@@ -10,6 +10,8 @@ import '../../core/security/app_lock.dart';
 import '../../core/sync/sync.dart';
 import '../../core/ui/kit.dart';
 import '../dashboard/presentation/get_started.dart';
+import '../recurring/recurring.dart';
+import '../recurring/recurring_screen.dart';
 
 const reflectionOnKey = 'reflection_on';
 const _reflectionHour = 21;
@@ -102,7 +104,16 @@ class PreferencesCard extends ConsumerWidget {
         ? 'Not updated yet'
         : 'Updated ${DateTime.now().difference(updated).inHours < 1 ? 'just now' : '${DateTime.now().difference(updated).inHours} h ago'}';
 
+    final active = (ref.watch(recurringRulesProvider).valueOrNull ?? const []).where((r) => !r.paused).length;
     return GroupCard(children: [
+      GroupRow(
+        key: const Key('set_recurring'),
+        icon: Iconsax.repeat_copy,
+        color: DT.sky,
+        title: 'Recurring spends',
+        subtitle: active == 0 ? 'None yet' : '$active active',
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecurringScreen())),
+      ),
       GroupRow(
         key: const Key('set_reminder'),
         icon: Iconsax.notification_bing_copy,

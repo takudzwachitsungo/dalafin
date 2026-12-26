@@ -9,7 +9,7 @@ class AppDatabase {
       : _factory = factory,
         _path = path;
 
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   final DatabaseFactory _factory;
   final String _path;
@@ -31,6 +31,7 @@ class AppDatabase {
           onCreate: (db, _) async {
             await _createV2(db);
             await _upgradeTo3(db);
+            await _upgradeTo4(db);
           },
           onUpgrade: _onUpgrade,
         ),
@@ -45,11 +46,28 @@ class AppDatabase {
       await _createV2(db);
     }
     if (oldVersion < 3) await _upgradeTo3(db);
+    if (oldVersion < 4) await _upgradeTo4(db);
     // Future versions: add additive migrations here, guarded by oldVersion.
   }
 
   /// v3: wishlist items can carry a photo (a file in the app's folder).
   static Future<void> _upgradeTo3(Database db) => db.execute('ALTER TABLE wishlist_items ADD COLUMN photo_path TEXT');
+
+  /// v4: spending that repeats and logs itself.
+  static Future<void> _upgradeTo4(Database db) => db.execute('''
+      CREATE TABLE IF NOT EXISTS recurring (
+        id TEXT PRIMARY KEY,
+        amount_cents INTEGER NOT NULL,
+        category TEXT NOT NULL,
+        note TEXT,
+        account_id TEXT NOT NULL,
+        repeat TEXT NOT NULL,
+        weekday INTEGER NOT NULL DEFAULT 1,
+        month_day INTEGER NOT NULL DEFAULT 1,
+        start_day TEXT NOT NULL,
+        last_run_day TEXT,
+        paused INTEGER NOT NULL DEFAULT 0
+      )''');
 
   static Future<void> _createV2(Database db) async {
     final batch = db.batch();

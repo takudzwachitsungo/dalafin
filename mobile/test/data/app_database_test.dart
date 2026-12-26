@@ -73,4 +73,19 @@ void main() {
     await app.close();
     await dir.delete(recursive: true);
   });
+
+  test('upgrades_v3_to_v4_adds_recurring', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v3.db');
+    final v3 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(version: 3, onCreate: (db, _) => db.execute('CREATE TABLE accounts (id TEXT PRIMARY KEY)')));
+    await v3.close();
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final cols = (await db.rawQuery('PRAGMA table_info(recurring)')).map((c) => c['name']).toList();
+    expect(cols, containsAll(['id', 'amount_cents', 'repeat', 'last_run_day', 'paused']));
+    await app.close();
+    await dir.delete(recursive: true);
+  });
 }

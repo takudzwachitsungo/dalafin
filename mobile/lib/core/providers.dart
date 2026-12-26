@@ -136,6 +136,25 @@ class TransactionActions {
     await _afterWrite([txn.occurredAt]);
   }
 
+  /// Several at once (recurring catch-up): one refresh at the end.
+  Future<void> addAll(List<Txn> txns) async {
+    if (txns.isEmpty) return;
+    for (final t in txns) {
+      await _repo.add(t);
+    }
+    await _afterWrite(txns.map((t) => t.occurredAt).toList());
+  }
+
+  Future<void> deleteAll(List<String> ids) async {
+    final touched = <DateTime>[];
+    for (final id in ids) {
+      final old = await _repo.byId(id);
+      if (old != null) touched.add(old.occurredAt);
+      await _repo.delete(id);
+    }
+    await _afterWrite(touched);
+  }
+
   Future<void> update(Txn txn) async {
     final old = await _repo.byId(txn.id);
     await _repo.update(txn);

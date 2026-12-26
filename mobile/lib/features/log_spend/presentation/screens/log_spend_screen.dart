@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/ui/kit.dart';
+import '../../../../domain/recurring.dart';
+import '../../../recurring/recurring.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/utils/tariff_calculator.dart';
 import '../../../../domain/models.dart';
@@ -45,6 +47,9 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
   String? _selectedAccountId;
   bool _showBeforeYouBuy = false;
   bool _saving = false;
+
+  /// Repeat this spend automatically (new expenses only).
+  Repeat? _repeat;
 
   @override
   void initState() {
@@ -183,6 +188,19 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                 ]),
                 const SizedBox(height: 22),
                 DTextField(controller: _noteController, label: "What's it for? (optional)", hint: 'Coffee, lunch, groceries…'),
+                if (widget.editing == null) ...[
+                  const SizedBox(height: 14),
+                  GroupCard(children: [
+                    GroupRow(
+                      key: const Key('log_repeat'),
+                      icon: Iconsax.repeat_copy,
+                      color: DT.sky,
+                      title: 'Repeat',
+                      subtitle: _repeat == null ? "Doesn't repeat" : describeRepeat(_draftRule(_repeat!, 0, '')),
+                      onTap: _chooseRepeat,
+                    ),
+                  ]),
+                ],
               ],
             ),
           ),
@@ -334,6 +352,57 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     _finish();
   }
 
+  RecurringRule _draftRule(Repeat repeat, int amountCents, String accountId) {
+    final now = ref.read(clockProvider)();
+    final today = DateTime(now.year, now.month, now.day);
+    final note = _noteController.text.trim();
+    return RecurringRule(
+      id: const Uuid().v4(),
+      amountCents: amountCents,
+      category: _selectedCategory,
+      note: note.isEmpty ? null : note,
+      accountId: accountId,
+      repeat: repeat,
+      weekday: today.weekday,
+      monthDay: today.day,
+      startDay: today,
+      lastRunDay: today, // today's is the one being logged now
+    );
+  }
+
+  Future<void> _chooseRepeat() async {
+    FocusScope.of(context).unfocus();
+    Widget option(String key, String label, Repeat? value) => GroupRow(
+          key: Key(key),
+          icon: value == null ? Iconsax.close_circle_copy : Iconsax.repeat_copy,
+          color: value == null ? DT.text2 : DT.sky,
+          title: label,
+          trailing: _repeat == value ? Icon(Iconsax.tick_circle, color: DT.limeInk) : const SizedBox.shrink(),
+          onTap: () => Navigator.pop(context, (value,)),
+        );
+    String label(Repeat r) => describeRepeat(_draftRule(r, 0, ''));
+    final picked = await showDSheet<(Repeat?,)>(
+      context,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(DT.gutter, 8, DT.gutter, DT.gutter),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Repeat this spend', style: DT.label.copyWith(fontSize: 16)),
+          const SizedBox(height: 4),
+          Text('Dura logs it for you when it comes round.', style: DT.caption),
+          const SizedBox(height: 14),
+          GroupCard(children: [
+            option('repeat_none', "Doesn't repeat", null),
+            option('repeat_daily', label(Repeat.daily), Repeat.daily),
+            option('repeat_weekdays', 'Weekdays (Mon–Fri)', Repeat.weekdays),
+            option('repeat_weekly', label(Repeat.weekly), Repeat.weekly),
+            option('repeat_monthly', label(Repeat.monthly), Repeat.monthly),
+          ]),
+        ]),
+      ),
+    );
+    if (picked != null && mounted) setState(() => _repeat = picked.$1);
+  }
+
   Future<void> _save(AccountWithBalance account, TariffResult tariff, String? emergencyReason) async {
     setState(() => _saving = true);
     final actions = ref.read(transactionActionsProvider);
@@ -366,6 +435,11 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         emergencyReason: emergencyReason,
       ));
     }
+    final repeat = _repeat;
+    if (editing == null && repeat != null) {
+      await ref.read(recurringRepositoryProvider).create(_draftRule(repeat, _amountCents, account.account.id));
+      ref.read(dataVersionProvider.notifier).state++;
+    }
     final wishlistId = widget.fromWishlistId;
     if (wishlistId != null) {
       await ref.read(wishlistRepositoryProvider).setStatus(wishlistId, 'purchased', ref.read(clockProvider)());
@@ -388,6 +462,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
       _noteController.clear();
       _selectedCategory = expenseCategories.first;
       _showBeforeYouBuy = false;
+      _repeat = null;
       _saving = false;
     });
   }

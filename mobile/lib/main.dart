@@ -10,6 +10,8 @@ import 'core/constants/app_theme.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/money/rates.dart';
 import 'core/security/app_lock.dart';
+import 'core/money/money.dart';
+import 'features/recurring/recurring.dart';
 import 'features/settings/preferences.dart';
 import 'core/providers.dart';
 import 'core/storage/app_database.dart';
@@ -116,7 +118,28 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
       if (mounted && ref.read(autoSyncProvider)) ref.read(syncProvider.notifier).push();
       if (mounted) ref.read(ratesProvider.notifier).refreshIfStale();
       if (mounted) ref.read(reflectionReminderProvider.notifier).apply();
+      _logRecurring();
     });
+  }
+
+  /// Logs recurring spends that came due, and says so with an Undo.
+  Future<void> _logRecurring() async {
+    if (!mounted) return;
+    final run = await ref.read(recurringRunnerProvider).run();
+    if (!mounted || run.isEmpty) return;
+    final String message;
+    if (run.logged.length == 1) {
+      final l = run.logged.single;
+      final times = l.ids.length > 1 ? ' ×${l.ids.length}' : '';
+      message = 'Logged ${l.rule.title} ${formatMoney(l.rule.amountCents, l.currency)}$times';
+    } else {
+      message = 'Logged ${run.allIds.length} recurring spends';
+    }
+    showToast(context, message,
+        kind: ToastKind.success,
+        actionLabel: 'Undo',
+        duration: const Duration(seconds: 6),
+        onAction: () => ref.read(transactionActionsProvider).deleteAll(run.allIds));
   }
 
   @override
@@ -128,7 +151,10 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Re-read everything on resume so missed days get closed (Task 5).
-    if (state == AppLifecycleState.resumed) ref.read(dataVersionProvider.notifier).state++;
+    if (state == AppLifecycleState.resumed) {
+      ref.read(dataVersionProvider.notifier).state++;
+      _logRecurring();
+    }
   }
 
   void _openLogSpend() => Navigator.of(context).push(
