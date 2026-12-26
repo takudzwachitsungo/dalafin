@@ -192,6 +192,39 @@ class AuthSyncTest(unittest.TestCase):
         r = self.client.put("/api/v1/sync/snapshot", headers=self.bearer(tk), json={"data": "x" * (5 * 1024 * 1024 + 1)})
         self.assertEqual(r.status_code, 413)
 
+    # change password / delete account
+    def test_change_password_needs_the_current_one(self):
+        self.register()
+        tk = self.login().json()["access_token"]
+        bad = self.client.post("/api/v1/auth/change-password", headers=self.bearer(tk),
+                               json={"current_password": "wrong-one", "new_password": "newsecret9"})
+        self.assertEqual(bad.status_code, 400)
+        short = self.client.post("/api/v1/auth/change-password", headers=self.bearer(tk),
+                                 json={"current_password": "secret123", "new_password": "short"})
+        self.assertEqual(short.status_code, 422)
+        ok = self.client.post("/api/v1/auth/change-password", headers=self.bearer(tk),
+                              json={"current_password": "secret123", "new_password": "newsecret9"})
+        self.assertEqual(ok.status_code, 204, ok.text)
+        self.assertEqual(self.login(password="secret123").status_code, 401)
+        self.assertEqual(self.login(password="newsecret9").status_code, 200)
+
+    def test_change_password_needs_auth(self):
+        r = self.client.post("/api/v1/auth/change-password", json={"current_password": "a", "new_password": "newsecret9"})
+        self.assertEqual(r.status_code, 401)
+
+    def test_delete_account_removes_user_and_data(self):
+        self.register()
+        self.register(email="other@example.com")
+        tk = self.login().json()["access_token"]
+        self.client.put("/api/v1/sync/snapshot", headers=self.bearer(tk), json={"data": "{}"})
+        wrong = self.client.request("DELETE", "/api/v1/auth/me", headers=self.bearer(tk), json={"password": "nope-nope"})
+        self.assertEqual(wrong.status_code, 400)
+        r = self.client.request("DELETE", "/api/v1/auth/me", headers=self.bearer(tk), json={"password": "secret123"})
+        self.assertEqual(r.status_code, 204, r.text)
+        self.assertEqual(self.login().status_code, 401)
+        self.assertEqual(self.login(email="other@example.com").status_code, 200, "others untouched")
+        self.assertEqual(self.client.get("/api/v1/sync/snapshot", headers=self.bearer(tk)).status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()
