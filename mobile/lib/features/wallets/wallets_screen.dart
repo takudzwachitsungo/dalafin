@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
+import '../../core/money/rates.dart';
 import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
 import '../../domain/models.dart';
@@ -16,10 +17,15 @@ class WalletsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
-    final usd = accounts.where((a) => a.account.currency == 'USD').toList();
-    final zig = accounts.where((a) => a.account.currency == 'ZWG').toList();
-    final usdTotal = usd.fold<int>(0, (sum, a) => sum + a.balanceCents);
-    final zigTotal = zig.fold<int>(0, (sum, a) => sum + a.balanceCents);
+    final rates = ref.watch(ratesProvider);
+    final converted = [for (final a in accounts) rates.toUsdCents(a.balanceCents, a.account.currency)];
+    final worth = converted.fold<int>(0, (sum, c) => sum + (c ?? 0));
+    final unpriced = accounts.where((a) => rates.rateFor(a.account.currency) == null).map((a) => a.account.currency).toSet();
+    final mixed = accounts.any((a) => a.account.currency != 'USD');
+    final investments = [
+      for (var i = 0; i < accounts.length; i++)
+        if (accounts[i].account.accountType == 'investment') converted[i] ?? 0,
+    ].fold<int>(0, (s, c) => s + c);
     void addWallet() => showFormSheet<void>(context, const _AddWalletDialog());
 
     return Scaffold(
@@ -42,21 +48,29 @@ class WalletsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Total balance', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    const Text('Total worth', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 12),
-                    MoneyText(usdTotal,
-                        style: DT.hero.copyWith(
-                            color: usdTotal < 0 ? DT.danger : DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+                    KeyedSubtree(
+                      key: const Key('total_worth'),
+                      child: MoneyText(worth,
+                          style: DT.hero.copyWith(
+                              color: worth < 0 ? DT.danger : DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+                    ),
                     const SizedBox(height: 4),
-                    Text('Across your USD wallets',
+                    Text(
+                        unpriced.isNotEmpty
+                            ? 'No rate yet for ${unpriced.join(', ')}; set one in Profile'
+                            : (mixed ? 'All wallets in USD at today\'s rates' : 'Across all your wallets'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
                   ]),
                   Row(children: [
-                    Flexible(child: _HeroChip('${usd.length} USD wallet${usd.length == 1 ? '' : 's'}')),
-                    if (zig.isNotEmpty) ...[
+                    Flexible(child: _HeroChip('${accounts.length} wallet${accounts.length == 1 ? '' : 's'}')),
+                    if (investments != 0) ...[
                       const SizedBox(width: 6),
-                      Flexible(child: _HeroChip(formatMoney(zigTotal, 'ZWG'))),
+                      Flexible(child: _HeroChip('${formatCents(investments)} invested')),
                     ],
                     const SizedBox(width: 8),
                     const Spacer(),
@@ -139,6 +153,7 @@ class _WalletRow extends StatelessWidget {
   (IconData, Color) get _look => switch (wallet.account.accountType) {
         'cash' => (Iconsax.moneys_copy, DT.limeInk),
         'mobile_money' => (Iconsax.mobile_copy, DT.sky),
+        'investment' => (Iconsax.chart_success_copy, DT.amber),
         _ => (Iconsax.card_copy, DT.purple),
       };
 
@@ -164,7 +179,10 @@ class _WalletRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(wallet.account.name, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 2),
-              Text('${zig ? 'ZiG' : 'USD'} · ${_tariffLabel(wallet.account.tariff)}',
+              Text(
+                  wallet.account.accountType == 'investment'
+                      ? '${zig ? 'ZiG' : wallet.account.currency} · Investment'
+                      : '${zig ? 'ZiG' : wallet.account.currency} · ${_tariffLabel(wallet.account.tariff)}',
                   style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
@@ -229,7 +247,7 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
                     accountType: _type,
                     currency: _currency,
                     openingBalanceCents: opening,
-                    tariff: _tariff,
+                    tariff: _type == 'investment' ? TariffType.none : _tariff,
                     createdAt: ref.read(clockProvider)(),
                   ));
               ref.read(dataVersionProvider.notifier).state++;
@@ -247,17 +265,23 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
         ChoiceChips<String>(
           label: 'Type',
           keyPrefix: 'wtype',
-          options: const [('cash', 'Cash', 'cash'), ('mobile_money', 'Mobile money', 'mobile_money'), ('bank', 'Bank / card', 'bank')],
+          options: const [
+            ('cash', 'Cash', 'cash'),
+            ('mobile_money', 'Mobile money', 'mobile_money'),
+            ('bank', 'Bank / card', 'bank'),
+            ('investment', 'Investment', 'investment'),
+          ],
           selected: _type,
           onChanged: (v) => setState(() => _type = v),
         ),
         ChoiceChips<String>(
           label: 'Currency',
           keyPrefix: 'wcur',
-          options: const [('USD', 'USD', 'usd'), ('ZWG', 'ZiG', 'zwg')],
+          options: [for (final c in supportedCurrencies) (c, c == 'ZWG' ? 'ZiG' : c, c.toLowerCase())],
           selected: _currency,
           onChanged: (v) => setState(() => _currency = v),
         ),
+        if (_type != 'investment')
         ChoiceChips<TariffType>(
           label: 'Fees when sending',
           keyPrefix: 'wfee',
@@ -273,9 +297,9 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
         DTextField(
           key: const Key('wallet_opening'),
           controller: _opening,
-          label: 'Balance now',
+          label: _type == 'investment' ? 'Value now' : 'Balance now',
           hint: '0.00',
-          prefix: _currency == 'ZWG' ? 'ZiG ' : r'$ ',
+          prefix: '${formatMoney(0, _currency).replaceAll('0.00', '').trim()} ',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (_) => setState(() {}),
         ),

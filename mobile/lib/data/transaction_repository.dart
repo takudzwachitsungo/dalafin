@@ -1,10 +1,26 @@
 import 'package:sqflite/sqflite.dart';
+import '../core/money/rates.dart';
 import '../core/storage/app_database.dart';
 import '../domain/models.dart';
 
 class TransactionRepository {
-  TransactionRepository(this._app);
+  /// Without [rates], only USD spending counts (other currencies have no rate).
+  TransactionRepository(this._app, {Rates rates = const Rates()}) : _rates = rates;
   final AppDatabase _app;
+  final Rates _rates;
+
+  /// Spending rows grouped by currency, as USD cents. Investment wallets never
+  /// count as spending; currencies without a rate are left out.
+  int _usdTotal(List<Map<String, Object?>> rows) {
+    var total = 0;
+    for (final r in rows) {
+      total += _rates.toUsdCents(r['s'] as int, r['cur'] as String) ?? 0;
+    }
+    return total;
+  }
+
+  static const _spendFilter =
+      "WHERE t.type = 'expense' AND a.account_type != 'investment' AND t.occurred_at >= ? AND t.occurred_at < ?";
 
   Future<void> add(Txn txn) async {
     final db = await _app.db;
@@ -39,43 +55,37 @@ class TransactionRepository {
     return rows.map(Txn.fromMap).toList();
   }
 
-  /// Sum of USD expense `amount + fee` on a local calendar day (`yyyy-MM-dd`).
-  /// The budget is in USD; ZiG wallets are excluded until v2 adds a rate.
+  /// Expense `amount + fee` on a local calendar day (`yyyy-MM-dd`), in USD cents.
   Future<int> expenseSpentOn(String day) async {
     final start = DateTime.parse(day);
-    final end = DateTime(start.year, start.month, start.day + 1);
-    final db = await _app.db;
-    final rows = await db.rawQuery(
-      "SELECT COALESCE(SUM(t.amount_cents + t.fee_cents), 0) AS s FROM transactions t "
-      "JOIN accounts a ON a.id = t.account_id "
-      "WHERE t.type = 'expense' AND a.currency = 'USD' AND t.occurred_at >= ? AND t.occurred_at < ?",
-      [start.toIso8601String(), end.toIso8601String()],
-    );
-    return rows.first['s'] as int;
+    return expenseBetween(start, DateTime(start.year, start.month, start.day + 1));
   }
 
-  /// Sum of USD expense `amount + fee` for `from <= t < to`.
+  /// Expense `amount + fee` for `from <= t < to`, in USD cents.
   Future<int> expenseBetween(DateTime from, DateTime to) async {
     final db = await _app.db;
     final rows = await db.rawQuery(
-      "SELECT COALESCE(SUM(t.amount_cents + t.fee_cents), 0) AS s FROM transactions t "
-      "JOIN accounts a ON a.id = t.account_id "
-      "WHERE t.type = 'expense' AND a.currency = 'USD' AND t.occurred_at >= ? AND t.occurred_at < ?",
+      "SELECT a.currency AS cur, SUM(t.amount_cents + t.fee_cents) AS s FROM transactions t "
+      "JOIN accounts a ON a.id = t.account_id $_spendFilter GROUP BY a.currency",
       [from.toIso8601String(), to.toIso8601String()],
     );
-    return rows.first['s'] as int;
+    return _usdTotal(rows);
   }
 
-  /// USD expense totals (`amount + fee`) per category for `from <= t < to`.
+  /// Expense totals (`amount + fee`) per category for `from <= t < to`, in USD cents.
   Future<Map<String, int>> expenseByCategory(DateTime from, DateTime to) async {
     final db = await _app.db;
     final rows = await db.rawQuery(
-      "SELECT COALESCE(t.category, 'Other') AS c, SUM(t.amount_cents + t.fee_cents) AS s FROM transactions t "
-      "JOIN accounts a ON a.id = t.account_id "
-      "WHERE t.type = 'expense' AND a.currency = 'USD' AND t.occurred_at >= ? AND t.occurred_at < ? GROUP BY c",
+      "SELECT COALESCE(t.category, 'Other') AS c, a.currency AS cur, SUM(t.amount_cents + t.fee_cents) AS s "
+      "FROM transactions t JOIN accounts a ON a.id = t.account_id $_spendFilter GROUP BY c, a.currency",
       [from.toIso8601String(), to.toIso8601String()],
     );
-    return {for (final r in rows) r['c'] as String: r['s'] as int};
+    final out = <String, int>{};
+    for (final r in rows) {
+      final usd = _rates.toUsdCents(r['s'] as int, r['cur'] as String);
+      if (usd != null) out[r['c'] as String] = (out[r['c'] as String] ?? 0) + usd;
+    }
+    return out;
   }
 
   Future<Map<String, int>> getCategoryLimits() async {

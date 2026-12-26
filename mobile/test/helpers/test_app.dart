@@ -10,6 +10,7 @@ import 'package:dalafin/main.dart';
 import 'package:dalafin/core/auth/auth.dart';
 import 'package:dalafin/core/sync/sync.dart';
 import 'package:dalafin/core/media/photo_picker.dart';
+import 'package:dalafin/core/money/rates.dart';
 import 'fake_auth.dart';
 import 'test_db.dart';
 
@@ -33,6 +34,9 @@ class TestHarness {
   /// Returns [FakePhotoPicker.nextPath] instead of opening the camera or gallery.
   final FakePhotoPicker photos = FakePhotoPicker();
 
+  /// Exchange rates the app "fetches"; empty unless a test fills it.
+  final FakeRatesApi rates = FakeRatesApi();
+
   List<Override> get overrides => [
         authApiProvider.overrideWithValue(auth),
         tokenStoreProvider.overrideWithValue(tokens),
@@ -44,6 +48,7 @@ class TestHarness {
         clockProvider.overrideWithValue(() => now),
         appThemeProvider.overrideWithValue(ThemeData.dark()),
         photoPickerProvider.overrideWithValue(photos),
+        ratesApiProvider.overrideWithValue(rates),
       ];
 
   /// sqflite keeps one shared in-memory database per path, and closing it
@@ -107,5 +112,19 @@ class FakePhotoPicker implements PhotoPicker {
   Future<String?> pick(PhotoSource source) async {
     asked.add(source);
     return nextPath;
+  }
+}
+
+/// Rates service for tests: answers [perUsd], or throws when [offline].
+class FakeRatesApi implements RatesApi {
+  Map<String, double> perUsd = {};
+  bool offline = false;
+  int calls = 0;
+
+  @override
+  Future<Map<String, double>> latestPerUsd() async {
+    calls++;
+    if (offline) throw Exception('offline');
+    return perUsd;
   }
 }

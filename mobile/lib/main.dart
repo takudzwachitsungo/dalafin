@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import 'core/auth/auth.dart';
 import 'core/constants/app_theme.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/money/rates.dart';
 import 'core/providers.dart';
 import 'core/storage/app_database.dart';
 import 'core/sync/sync.dart';
@@ -111,6 +112,7 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
     // Start syncing: pushes this phone's data after changes while signed in.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(autoSyncProvider)) ref.read(syncProvider.notifier).push();
+      if (mounted) ref.read(ratesProvider.notifier).refreshIfStale();
     });
   }
 

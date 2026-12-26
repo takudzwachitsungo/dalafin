@@ -196,4 +196,25 @@ void main() {
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
     expect(textOf(tester, 'left_today'), r'Over by $5.00 today');
   });
+
+  testWidgets('rand_spending_counts_at_todays_rate', (tester) async {
+    final h = await setup(tester);
+    await h.prefs.setString('rates_json', '{"ZAR":20.0}');
+    await h.prefs.setString('rates_at', DateTime(2026, 11, 10, 8).toIso8601String());
+    await AccountRepository(h.db).create(Account(
+        id: 'rand', name: 'rand', accountType: 'cash', currency: 'ZAR', openingBalanceCents: 0, createdAt: DateTime(2026, 1, 3)));
+    await TransactionRepository(h.db).add(testTxn('r', TxnType.expense, 'rand', amount: 10000, at: DateTime(2026, 11, 5, 9)));
+    await TransactionRepository(h.db).add(testTxn('u', TxnType.expense, 'cash', amount: 500, at: DateTime(2026, 11, 5, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(textOf(tester, 'hero_spent'), r'$10.00', reason: r'R100 at 20 = $5, plus $5');
+  });
+
+  testWidgets('spending_without_a_rate_is_left_out', (tester) async {
+    final h = await setup(tester);
+    await AccountRepository(h.db).create(Account(
+        id: 'rand', name: 'rand', accountType: 'cash', currency: 'ZAR', openingBalanceCents: 0, createdAt: DateTime(2026, 1, 3)));
+    await TransactionRepository(h.db).add(testTxn('r', TxnType.expense, 'rand', amount: 10000, at: DateTime(2026, 11, 5, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(textOf(tester, 'hero_spent'), r'$0.00');
+  });
 }

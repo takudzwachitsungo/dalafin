@@ -9,6 +9,7 @@ import '../data/settings_repository.dart';
 import '../data/transaction_repository.dart';
 import '../data/wishlist_repository.dart';
 import '../domain/models.dart';
+import 'money/rates.dart';
 import 'storage/app_database.dart';
 import 'ui/tokens.dart';
 
@@ -26,7 +27,9 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 final dataVersionProvider = StateProvider<int>((ref) => 0);
 
 final accountRepositoryProvider = Provider((ref) => AccountRepository(ref.watch(databaseProvider)));
-final transactionRepositoryProvider = Provider((ref) => TransactionRepository(ref.watch(databaseProvider)));
+/// Rebuilt when exchange rates change, so every total re-converts.
+final transactionRepositoryProvider =
+    Provider((ref) => TransactionRepository(ref.watch(databaseProvider), rates: ref.watch(ratesProvider)));
 final reflectionRepositoryProvider = Provider((ref) => ReflectionRepository(ref.watch(databaseProvider)));
 final wishlistRepositoryProvider = Provider((ref) => WishlistRepository(ref.watch(databaseProvider)));
 final settingsRepositoryProvider = Provider((ref) => SettingsRepository(ref.watch(sharedPrefsProvider)));

@@ -32,8 +32,12 @@ String formatCents(int cents) {
 /// Converts cents to a double for display-only maths (e.g. charts, ratios).
 double centsToDouble(int cents) => cents / 100.0;
 
-/// Formats cents in a wallet's currency: USD as "$10.25", ZWG as "ZiG 10.25".
+const _symbols = {'ZWG': 'ZiG ', 'ZAR': 'R ', 'BWP': 'P ', 'GBP': '£', 'EUR': '€', 'ZMW': 'K ', 'MZN': 'MT '};
+
+/// Formats cents in a wallet's currency: USD "$10.25", ZWG "ZiG 10.25",
+/// ZAR "R 10.25", EUR "€10.25"; others as "KES 10.25".
 String formatMoney(int cents, String currency) {
   if (currency == 'USD') return formatCents(cents);
-  return 'ZiG ${formatCents(cents).replaceFirst(r'$', '')}';
+  final symbol = _symbols[currency] ?? '$currency ';
+  return '$symbol${formatCents(cents).replaceFirst(r'$', '')}';
 }

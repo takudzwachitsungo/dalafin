@@ -94,7 +94,10 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
+    // Investment wallets hold value; spending comes out of the others.
+    final accounts = (ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[])
+        .where((a) => a.account.accountType != 'investment')
+        .toList();
     final account = _selectedAccount(accounts);
     final income = ref.watch(settingsProvider).monthlyIncomeCents;
 

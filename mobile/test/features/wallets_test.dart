@@ -184,4 +184,37 @@ void main() {
     await h.pumpScreen(tester, const WalletsScreen());
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('total_worth_converts_currencies_and_counts_investments', (tester) async {
+    final h = await setup(tester);
+    await h.prefs.setString('rates_json', '{"ZAR":20.0}');
+    await h.prefs.setString('rates_at', DateTime(2026, 11, 10, 8).toIso8601String());
+    final repo = AccountRepository(h.db);
+    await repo.create(Account(
+        id: 'rand', name: 'rand', accountType: 'cash', currency: 'ZAR', openingBalanceCents: 20000, createdAt: DateTime(2026, 1, 3)));
+    await repo.create(Account(
+        id: 'etf', name: 'ETF', accountType: 'investment', openingBalanceCents: 50000, createdAt: DateTime(2026, 1, 4)));
+    await h.pumpScreen(tester, const WalletsScreen());
+    expect(find.text('Total worth'), findsOneWidget);
+    expect(tester.widget<Text>(find.descendant(of: find.byKey(const Key('total_worth')), matching: find.byType(Text))).data,
+        r'$610.00', reason: r'$100 eco + $0 cash + R200 at 20 + $500 ETF');
+    expect(find.text('ETF'), findsOneWidget);
+  });
+
+  testWidgets('add_wallet_in_rand', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const WalletsScreen());
+    await tester.tap(find.byKey(const Key('add_wallet')));
+    await tester.pumpAndSettle();
+    await fill(tester, 'wallet_name', 'Rand cash');
+    await tester.ensureVisible(find.byKey(const Key('wcur_zar')));
+    await tester.tap(find.byKey(const Key('wcur_zar')));
+    await tester.pump();
+    await fill(tester, 'wallet_opening', '150');
+    await tester.tap(find.byKey(const Key('wallet_save')));
+    await tester.pumpAndSettle();
+    final rand = (await AccountRepository(h.db).listWithBalances()).firstWhere((a) => a.account.name == 'Rand cash');
+    expect(rand.account.currency, 'ZAR');
+    expect(rand.balanceCents, 15000);
+  });
 }

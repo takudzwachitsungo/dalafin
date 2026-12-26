@@ -164,4 +164,15 @@ void main() {
         isNotNull);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('investment_wallets_not_offered_for_spending', (tester) async {
+    final h = await TestHarness.create(tester);
+    await h.prefsSave(tester);
+    await AccountRepository(h.db).create(testAccount('cash', opening: 1000));
+    await AccountRepository(h.db).create(Account(
+        id: 'etf', name: 'My ETF', accountType: 'investment', openingBalanceCents: 50000, createdAt: DateTime(2026, 1, 4)));
+    await h.pumpScreen(tester, const LogSpendScreen());
+    expect(find.text('My ETF'), findsNothing);
+    expect(find.text('cash'), findsOneWidget);
+  });
 }
