@@ -23,6 +23,11 @@ fees, IMTT, ZiG or cash-first lives. Dura should do both.
 3. Insights delivered in the app (gooey toast + an inbox behind the bell) and by
    push notification, without spamming.
 4. One server codebase, tested end to end, that starts by itself.
+5. Track a ZSE and VFEX share portfolio: value today, daily change, growth.
+6. Track money lent and borrowed (people or institutions, with or without
+   interest), with due-date and payment reminders.
+7. Bills and subscriptions (Netflix, DStv, rent, school fees) with due dates,
+   reminders and price-change alerts.
 
 ## Non-goals
 - Server becoming the source of truth. The phone keeps working fully offline.
@@ -110,7 +115,59 @@ Runs per person after each sync and nightly; input is the synced snapshot.
 - **Without Firebase configured** the server still makes insights; the phone
   pulls them when it opens and can show a local notification.
 
-### 4. Server structure and running
+### 4. Portfolio (ZSE and VFEX shares)
+- **Holdings:** exchange (ZSE in ZiG, VFEX in USD), counter (e.g. DLTA, SIMBISA),
+  and buy lots (date, shares, price, broker fees). Sells reduce lots first in,
+  first out, giving realised gain. Dividends logged per counter.
+- **Valuation:** value = shares × latest close; day change, total gain in money
+  and %, time-weighted growth chart; ZiG holdings converted to USD at the stored
+  rate for the net-worth total, and shown in ZiG too.
+- **Prices:** a price provider interface on the server. The nightly worker
+  fetches each counter's close after market (weekdays), stores a price history,
+  and keeps the last good price when a fetch fails. Every price shows its date
+  ("Close 24 Dec"); older than 3 trading days is marked stale. Manual price
+  entry always works and wins for that day. Providers, in order: a third-party
+  API once its terms are checked and a key is set (Afristox or Mansa), then
+  manual. Counters list (code, name, exchange) seeded and editable.
+- **Edges:** stock splits and consolidations (an adjustment entry), delisted or
+  suspended counters (frozen at last price, marked), corporate renames, holidays
+  (no price expected), ZiG redenomination (rate history), selling more than held
+  (blocked).
+- **Insights:** big daily moves (more than 5%) in a holding, dividend received,
+  portfolio milestones. Never buy or sell advice.
+- Investment wallets stay out of the spending budget; the Wallets total worth
+  includes the portfolio.
+
+### 5. Loans and IOUs
+- **Record:** direction (I lent / I borrowed), counterparty (a person or an
+  institution), principal, currency, start date, and terms:
+  - interest-free, one due date or a payment plan;
+  - simple interest (flat rate per month or year);
+  - reducing balance with equal instalments (bank and microfinance loans),
+    with a full schedule computed by the standard amortisation formula.
+- **Payments:** each repayment (partial allowed) is recorded; balance
+  outstanding, interest so far, next due amount and date. Overpayment closes the
+  loan and records the excess. Lent money is not spending; repayments are not
+  income in the budget. Instalments on borrowed loans can be paid from a wallet
+  as a real spend (kind `loan_payment`).
+- **Reminders:** a local notification and an insight 3 days before, on the due
+  day, and when overdue (then weekly, not daily). For money lent: "Remind
+  Tendai" opens the phone's share sheet with a polite message the person can
+  send themselves; Dura never messages anyone.
+- **Edges:** no due date (open-ended, monthly nudge off by default), currency
+  differs from the wallet, written off (closed, not counted), loan edited after
+  payments (schedule recomputed from the change forward, paid history kept).
+
+### 6. Bills and subscriptions
+- Recurring spends gain a type: `bill` or `subscription`, a due day, and
+  "remind me N days before". Netflix-style subscriptions show the yearly cost.
+- Upcoming bills list for the next 30 days on the Budget tab and in the
+  month-end forecast.
+- Price change: when a logged bill's amount differs from the rule by more than
+  5%, Dura asks whether to update the rule and raises a "Netflix went up to
+  $X" insight. Detected repeat spends without a rule are suggested as bills.
+
+### 7. Server structure and running
 - One codebase: the live `app/` package. The old root server (`main.py`,
   `routes/`, `services/`, root `models/`) is ported where useful and deleted.
 - A `worker` container runs the nightly analysis and push queue, with a
@@ -139,5 +196,14 @@ insight texts, inbox layout within the existing design system.
   on the server.
 - Analysis reads the synced snapshot rather than per-row sync, which keeps the
   phone unchanged and offline.
-- Recurring rules and wishlist photos join the backup/sync data so the server
-  can see them (photos stay on the phone).
+- Recurring rules, loans and holdings join the backup/sync data so the server
+  can see them (wishlist photos stay on the phone).
+- Loan interest uses 30/360 month counting for simple interest and standard
+  amortisation for reducing balance; the lender's own schedule can override it.
+
+## Build order
+1. Server clean-up, fee engine v2 and its parity cases (phone + server).
+2. Loans and IOUs, bills and subscriptions (phone first, they work offline).
+3. Portfolio with manual prices, then the price provider.
+4. Analysis engine and insights (in-app).
+5. Push notifications (needs Firebase).
