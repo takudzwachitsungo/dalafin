@@ -1,3 +1,4 @@
+import 'package:dalafin/domain/month_spend.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,6 +70,8 @@ class TodayDashboardScreen extends ConsumerWidget {
       return Scaffold(backgroundColor: DT.bg, body: Center(child: CircularProgressIndicator(color: DT.limeInk)));
     }
     final now = ref.watch(clockProvider)();
+    final month = ref.watch(monthSpendProvider).valueOrNull ??
+        const MonthSpend(spentCents: 0, lastMonthToDateCents: 0, budgetCents: 0);
     final week = ref.watch(weekSpendProvider).valueOrNull ?? const <int>[];
     final recent = ref.watch(recentTxnsProvider).valueOrNull ?? const <Txn>[];
     final wallets = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
@@ -81,7 +84,7 @@ class TodayDashboardScreen extends ConsumerWidget {
     final top = <Widget>[
       _header(context, now, ref.watch(userNameProvider), ref.watch(insightsProvider).valueOrNull?.length ?? 0),
       const SizedBox(height: 22),
-      _BudgetHero(budget: budget),
+      _BudgetHero(budget: budget, month: month),
       if (warning != null) ...[const SizedBox(height: 12), _PaceWarning(warning)],
       const SizedBox(height: 24),
       _quickActions(context, ref),
@@ -294,47 +297,67 @@ class TodayDashboardScreen extends ConsumerWidget {
 /// The lime card, laid out like the reference's "Total balance": label, big number,
 /// a see-through chip bottom-left and a small detail bottom-right.
 class _BudgetHero extends StatelessWidget {
-  const _BudgetHero({required this.budget});
+  const _BudgetHero({required this.budget, required this.month});
   final TodayBudget budget;
+  final MonthSpend month;
 
   @override
   Widget build(BuildContext context) {
-    final available = budget.availableCents;
-    final left = available - budget.spentCents;
+    final left = budget.availableCents - budget.spentCents;
     final over = left < 0;
+    final trend = month.trend;
     final ink = TextStyle(fontSize: 11.5, color: DT.onLime, fontWeight: FontWeight.w600);
+    final progress = month.budgetCents <= 0 ? 0.0 : (month.spentCents / month.budgetCents).clamp(0.0, 1.0);
     return HeroCard(
-      padding: const EdgeInsets.fromLTRB(24, 26, 24, 28),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(over ? 'Over today\'s budget' : 'Safe to spend today',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: DT.onLime)),
+        Row(children: [
+          Expanded(
+            child: Text('Spent this month',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: DT.onLime)),
+          ),
+          if (trend != null)
+            _DarkChip(
+              key: const Key('trend_chip'),
+              icon: trend > 0 ? Iconsax.arrow_up_copy : Iconsax.arrow_down_copy,
+              text: '${trend.abs()}% vs last month',
+            ),
+        ]),
         const SizedBox(height: 12),
         KeyedSubtree(
-          key: const Key('hero_left'),
-          child: MoneyText(over ? 0 : left, style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+          key: const Key('hero_spent'),
+          child: MoneyText(month.spentCents,
+              style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
         ),
-        if (!over && budget.rolloverCents > 0) ...[
-          const SizedBox(height: 6),
-          Text(
-            'Includes ${formatCents(budget.rolloverCents)} carried over from earlier days',
-            key: const Key('rollover_badge'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.75)),
+        const SizedBox(height: 4),
+        KeyedSubtree(
+          key: const Key('month_budget'),
+          child: Text('of ${formatCents(month.budgetCents)} budget',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
+        ),
+        const SizedBox(height: 18),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: 6,
+            backgroundColor: DT.onLime.withValues(alpha: 0.12),
+            valueColor: AlwaysStoppedAnimation(DT.onLime),
           ),
-          const SizedBox(height: 30),
-        ] else
-          const SizedBox(height: 40),
+        ),
+        const SizedBox(height: 16),
         Row(children: [
           Flexible(
-            child: over
-                ? _DarkChip(
-                    key: const Key('over_badge'),
-                    icon: Iconsax.warning_2_copy,
-                    text: 'Over by ${formatCents(-left)}',
-                    color: DT.danger,
-                  )
-                : _SpentChip(spent: budget.spentCents, of: available, style: ink),
+            child: _DarkChip(
+              key: const Key('left_today'),
+              icon: over ? Iconsax.warning_2_copy : Iconsax.calendar_tick_copy,
+              text: over ? 'Over by ${formatCents(-left)} today' : '${formatCents(left)} left today',
+              color: over ? DT.danger : null,
+            ),
           ),
           const SizedBox(width: 10),
           const Spacer(),
@@ -343,30 +366,6 @@ class _BudgetHero extends StatelessWidget {
       ]),
     );
   }
-}
-
-/// "$5.00 spent of $15.00": what today's spending has used of today's money.
-class _SpentChip extends StatelessWidget {
-  const _SpentChip({required this.spent, required this.of, required this.style});
-  final int spent;
-  final int of;
-  final TextStyle style;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: DT.onLime.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(999)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(
-            child: Text(formatCents(spent),
-                key: const Key('spent_today'), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-          ),
-          Flexible(
-            child: Text(' spent of ${formatCents(of)}',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: style.copyWith(fontWeight: FontWeight.w500)),
-          ),
-        ]),
-      );
 }
 
 /// Chip on the lime card: see-through dark with dark text, like the reference's "12.4% this month".

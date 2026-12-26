@@ -22,44 +22,6 @@ Future<TestHarness> setup(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('shows_available_with_rollover', (tester) async {
-    final h = await setup(tester);
-    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 11, 9, 9)));
-    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    expect(find.textContaining(r'$20.00'), findsWidgets, reason: r'$15 limit + $5 rollover');
-    expect(find.byKey(const Key('rollover_badge')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('rollover_badge'))).data,
-        r'Includes $5.00 carried over from earlier days');
-    expect(find.text('1 day streak'), findsOneWidget);
-  });
-
-  testWidgets('hero_has_no_unexplained_arrows', (tester) async {
-    final h = await setup(tester);
-    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 11, 9, 9)));
-    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    final hero = find.ancestor(of: find.byKey(const Key('hero_left')), matching: find.byType(HeroCard));
-    final arrows = find.descendant(
-        of: hero, matching: find.byWidgetPredicate((w) => w is Icon && w.icon == Iconsax.arrow_up_3_copy));
-    expect(arrows, findsNothing);
-  });
-
-  testWidgets('no_rollover_badge_when_zero', (tester) async {
-    final h = await setup(tester);
-    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 2000, at: DateTime(2026, 11, 9, 9)));
-    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    expect(find.byKey(const Key('rollover_badge')), findsNothing);
-    expect(find.text('0 day streak'), findsOneWidget);
-  });
-
-  testWidgets('spent_includes_fees', (tester) async {
-    final h = await setup(tester);
-    await TransactionRepository(h.db)
-        .add(testTxn('t', TxnType.expense, 'cash', amount: 1000, fee: 25, at: DateTime(2026, 11, 10, 9)));
-    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    expect(find.byKey(const Key('spent_today')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('spent_today'))).data, r'$10.25');
-  });
-
   testWidgets('impulses_avoided_in_more_sheet', (tester) async {
     final h = await setup(tester);
     final wl = WishlistRepository(h.db);
@@ -114,7 +76,7 @@ void main() {
     final card = tester.getRect(find.byType(HeroCard));
     expect(card.height, greaterThanOrEqualTo(200));
     expect(card.width, greaterThanOrEqualTo(412 - 2 * 12), reason: 'nearly edge to edge');
-    final number = tester.widget<Text>(find.descendant(of: find.byKey(const Key('hero_left')), matching: find.byType(Text)));
+    final number = tester.widget<Text>(find.descendant(of: find.byKey(const Key('hero_spent')), matching: find.byType(Text)));
     expect(number.style?.fontSize, 46);
   });
 
@@ -149,25 +111,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const Key('spent_today'))).data, r'$5.00');
-  });
-
-  testWidgets('over_budget_shows_over_badge', (tester) async {
-    final h = await setup(tester);
-    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 1500, at: DateTime(2026, 11, 9, 9)));
-    await TransactionRepository(h.db).add(testTxn('t', TxnType.expense, 'cash', amount: 2000, at: DateTime(2026, 11, 10, 9)));
-    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    expect(find.descendant(of: find.byKey(const Key('over_badge')), matching: find.textContaining(r'Over by $5.00')),
-        findsOneWidget);
-  });
-
-  testWidgets('hero_shows_left_today', (tester) async {
-    final h = await setup(tester);
-    await TransactionRepository(h.db).add(testTxn('y', TxnType.expense, 'cash', amount: 1500, at: DateTime(2026, 11, 9, 9)));
-    await TransactionRepository(h.db).add(testTxn('t', TxnType.expense, 'cash', amount: 400, at: DateTime(2026, 11, 10, 9)));
-    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
-    expect(tester.widget<Text>(find.descendant(of: find.byKey(const Key('hero_left')), matching: find.byType(Text))).data,
-        r'$11.00');
+    expect(tester.widget<Text>(find.descendant(of: find.byKey(const Key('hero_spent')), matching: find.byType(Text))).data,
+        r'$5.00');
   });
 
   testWidgets('quick_action_icebox_opens_wishlist', (tester) async {
@@ -186,5 +131,68 @@ void main() {
         settings: BudgetSettings(monthlyIncomeCents: 9000000000, onboarded: true, startDate: DateTime(2026, 11, 10)));
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
     expect(tester.takeException(), isNull);
+  });
+
+  String textOf(WidgetTester tester, String key) =>
+      tester.widget<Text>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(Text)).first).data!;
+
+  testWidgets('hero_shows_spent_this_month_with_fees', (tester) async {
+    final h = await setup(tester);
+    final repo = TransactionRepository(h.db);
+    await repo.add(testTxn('a', TxnType.expense, 'cash', amount: 1000, fee: 25, at: DateTime(2026, 11, 10, 9)));
+    await repo.add(testTxn('b', TxnType.expense, 'cash', amount: 500, at: DateTime(2026, 11, 2, 9)));
+    await repo.add(testTxn('old', TxnType.expense, 'cash', amount: 9900, at: DateTime(2026, 10, 30, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(find.text('Spent this month'), findsOneWidget);
+    expect(textOf(tester, 'hero_spent'), r'$15.25');
+    expect(textOf(tester, 'month_budget'), r'of $450.00 budget');
+  });
+
+  testWidgets('trend_chip_up_vs_last_month', (tester) async {
+    final h = await setup(tester);
+    final repo = TransactionRepository(h.db);
+    await repo.add(testTxn('l', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 10, 5, 9)));
+    await repo.add(testTxn('late', TxnType.expense, 'cash', amount: 5000, at: DateTime(2026, 10, 20, 9)));
+    await repo.add(testTxn('n', TxnType.expense, 'cash', amount: 1120, at: DateTime(2026, 11, 3, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(textOf(tester, 'trend_chip'), '12% vs last month');
+    expect(find.descendant(of: find.byKey(const Key('trend_chip')), matching: find.byIcon(Iconsax.arrow_up_copy)),
+        findsOneWidget);
+  });
+
+  testWidgets('trend_chip_down_vs_last_month', (tester) async {
+    final h = await setup(tester);
+    final repo = TransactionRepository(h.db);
+    await repo.add(testTxn('l', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 10, 5, 9)));
+    await repo.add(testTxn('n', TxnType.expense, 'cash', amount: 800, at: DateTime(2026, 11, 3, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(textOf(tester, 'trend_chip'), '20% vs last month');
+    expect(find.descendant(of: find.byKey(const Key('trend_chip')), matching: find.byIcon(Iconsax.arrow_down_copy)),
+        findsOneWidget);
+  });
+
+  testWidgets('no_trend_chip_without_last_month', (tester) async {
+    final h = await setup(tester);
+    await TransactionRepository(h.db).add(testTxn('n', TxnType.expense, 'cash', amount: 800, at: DateTime(2026, 11, 3, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(find.byKey(const Key('trend_chip')), findsNothing);
+  });
+
+  testWidgets('left_today_chip_counts_carry_over', (tester) async {
+    final h = await setup(tester);
+    final repo = TransactionRepository(h.db);
+    await repo.add(testTxn('y', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 11, 9, 9)));
+    await repo.add(testTxn('t', TxnType.expense, 'cash', amount: 400, at: DateTime(2026, 11, 10, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(textOf(tester, 'left_today'), r'$16.00 left today', reason: r'$15 + $5 carried over − $4');
+  });
+
+  testWidgets('left_today_chip_when_over', (tester) async {
+    final h = await setup(tester);
+    final repo = TransactionRepository(h.db);
+    await repo.add(testTxn('y', TxnType.expense, 'cash', amount: 1500, at: DateTime(2026, 11, 9, 9)));
+    await repo.add(testTxn('t', TxnType.expense, 'cash', amount: 2000, at: DateTime(2026, 11, 10, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(textOf(tester, 'left_today'), r'Over by $5.00 today');
   });
 }

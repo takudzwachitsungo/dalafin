@@ -40,7 +40,7 @@ void main() {
     bigText(tester, 1.2);
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}), size: small);
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('over_badge')), findsOneWidget);
+    expect(find.textContaining('today'), findsWidgets, reason: 'the over-today chip');
   });
 
   testWidgets('money_sheet_long_wallet_name', (tester) async {

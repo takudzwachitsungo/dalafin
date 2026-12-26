@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import '../domain/month_spend.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/account_repository.dart';
@@ -69,6 +71,20 @@ final todayBudgetProvider = FutureProvider<TodayBudget>((ref) async {
   final service = ref.watch(dayCloseServiceProvider);
   await service.catchUp();
   return service.today();
+});
+
+/// This month's spending, last month's up to the same day, and the monthly plan.
+final monthSpendProvider = FutureProvider<MonthSpend>((ref) async {
+  ref.watch(dataVersionProvider);
+  final s = ref.watch(settingsProvider);
+  final now = ref.watch(clockProvider)();
+  final repo = ref.watch(transactionRepositoryProvider);
+  final last = lastMonthToDate(now);
+  return MonthSpend(
+    spentCents: await repo.expenseBetween(DateTime(now.year, now.month, 1), DateTime(now.year, now.month + 1, 1)),
+    lastMonthToDateCents: await repo.expenseBetween(last.from, last.to),
+    budgetCents: math.max(0, s.monthlyIncomeCents - s.fixedExpensesCents - s.savingsTargetCents),
+  );
 });
 
 /// Transaction writes that keep day closes correct and refresh every screen.

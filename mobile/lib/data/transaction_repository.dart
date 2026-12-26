@@ -54,6 +54,18 @@ class TransactionRepository {
     return rows.first['s'] as int;
   }
 
+  /// Sum of USD expense `amount + fee` for `from <= t < to`.
+  Future<int> expenseBetween(DateTime from, DateTime to) async {
+    final db = await _app.db;
+    final rows = await db.rawQuery(
+      "SELECT COALESCE(SUM(t.amount_cents + t.fee_cents), 0) AS s FROM transactions t "
+      "JOIN accounts a ON a.id = t.account_id "
+      "WHERE t.type = 'expense' AND a.currency = 'USD' AND t.occurred_at >= ? AND t.occurred_at < ?",
+      [from.toIso8601String(), to.toIso8601String()],
+    );
+    return rows.first['s'] as int;
+  }
+
   /// USD expense totals (`amount + fee`) per category for `from <= t < to`.
   Future<Map<String, int>> expenseByCategory(DateTime from, DateTime to) async {
     final db = await _app.db;
