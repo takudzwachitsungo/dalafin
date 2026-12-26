@@ -1,174 +1,135 @@
 import 'package:sqflite/sqflite.dart';
-import 'package:path/path.dart';
 
+/// Local SQLite database. Money columns are integer cents.
+///
+/// The factory and path are injected so tests can use sqflite_common_ffi
+/// with an in-memory database.
 class AppDatabase {
-  static final AppDatabase instance = AppDatabase._init();
-  static Database? _database;
+  AppDatabase({required DatabaseFactory factory, required String path})
+      : _factory = factory,
+        _path = path;
 
-  AppDatabase._init();
+  static const int schemaVersion = 4;
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await _initDB('dalafin.db');
-    return _database!;
+  final DatabaseFactory _factory;
+  final String _path;
+  Future<Database>? _db;
+
+  Future<Database> get db => _db ??= _open();
+
+  Future<void> close() async {
+    final pending = _db;
+    _db = null;
+    if (pending != null) await (await pending).close();
   }
 
-  Future<Database> _initDB(String filePath) async {
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, filePath);
+  Future<Database> _open() => _factory.openDatabase(
+        _path,
+        options: OpenDatabaseOptions(
+          version: schemaVersion,
+          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+          onCreate: (db, _) async {
+            await _createV2(db);
+            await _upgradeTo3(db);
+            await _upgradeTo4(db);
+          },
+          onUpgrade: _onUpgrade,
+        ),
+      );
 
-    return await openDatabase(
-      path,
-      version: 1,
-      onCreate: _createDB,
-    );
+  static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Pre-release reset: v1 held only demo data (Design Decision 4).
+      for (final t in ['transactions', 'recurring_expenses', 'wishlist_items', 'accounts']) {
+        await db.execute('DROP TABLE IF EXISTS $t');
+      }
+      await _createV2(db);
+    }
+    if (oldVersion < 3) await _upgradeTo3(db);
+    if (oldVersion < 4) await _upgradeTo4(db);
+    // Future versions: add additive migrations here, guarded by oldVersion.
   }
 
-  Future<void> _createDB(Database db, int version) async {
-    // Accounts Table
-    await db.execute('''
+  /// v3: wishlist items can carry a photo (a file in the app's folder).
+  static Future<void> _upgradeTo3(Database db) => db.execute('ALTER TABLE wishlist_items ADD COLUMN photo_path TEXT');
+
+  /// v4: spending that repeats and logs itself.
+  static Future<void> _upgradeTo4(Database db) => db.execute('''
+      CREATE TABLE IF NOT EXISTS recurring (
+        id TEXT PRIMARY KEY,
+        amount_cents INTEGER NOT NULL,
+        category TEXT NOT NULL,
+        note TEXT,
+        account_id TEXT NOT NULL,
+        repeat TEXT NOT NULL,
+        weekday INTEGER NOT NULL DEFAULT 1,
+        month_day INTEGER NOT NULL DEFAULT 1,
+        start_day TEXT NOT NULL,
+        last_run_day TEXT,
+        paused INTEGER NOT NULL DEFAULT 0
+      )''');
+
+  static Future<void> _createV2(Database db) async {
+    final batch = db.batch();
+    batch.execute('''
       CREATE TABLE accounts (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         account_type TEXT NOT NULL,
         currency TEXT NOT NULL DEFAULT 'USD',
-        current_balance REAL NOT NULL DEFAULT 0.0,
-        fee_tariff_type TEXT NOT NULL DEFAULT 'none',
-        is_active INTEGER NOT NULL DEFAULT 1
-      )
-    ''');
-
-    // Transactions Table
-    await db.execute('''
+        opening_balance_cents INTEGER NOT NULL DEFAULT 0,
+        tariff TEXT NOT NULL DEFAULT 'none',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      )''');
+    batch.execute('''
       CREATE TABLE transactions (
         id TEXT PRIMARY KEY,
-        account_id TEXT,
-        amount REAL NOT NULL,
-        fee_amount REAL NOT NULL DEFAULT 0.0,
-        total_deducted REAL NOT NULL,
-        category TEXT NOT NULL,
-        date TEXT NOT NULL,
+        type TEXT NOT NULL CHECK(type IN ('expense','income','transfer')),
+        account_id TEXT NOT NULL REFERENCES accounts(id),
+        to_account_id TEXT REFERENCES accounts(id),
+        amount_cents INTEGER NOT NULL,
+        fee_cents INTEGER NOT NULL DEFAULT 0,
+        category TEXT,
+        occurred_at TEXT NOT NULL,
         is_impulse INTEGER NOT NULL DEFAULT 0,
-        is_pacing_flag INTEGER NOT NULL DEFAULT 0,
         note TEXT,
         emergency_reason TEXT,
-        is_synced INTEGER NOT NULL DEFAULT 0,
-        FOREIGN KEY (account_id) REFERENCES accounts (id)
-      )
-    ''');
-
-    // Wishlist Items Table
-    await db.execute('''
+        is_synced INTEGER NOT NULL DEFAULT 0
+      )''');
+    batch.execute('CREATE INDEX idx_transactions_occurred_at ON transactions(occurred_at)');
+    batch.execute('''
       CREATE TABLE wishlist_items (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        price REAL NOT NULL,
+        price_cents INTEGER NOT NULL,
         cooldown_days INTEGER NOT NULL,
-        added_date TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'waiting'
-      )
-    ''');
-
-    // Recurring Expenses Table
-    await db.execute('''
-      CREATE TABLE recurring_expenses (
+        added_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'waiting',
+        resolved_at TEXT
+      )''');
+    batch.execute('''
+      CREATE TABLE day_closes (
+        date TEXT PRIMARY KEY,
+        limit_cents INTEGER NOT NULL,
+        spent_cents INTEGER NOT NULL,
+        rollover_in_cents INTEGER NOT NULL,
+        rollover_out_cents INTEGER NOT NULL,
+        was_safe INTEGER NOT NULL
+      )''');
+    batch.execute('''
+      CREATE TABLE category_limits (
+        category TEXT PRIMARY KEY,
+        monthly_limit_cents INTEGER NOT NULL
+      )''');
+    batch.execute('''
+      CREATE TABLE reflections (
         id TEXT PRIMARY KEY,
-        account_id TEXT,
-        name TEXT NOT NULL,
-        amount REAL NOT NULL,
-        category TEXT NOT NULL,
-        frequency TEXT NOT NULL DEFAULT 'monthly',
-        due_day INTEGER NOT NULL,
-        is_auto_log INTEGER NOT NULL DEFAULT 0,
-        FOREIGN KEY (account_id) REFERENCES accounts (id)
-      )
-    ''');
-
-    // Seed Default Accounts if empty
-    await db.insert('accounts', {
-      'id': 'acc_cash',
-      'name': 'USD Cash',
-      'account_type': 'cash',
-      'currency': 'USD',
-      'current_balance': 50.00,
-      'fee_tariff_type': 'none',
-      'is_active': 1,
-    });
-
-    await db.insert('accounts', {
-      'id': 'acc_ecocash',
-      'name': 'EcoCash USD',
-      'account_type': 'mobile_money',
-      'currency': 'USD',
-      'current_balance': 30.00,
-      'fee_tariff_type': 'ecocash_usd',
-      'is_active': 1,
-    });
-
-    await db.insert('accounts', {
-      'id': 'acc_cbz',
-      'name': 'CBZ Bank Card',
-      'account_type': 'bank',
-      'currency': 'USD',
-      'current_balance': 150.00,
-      'fee_tariff_type': 'imtt_2percent',
-      'is_active': 1,
-    });
-  }
-
-  // --- ACCOUNTS DATA METHODS ---
-  Future<List<Map<String, dynamic>>> getAccounts() async {
-    final db = await instance.database;
-    return await db.query('accounts', where: 'is_active = 1');
-  }
-
-  Future<int> insertAccount(Map<String, dynamic> account) async {
-    final db = await instance.database;
-    return await db.insert('accounts', account, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
-
-  Future<int> updateAccountBalance(String id, double newBalance) async {
-    final db = await instance.database;
-    return await db.update(
-      'accounts',
-      {'current_balance': newBalance},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
-
-  // --- TRANSACTIONS DATA METHODS ---
-  Future<List<Map<String, dynamic>>> getTransactions() async {
-    final db = await instance.database;
-    return await db.query('transactions', orderBy: 'date DESC');
-  }
-
-  Future<int> insertTransaction(Map<String, dynamic> transaction) async {
-    final db = await instance.database;
-    
-    // Debit account balance
-    final accountId = transaction['account_id'] as String?;
-    final totalDeducted = (transaction['total_deducted'] as num).toDouble();
-
-    if (accountId != null && accountId.isNotEmpty) {
-      final accList = await db.query('accounts', where: 'id = ?', whereArgs: [accountId]);
-      if (accList.isNotEmpty) {
-        final currentBal = (accList.first['current_balance'] as num).toDouble();
-        await updateAccountBalance(accountId, currentBal - totalDeducted);
-      }
-    }
-
-    return await db.insert('transactions', transaction, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
-
-  // --- WISHLIST DATA METHODS ---
-  Future<List<Map<String, dynamic>>> getWishlistItems() async {
-    final db = await instance.database;
-    return await db.query('wishlist_items', orderBy: 'added_date DESC');
-  }
-
-  Future<int> insertWishlistItem(Map<String, dynamic> item) async {
-    final db = await instance.database;
-    return await db.insert('wishlist_items', item, conflictAlgorithm: ConflictAlgorithm.replace);
+        date TEXT NOT NULL UNIQUE,
+        mood TEXT NOT NULL,
+        note TEXT,
+        created_at TEXT NOT NULL
+      )''');
+    await batch.commit(noResult: true);
   }
 }

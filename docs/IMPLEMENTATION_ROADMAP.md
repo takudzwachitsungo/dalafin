@@ -7,13 +7,16 @@
 ## 🎯 Phase 1: Local Storage & Offline Database Engine
 - **Target**: Ensure 100% offline data persistence on mobile devices.
 - **Tasks**:
-  - [ ] Integrate `isar` or `sqflite` local database in Flutter (`mobile/lib/core/storage/`).
-  - [ ] Create local schemas for Accounts, Transactions, Recurring Bills, and Wishlist Items.
-  - [ ] Write local repository providers to support CRUD operations without network dependency.
+  - [x] Integrate `sqflite` local database in Flutter (`mobile/lib/core/storage/`), schema v2 in integer cents.
+  - [x] Create local schemas for Accounts, Transactions, Wishlist Items, Day Closes, Category Limits and Reflections.
+  - [ ] Recurring Bills schema and UI (moved to v2).
+  - [x] Write local repositories + Riverpod providers for CRUD without network dependency.
+  - [x] Onboarding, wallet transfers/income, editable history, on-device rollover and streaks, real reports.
+  - [x] JSON backup/restore and CSV export.
 
 ---
 
-## ⚡ Phase 2: Full API Integration & Auth Sync
+## ⚡ Phase 2: Full API Integration & Auth Sync (v2)
 - **Target**: Seamless sync between mobile app and FastAPI backend.
 - **Tasks**:
   - [ ] Implement JWT Authentication screens (Login/Signup/Profile setup).
@@ -25,8 +28,8 @@
 ## 🧠 Phase 3: Adaptive Velocity Engine & Anomaly Flags
 - **Target**: Real-time spending velocity monitoring and pacing alerts.
 - **Tasks**:
-  - [ ] Implement hourly spend velocity calculation in Flutter & FastAPI.
-  - [ ] Add pacing warning banners (*"⚠️ Pacing Alert: 75% cap used before noon"*).
+  - [x] Implement spend velocity calculation in Flutter (FastAPI side pending).
+  - [x] Add pacing warning banners (*"⚠️ Pacing Alert: 75% cap used before noon"*).
   - [ ] Implement day-of-week adaptive limit shift while maintaining monthly budget caps.
 
 ---
@@ -41,9 +44,10 @@
 
 ---
 
-## 🤖 Phase 5: Minimax AI Coach Integration
+## 🤖 Phase 5: Minimax AI Coach Integration (v2)
 - **Target**: AI-driven emotional trigger detection and reflection feedback.
 - **Tasks**:
+  - [x] Save Nightly Reflections locally (v1).
   - [ ] Connect Nightly Reflection Dialog in Flutter to backend `/insights/analyze-reflection` endpoint.
   - [ ] Display extracted emotional triggers (*"Stress after work"*, *"Social pressure"*) and actionable advice.
   - [ ] Generate dynamic pre-purchase reflection questions for impulse purchases.

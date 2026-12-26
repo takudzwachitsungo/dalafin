@@ -10,7 +10,6 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.6
-  google_fonts: ^6.1.0
   intl: ^0.19.0
   uuid: ^4.3.3
   sqflite: ^2.3.0
@@ -18,12 +17,23 @@ dependencies:
   shared_preferences: ^2.2.2
   dio: ^5.4.3
   flutter_local_notifications: ^17.0.0
+  flutter_riverpod: ^2.6.1
+  share_plus: ^13.3.1
+  file_picker: ^13.6.3
+  path_provider: ^2.1.6
+  iconsax_flutter: 1.0.1
+  flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.4
+  local_auth: ^3.0.4
+  timezone: ^0.9.4
+  blobatar: ^0.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
   flutter_launcher_icons: ^0.13.1
+  sqflite_common_ffi: ^2.4.8
 
 flutter_launcher_icons:
   android: "ic_launcher"
@@ -33,3 +43,21 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
+
+  # Inter 4.1 (SIL Open Font License, see assets/fonts/Inter-OFL.txt), bundled so it works offline.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    # Inter Display: the tighter cut for big numbers, like the reference's SF Pro Display.
+    - family: InterDisplay
+      fonts:
+        - asset: assets/fonts/InterDisplay-Bold.ttf
+          weight: 700

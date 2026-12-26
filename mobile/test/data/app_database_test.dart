@@ -1,0 +1,91 @@
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:dalafin/core/storage/app_database.dart';
+import '../helpers/test_db.dart';
+
+void main() {
+  test('creates_v2_tables', () async {
+    final app = await openTestDb();
+    final db = await app.db;
+    final rows = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'");
+    final names = rows.map((r) => r['name']).toSet();
+    expect(names, containsAll(['accounts', 'transactions', 'wishlist_items', 'day_closes', 'category_limits', 'reflections']));
+    final version = (await db.rawQuery('PRAGMA user_version')).first.values.first;
+    expect(version, AppDatabase.schemaVersion);
+    expect(await db.query('accounts'), isEmpty, reason: 'no seeded accounts');
+    await app.close();
+  });
+
+  test('upgrades_v1_to_v2', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v1.db');
+    final v1 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) async {
+            await db.execute('CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, current_balance REAL)');
+            await db.execute('CREATE TABLE transactions (id TEXT PRIMARY KEY, amount REAL)');
+            await db.execute('CREATE TABLE wishlist_items (id TEXT PRIMARY KEY)');
+            await db.execute('CREATE TABLE recurring_expenses (id TEXT PRIMARY KEY)');
+            await db.insert('accounts', {'id': 'acc_cash', 'name': 'USD Cash', 'current_balance': 50.0});
+          },
+        ));
+    await v1.close();
+
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final version = (await db.rawQuery('PRAGMA user_version')).first.values.first;
+    expect(version, AppDatabase.schemaVersion);
+    final cols = (await db.rawQuery('PRAGMA table_info(accounts)')).map((c) => c['name']).toList();
+    expect(cols, contains('opening_balance_cents'));
+    expect(await db.query('accounts'), isEmpty);
+    await app.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('upgrades_v2_to_v3_keeps_wishlist_and_adds_photo', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v2.db');
+    final v2 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+          version: 2,
+          onCreate: (db, _) async {
+            await db.execute('CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, account_type TEXT NOT NULL, '
+                "currency TEXT NOT NULL DEFAULT 'USD', opening_balance_cents INTEGER NOT NULL DEFAULT 0, "
+                "tariff TEXT NOT NULL DEFAULT 'none', is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)");
+            await db.execute('CREATE TABLE wishlist_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, price_cents INTEGER NOT NULL, '
+                "cooldown_days INTEGER NOT NULL, added_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', resolved_at TEXT)");
+            await db.insert('wishlist_items',
+                {'id': 'w', 'name': 'Shoes', 'price_cents': 5000, 'cooldown_days': 14, 'added_at': '2026-11-01T00:00:00.000'});
+          },
+        ));
+    await v2.close();
+
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final cols = (await db.rawQuery('PRAGMA table_info(wishlist_items)')).map((c) => c['name']).toList();
+    expect(cols, contains('photo_path'));
+    expect((await db.query('wishlist_items')).single['name'], 'Shoes');
+    await app.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('upgrades_v3_to_v4_adds_recurring', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v3.db');
+    final v3 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(version: 3, onCreate: (db, _) => db.execute('CREATE TABLE accounts (id TEXT PRIMARY KEY)')));
+    await v3.close();
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final cols = (await db.rawQuery('PRAGMA table_info(recurring)')).map((c) => c['name']).toList();
+    expect(cols, containsAll(['id', 'amount_cents', 'repeat', 'last_run_day', 'paused']));
+    await app.close();
+    await dir.delete(recursive: true);
+  });
+}

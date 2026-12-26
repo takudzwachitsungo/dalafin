@@ -1,0 +1,264 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:intl/intl.dart';
+import '../../core/auth/auth.dart';
+import '../../core/sync/sync.dart';
+import '../../core/ui/kit.dart';
+import '../../core/providers.dart';
+import '../../data/backup_service.dart';
+import '../../domain/models.dart';
+import '../auth/auth_screens.dart';
+import 'preferences.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: DT.bg,
+      body: SafeArea(
+        child: ListView(
+          padding: pagePadding(),
+          children: [
+            const PageHeader(title: 'Profile'),
+            const SizedBox(height: 16),
+            _profileCard(),
+            const SizedBox(height: 28),
+            const SectionHeader('Appearance'),
+            SegmentedPills(
+              keyPrefix: 'appearance',
+              options: const ['Light', 'Dark'],
+              selected: ref.watch(darkThemeProvider) ? 1 : 0,
+              onChanged: (i) => ref.read(darkThemeProvider.notifier).setDark(i == 1),
+            ),
+            const SizedBox(height: 28),
+            const SectionHeader('Preferences'),
+            const PreferencesCard(),
+            const SizedBox(height: 28),
+            const SectionHeader('Your data'),
+            Opacity(
+              opacity: _busy ? 0.5 : 1,
+              child: GroupCard(children: [
+                GroupRow(
+                  key: const Key('backup_export'),
+                  icon: Iconsax.document_upload_copy,
+                  color: DT.limeInk,
+                  title: 'Back up',
+                  subtitle: 'Save a backup file and share it',
+                  onTap: _busy ? null : () => _guard(_backup),
+                ),
+                GroupRow(
+                  key: const Key('backup_restore'),
+                  icon: Iconsax.refresh_circle_copy,
+                  color: DT.amber,
+                  title: 'Restore',
+                  subtitle: 'Replace this phone\'s data from a backup',
+                  onTap: _busy ? null : () => _guard(_restore),
+                ),
+                GroupRow(
+                  key: const Key('csv_export'),
+                  icon: Iconsax.document_text_copy,
+                  color: DT.sky,
+                  title: 'Export CSV',
+                  subtitle: 'All transactions, for Excel or Sheets',
+                  onTap: _busy ? null : () => _guard(_exportCsv),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+              child: Text(
+                'Your wallets and spending are kept on this phone. Back up to a file you keep somewhere safe.',
+                style: DT.caption.copyWith(height: 1.45),
+              ),
+            ),
+            const SizedBox(height: 28),
+            const SectionHeader('Account'),
+            GroupCard(children: [
+              _syncRow(),
+              GroupRow(
+                key: const Key('server_row'),
+                icon: Iconsax.global_copy,
+                color: DT.purple,
+                title: 'Server',
+                subtitle: ref.watch(serverUrlProvider).replaceFirst(RegExp(r'^https?://'), ''),
+                onTap: () => showServerSheet(context),
+              ),
+              GroupRow(
+                key: const Key('change_password'),
+                icon: Iconsax.key_copy,
+                color: DT.sky,
+                title: 'Change password',
+                onTap: () => showFormSheet<void>(context, const ChangePasswordSheet()),
+              ),
+              GroupRow(
+                key: const Key('delete_account'),
+                icon: Iconsax.trash_copy,
+                color: DT.danger,
+                title: 'Delete account',
+                titleColor: DT.danger,
+                onTap: () => showFormSheet<void>(context, const DeleteAccountSheet()),
+              ),
+              GroupRow(
+                key: const Key('sign_out'),
+                icon: Iconsax.logout_copy,
+                color: DT.danger,
+                title: 'Sign out',
+                titleColor: DT.danger,
+                onTap: _signOut,
+                trailing: const SizedBox.shrink(),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _signOut() async {
+    final yes = await confirmDialog(
+      context,
+      icon: Iconsax.logout_copy,
+      title: 'Sign out?',
+      message: 'Your wallets and spending stay on this phone. Sign in again to keep using Dura.',
+      confirmLabel: 'Sign out',
+      danger: true,
+    );
+    if (!yes) return;
+    ref.read(syncProvider.notifier).reset();
+    await ref.read(authProvider.notifier).signOut();
+  }
+
+  /// Sync state of the account copy; tap to sync now.
+  Widget _syncRow() {
+    final s = ref.watch(syncProvider);
+    final now = ref.watch(clockProvider)();
+    String when(DateTime at) {
+      final mins = now.difference(at).inMinutes;
+      if (mins < 1) return 'just now';
+      if (mins < 60) return '$mins min ago';
+      if (dayKey(at) == dayKey(now)) return 'at ${DateFormat('HH:mm').format(at)}';
+      return 'on ${DateFormat('d MMM').format(at)}';
+    }
+
+    final (subtitle, color) = switch (s.phase) {
+      SyncPhase.syncing => ('Syncing…', DT.sky),
+      SyncPhase.failed => (s.message ?? 'Sync failed', DT.danger),
+      SyncPhase.needsSignIn => (s.message ?? 'Sign in again to sync', DT.amber),
+      SyncPhase.otherAccount => (s.message ?? 'Not synced', DT.amber),
+      _ => (s.at == null ? 'Not synced yet' : 'Synced ${when(s.at!)}', DT.limeInk),
+    };
+    return GroupRow(
+      key: const Key('sync_row'),
+      icon: Iconsax.cloud_change_copy,
+      color: color,
+      title: 'Sync',
+      subtitle: subtitle,
+      onTap: s.phase == SyncPhase.syncing
+          ? null
+          : (s.phase == SyncPhase.needsSignIn ? _signInAgain : () => ref.read(syncProvider.notifier).push(force: true)),
+      trailing: s.phase == SyncPhase.syncing
+          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: DT.sky))
+          : null,
+    );
+  }
+
+  /// The session can't be renewed: sign out (data stays) so the user can sign in again.
+  Future<void> _signInAgain() async {
+    ref.read(syncProvider.notifier).reset();
+    await ref.read(authProvider.notifier).signOut();
+  }
+
+  /// Avatar with the name's initial, and the name used in the Home greeting.
+  /// Avatar, name (from sign up) and account email.
+  Widget _profileCard() {
+    final name = ref.watch(userNameProvider);
+    final email = ref.watch(authProvider.select((a) => a.email));
+    return DCard(
+      padding: const EdgeInsets.all(18),
+      child: Row(children: [
+        BlobAvatar(key: const Key('profile_avatar'), seed: email.isNotEmpty ? email : name, size: 56),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name.isEmpty ? 'Your account' : name,
+                style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (email.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(email, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _guard(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+    } on BackupFormatException catch (e) {
+      _toast(e.message, error: true);
+    } catch (e) {
+      _toast('Something went wrong: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toast(String message, {bool error = false}) {
+    if (!mounted) return;
+    showToast(context, message, kind: error ? ToastKind.error : ToastKind.success);
+  }
+
+  Future<File> _tempFile(String name, String contents) async {
+    final dir = await getTemporaryDirectory();
+    return File(p.join(dir.path, name)).writeAsString(contents);
+  }
+
+  String get _stamp => dayKey(ref.read(clockProvider)());
+
+  Future<void> _backup() async {
+    final json = await ref.read(backupServiceProvider).exportJson();
+    final file = await _tempFile('dalafin-backup-$_stamp.json', json);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'Dura backup $_stamp'));
+  }
+
+  Future<void> _exportCsv() async {
+    final csv = await ref.read(backupServiceProvider).exportTransactionsCsv();
+    final file = await _tempFile('dalafin-transactions-$_stamp.csv', csv);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'Dura transactions $_stamp'));
+  }
+
+  Future<void> _restore() async {
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+    if (picked.isEmpty || !mounted) return;
+    final confirmed = await confirmDialog(
+      context,
+      icon: Iconsax.refresh_circle_copy,
+      title: 'Restore backup?',
+      message: 'This replaces all wallets and spending on this phone with the backup.',
+      confirmLabel: 'Replace',
+      danger: true,
+    );
+    if (!confirmed) return;
+    await ref.read(backupServiceProvider).restoreJson(await picked.single.xFile.readAsString());
+    ref.read(settingsProvider.notifier).reload();
+    ref.read(dataVersionProvider.notifier).state++;
+    _toast('Backup restored');
+  }
+}

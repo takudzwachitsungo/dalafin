@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import '../../core/ui/kit.dart';
+import '../../core/money/money.dart';
+import '../../core/providers.dart';
+import '../../domain/models.dart';
+import '../log_spend/presentation/screens/log_spend_screen.dart';
+import '../wallets/money_movement_sheet.dart';
+
+const int historyDays = 90;
+
+/// Last 90 days of transactions, newest first; optionally for one wallet.
+final historyProvider = FutureProvider.family<List<Txn>, String?>((ref, accountId) async {
+  ref.watch(dataVersionProvider);
+  final now = ref.watch(clockProvider)();
+  final from = DateTime(now.year, now.month, now.day - (historyDays - 1));
+  final to = DateTime(now.year, now.month, now.day + 1);
+  final all = await ref.watch(transactionRepositoryProvider).inRange(from, to);
+  if (accountId == null) return all;
+  return all.where((t) => t.accountId == accountId || t.toAccountId == accountId).toList();
+});
+
+class HistoryScreen extends ConsumerStatefulWidget {
+  const HistoryScreen({super.key, this.accountId});
+  final String? accountId;
+
+  @override
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  /// Rows swiped away; hidden at once because the provider reloads async.
+  final Set<String> _hidden = {};
+
+  Future<void> _delete(Txn txn, String title) async {
+    setState(() => _hidden.add(txn.id));
+    final actions = ref.read(transactionActionsProvider);
+    await actions.delete(txn.id);
+    if (!mounted) return;
+    showToast(context, 'Deleted $title', actionLabel: 'Undo', onAction: () async {
+      await actions.add(txn);
+      if (mounted) setState(() => _hidden.remove(txn.id));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accountId = widget.accountId;
+    final txns = (ref.watch(historyProvider(accountId)).valueOrNull ?? const <Txn>[])
+        .where((t) => !_hidden.contains(t.id))
+        .toList();
+    final accounts = {
+      for (final a in ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[]) a.account.id: a.account
+    };
+    final title = accountId == null ? 'History' : (accounts[accountId]?.name ?? 'History');
+
+    final now = ref.watch(clockProvider)();
+    // One card per day, newest first, under a day label.
+    final days = <String, List<Txn>>{};
+    for (final t in txns) {
+      days.putIfAbsent(dayKey(t.occurredAt), () => []).add(t);
+    }
+    final sections = <Widget>[];
+    for (final group in days.values) {
+      final spent = group.where((t) => t.type == TxnType.expense).fold<int>(0, (s, t) => s + t.totalCents);
+      sections.add(Padding(
+        padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+        child: Row(children: [
+          Expanded(child: Text(_dayLabel(group.first.occurredAt, now), style: DT.label)),
+          if (spent > 0) Text('−${formatCents(spent)}', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
+        ]),
+      ));
+      sections.add(DCard(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(children: [
+          for (var i = 0; i < group.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, indent: 68, endIndent: 16, color: DT.stroke),
+            _TxnRow(txn: group[i], accounts: accounts, onDelete: _delete),
+          ],
+        ]),
+      ));
+    }
+
+    return Scaffold(
+      backgroundColor: DT.bg,
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(DT.gutter, 12, DT.gutter, 0),
+            child: PageHeader(
+              title: title,
+              subtitle: txns.isEmpty ? null : 'Last $historyDays days · swipe left to delete',
+            ),
+          ),
+          Expanded(
+            child: txns.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: DT.gutter),
+                      child: EmptyState(
+                        icon: Iconsax.receipt_item_copy,
+                        message: 'Nothing logged in the last $historyDays days.',
+                        actionKey: const Key('empty_log_spend'),
+                        actionLabel: 'Log a spend',
+                        onAction: () => Navigator.push(context,
+                            MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LogSpendScreen())),
+                      ),
+                    ),
+                  )
+                : ListView(padding: const EdgeInsets.fromLTRB(DT.gutter, 0, DT.gutter, 32), children: sections),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  static String _dayLabel(DateTime at, DateTime now) {
+    final d = DateTime(at.year, at.month, at.day);
+    final today = DateTime(now.year, now.month, now.day);
+    final diff = today.difference(d).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return DateFormat('EEE d MMM').format(at);
+  }
+}
+
+class _TxnRow extends StatelessWidget {
+  const _TxnRow({required this.txn, required this.accounts, required this.onDelete});
+  final Txn txn;
+  final Map<String, Account> accounts;
+  final Future<void> Function(Txn txn, String title) onDelete;
+
+  String _name(String? id) => accounts[id]?.name ?? 'Wallet';
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = accounts[txn.accountId]?.currency ?? 'USD';
+    final (title, subtitle, amount, color, icon) = switch (txn.type) {
+      TxnType.expense => (
+          txn.note ?? txn.category ?? 'Expense',
+          '${txn.category ?? 'Other'} · ${_name(txn.accountId)}${txn.feeCents > 0 ? ' · fee ${formatMoney(txn.feeCents, currency)}' : ''}',
+          '−${formatMoney(txn.totalCents, currency)}',
+          DT.categoryColor(txn.category ?? ''),
+          DT.categoryIcon(txn.category ?? ''),
+        ),
+      TxnType.income => (
+          txn.note ?? 'Income',
+          'Into ${_name(txn.accountId)}',
+          '+${formatMoney(txn.amountCents, currency)}',
+          DT.limeInk,
+          Iconsax.money_recive_copy,
+        ),
+      TxnType.transfer => (
+          txn.note ?? 'Transfer',
+          '${_name(txn.accountId)} → ${_name(txn.toAccountId)}${txn.feeCents > 0 ? ' · fee ${formatMoney(txn.feeCents, currency)}' : ''}',
+          formatMoney(txn.amountCents, currency),
+          DT.sky,
+          Iconsax.arrow_swap_horizontal_copy,
+        ),
+    };
+
+    return Dismissible(
+      key: Key('txn_${txn.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 22),
+        color: DT.danger,
+        child: const Icon(Iconsax.trash_copy, color: Colors.white),
+      ),
+      confirmDismiss: (_) => confirmDialog(
+        context,
+        icon: Iconsax.trash_copy,
+        title: 'Delete this entry?',
+        message: '$title · $amount',
+        confirmLabel: 'Delete',
+        danger: true,
+      ),
+      onDismissed: (_) => onDelete(txn, title),
+      child: InkWell(
+        onTap: () => _edit(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.14), shape: BoxShape.circle),
+              child: Icon(icon, color: color, size: 19),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 2),
+                Text(subtitle, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Text(amount, style: DT.bodyStrong.copyWith(color: txn.type == TxnType.income ? DT.limeInk : DT.text)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _edit(BuildContext context) {
+    switch (txn.type) {
+      case TxnType.expense:
+        Navigator.push(context, MaterialPageRoute(builder: (_) => LogSpendScreen(editing: txn)));
+      case TxnType.income:
+        MoneyMovementSheet.show(context, MoneyMovementSheet.income(editing: txn));
+      case TxnType.transfer:
+        MoneyMovementSheet.show(context, MoneyMovementSheet.transfer(editing: txn));
+    }
+  }
+}

@@ -23,9 +23,9 @@ class SpendVelocityTracker {
     String? warningMsg;
     if (isEarlyPacingSpike) {
       final percentUsed = (spentRatio * 100).toInt();
-      warningMsg = "⚠️ Pacing Alert: You've used $percentUsed% of your daily cap before noon. Slow down to protect your streak!";
+      warningMsg = "Pacing alert: You've used $percentUsed% of your daily cap before noon. Slow down to protect your streak!";
     } else if (spentRatio >= 0.90 && spentRatio < 1.0) {
-      warningMsg = "⚠️ Caution: You've used 90% of today's safe allowance.";
+      warningMsg = "Careful: You've used 90% of today's safe allowance.";
     }
 
     return {
