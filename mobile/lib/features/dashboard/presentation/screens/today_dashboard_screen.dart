@@ -1,5 +1,4 @@
 import 'package:dalafin/core/auth/auth.dart';
-import '../get_started.dart';
 import 'package:dalafin/domain/month_spend.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -77,7 +76,6 @@ class TodayDashboardScreen extends ConsumerWidget {
     final week = ref.watch(weekSpendProvider).valueOrNull ?? const <int>[];
     final recent = ref.watch(recentTxnsProvider).valueOrNull ?? const <Txn>[];
     final wallets = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
-    final getStarted = ref.watch(getStartedProvider).valueOrNull;
     final warning = SpendVelocityTracker.evaluateVelocity(
       todaySpent: centsToDouble(budget.spentCents),
       availableDailyCap: centsToDouble(budget.availableCents),
@@ -98,10 +96,7 @@ class TodayDashboardScreen extends ConsumerWidget {
       const SizedBox(height: 24),
       _quickActions(context, ref),
       const SizedBox(height: 24),
-      if (getStarted != null && getStarted.visible)
-        GetStartedCard(state: getStarted, onLogSpend: onLogSpendPressed)
-      else
-        _spendingCard(week, now),
+      _spendingCard(week, now),
       const SizedBox(height: 24),
       SectionHeader(
         'Recent',
@@ -128,10 +123,7 @@ class TodayDashboardScreen extends ConsumerWidget {
         child: LayoutBuilder(builder: (context, box) {
           // Tall enough: the top stays put and only Recent scrolls, like the reference.
           // Short screens or big text: the whole page scrolls so nothing gets squeezed.
-          // The getting-started checklist is taller than the graph it replaces: scroll the page then.
-          final roomy = box.maxHeight >= 720 &&
-              MediaQuery.textScalerOf(context).scale(10) <= 11.5 &&
-              !(getStarted?.visible ?? false);
+          final roomy = box.maxHeight >= 720 && MediaQuery.textScalerOf(context).scale(10) <= 11.5;
           if (!roomy) {
             return RefreshIndicator(
               color: DT.limeInk,

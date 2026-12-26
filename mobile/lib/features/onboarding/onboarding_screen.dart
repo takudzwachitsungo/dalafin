@@ -8,6 +8,8 @@ import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
 import '../../domain/budget_engine.dart';
 import '../../domain/models.dart';
+import '../log_spend/presentation/screens/log_spend_screen.dart' show expenseCategories;
+import '../settings/preferences.dart';
 
 class _WalletDraft {
   _WalletDraft(this.name, this.accountType, this.tariff, {this.currency = 'USD', this.enabled = true});
@@ -19,7 +21,8 @@ class _WalletDraft {
   final TextEditingController opening = TextEditingController();
 }
 
-/// First-run setup: budget numbers, wallets, then the resulting daily limit.
+/// The guided tour after sign-up: plan, wallets, a first spend and a reminder
+/// (both skippable), then the daily number. Each step does the real thing.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -35,6 +38,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _income = TextEditingController();
   final _fixed = TextEditingController();
   final _savings = TextEditingController();
+  final _spend = TextEditingController();
+  String _spendCategory = expenseCategories.first;
+
+  /// "HH:mm" for the daily reminder, or null for none.
+  String? _reminder;
+
+  static const _pageCount = 5;
 
   final _wallets = [
     _WalletDraft('USD Cash', 'cash', TariffType.none),
@@ -49,6 +59,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _income.dispose();
     _fixed.dispose();
     _savings.dispose();
+    _spend.dispose();
     for (final w in _wallets) {
       w.opening.dispose();
     }
@@ -84,14 +95,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _pages.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
   }
 
+  /// Clears the optional step's answer and moves on.
+  void _skip() {
+    if (_page == 2) _spend.clear();
+    if (_page == 3) _reminder = null;
+    _next();
+  }
+
   Future<void> _finish() async {
     setState(() => _saving = true);
     final settings = _draftSettings();
     final repo = ref.read(accountRepositoryProvider);
     final now = ref.read(clockProvider)();
     var order = 0;
+    Account? firstWallet;
     for (final w in _wallets.where((w) => w.enabled)) {
-      await repo.create(Account(
+      final account = Account(
         id: const Uuid().v4(),
         name: w.name,
         accountType: w.accountType,
@@ -100,9 +119,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         tariff: w.tariff,
         // Stagger creation times so wallets keep the order shown here.
         createdAt: now.add(Duration(milliseconds: order++)),
-      ));
+      );
+      await repo.create(account);
+      firstWallet ??= account;
     }
     await ref.read(settingsProvider.notifier).save(settings);
+    final spent = _optionalCents(_spend);
+    if (spent > 0 && firstWallet != null) {
+      await ref.read(transactionActionsProvider).add(Txn(
+            id: const Uuid().v4(),
+            type: TxnType.expense,
+            accountId: firstWallet.id,
+            amountCents: spent,
+            feeCents: TariffCalculator.calculate(spent, firstWallet.tariff).feeCents,
+            category: _spendCategory,
+            occurredAt: now,
+          ));
+    }
+    final reminder = _reminder;
+    if (reminder != null) {
+      final parts = reminder.split(':');
+      await ref
+          .read(reminderProvider.notifier)
+          .set(TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])));
+    }
     ref.read(dataVersionProvider.notifier).state++;
   }
 
@@ -130,7 +170,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ],
                   Expanded(
                     child: Row(children: [
-                      for (var i = 0; i < 3; i++)
+                      for (var i = 0; i < _pageCount; i++)
                         Expanded(
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 250),
@@ -145,7 +185,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ]),
                   ),
                   const SizedBox(width: 14),
-                  Text('${_page + 1} of 3', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
+                  Text('${_page + 1} of $_pageCount', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
                 ]),
               ),
             ),
@@ -154,18 +194,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _pages,
                 physics: const NeverScrollableScrollPhysics(),
                 onPageChanged: (p) => setState(() => _page = p),
-                children: [_budgetPage(), _walletsPage(), _summaryPage()],
+                children: [_budgetPage(), _walletsPage(), _spendPage(), _reminderPage(), _summaryPage()],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(DT.gutter, 8, DT.gutter, 16),
-              child: _page < 2
-                  ? PrimaryButton(
-                      buttonKey: const Key('onboarding_next'),
-                      label: 'Next',
-                      icon: Iconsax.arrow_right_3_copy,
-                      onPressed: _canContinue ? _next : null,
-                    )
+              child: _page < _pageCount - 1
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      PrimaryButton(
+                        buttonKey: const Key('onboarding_next'),
+                        label: 'Next',
+                        icon: Iconsax.arrow_right_3_copy,
+                        onPressed: _canContinue ? _next : null,
+                      ),
+                      if (_page == 2 || _page == 3) ...[
+                        const SizedBox(height: 6),
+                        GhostButton(
+                          buttonKey: const Key('onboarding_skip'),
+                          label: 'Skip for now',
+                          color: DT.text2,
+                          onPressed: _skip,
+                        ),
+                      ],
+                    ])
                   : PrimaryButton(
                       buttonKey: const Key('onboarding_finish'),
                       label: 'Start tracking',
@@ -253,6 +304,60 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ],
         ],
       );
+
+  Widget _spendPage() => ListView(
+        padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
+        children: [
+          _title('Log something you bought today',
+              'A drink, transport, airtime. This is what you\'ll do each day: it takes a few seconds.'),
+          _moneyField('tour_spend_amount', _spend, 'How much? (USD)', hint: 'e.g. 2'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final cat in expenseCategories)
+              SelectPill(
+                key: Key('tour_cat_$cat'),
+                label: cat,
+                icon: DT.categoryIcon(cat),
+                color: DT.categoryColor(cat),
+                selected: _spendCategory == cat,
+                onTap: () => setState(() => _spendCategory = cat),
+              ),
+          ]),
+          const SizedBox(height: 16),
+          Text('It comes out of your first wallet. You can change that later.', style: DT.caption),
+        ],
+      );
+
+  Widget _reminderPage() {
+    Widget option(String hhmm, String label, IconData icon) {
+      final on = _reminder == hhmm;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: DCard(
+          key: Key('tour_rem_${hhmm.replaceAll(':', '')}'),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          onTap: () => setState(() => _reminder = on ? null : hhmm),
+          child: Row(children: [
+            IconTile(icon: icon, color: on ? DT.limeInk : DT.text2, size: 40),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label, style: DT.label.copyWith(fontSize: 15))),
+            Text(hhmm, style: DT.label.copyWith(color: DT.text2)),
+            const SizedBox(width: 10),
+            Icon(on ? Iconsax.tick_circle : Iconsax.record_copy, color: on ? DT.limeInk : DT.text3, size: 22),
+          ]),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
+      children: [
+        _title('When should Dura remind you?', 'One nudge a day to log what you spent. Change it any time in Profile.'),
+        option('08:00', 'Morning', Iconsax.sun_1_copy),
+        option('13:00', 'Lunchtime', Iconsax.coffee_copy),
+        option('19:30', 'Evening', Iconsax.moon_copy),
+      ],
+    );
+  }
 
   Widget _summaryPage() {
     final settings = _draftSettings();

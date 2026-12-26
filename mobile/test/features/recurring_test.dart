@@ -17,7 +17,6 @@ Future<TestHarness> setup(WidgetTester tester) async {
   final h = await TestHarness.create(tester,
       now: now,
       settings: BudgetSettings(monthlyIncomeCents: 60000, fixedExpensesCents: 15000, onboarded: true, startDate: DateTime(2026, 11, 1)));
-  await h.prefs.setBool('get_started_dismissed', true);
   await AccountRepository(h.db).create(testAccount('cash', opening: 50000));
   return h;
 }

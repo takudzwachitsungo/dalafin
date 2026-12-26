@@ -9,11 +9,11 @@ import '../../core/providers.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/sync/sync.dart';
 import '../../core/ui/kit.dart';
-import '../dashboard/presentation/get_started.dart';
 import '../recurring/recurring.dart';
 import '../recurring/recurring_screen.dart';
 
 const reflectionOnKey = 'reflection_on';
+const reminderTimeKey = 'reminder_time';
 const _reflectionHour = 21;
 
 /// The daily spend reminder, as "HH:mm", or null when off. Prefs `reminder_time`.
