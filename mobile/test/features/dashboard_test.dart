@@ -87,6 +87,7 @@ void main() {
     for (var i = 0; i < 15; i++) {
       await repo.add(testTxn('t$i', TxnType.expense, 'cash', amount: 100 + i, at: DateTime(2026, 11, 10, 11, 59 - i)));
     }
+    await h.prefs.setBool('get_started_dismissed', true); // the checklist makes the whole page scroll
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}), size: const Size(412, 900));
     final heroBefore = tester.getRect(find.byType(HeroCard));
     expect(find.byKey(const Key('recent_list')), findsOneWidget);

@@ -181,3 +181,32 @@ Future<bool> confirmDialog(
   );
   return answer ?? false;
 }
+
+/// An empty list: an icon, one line saying what's missing, and one button to fix it.
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+    this.actionKey,
+  });
+  final IconData icon;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+  final Key? actionKey;
+
+  @override
+  Widget build(BuildContext context) => DCard(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          IconTile(icon: icon, color: DT.sky, size: 48),
+          const SizedBox(height: 14),
+          Text(message, textAlign: TextAlign.center, style: DT.body.copyWith(color: DT.text2, height: 1.45)),
+          const SizedBox(height: 16),
+          PrimaryButton(buttonKey: actionKey, label: actionLabel, onPressed: onAction),
+        ]),
+      );
+}

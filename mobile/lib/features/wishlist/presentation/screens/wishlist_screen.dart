@@ -80,14 +80,12 @@ class WishlistScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             const SectionHeader('Cooling off'),
             if (active.isEmpty)
-              DCard(
-                padding: const EdgeInsets.all(24),
-                child: Column(children: [
-                  IconTile(icon: Iconsax.cloud_snow_copy, color: DT.sky, size: 48),
-                  const SizedBox(height: 14),
-                  Text('Nothing on ice. Tap + to add something you want, and decide later.',
-                      textAlign: TextAlign.center, style: DT.body.copyWith(color: DT.text2, height: 1.45)),
-                ]),
+              EmptyState(
+                icon: Iconsax.cloud_snow_copy,
+                message: 'Nothing on ice. Add something you want, and decide later.',
+                actionKey: const Key('empty_add_wishlist'),
+                actionLabel: 'Add something',
+                onAction: () => showFormSheet<void>(context, const _AddWishlistDialog()),
               )
             else
               for (final item in active) ...[_ItemCard(item: item, now: now), const SizedBox(height: 10)],

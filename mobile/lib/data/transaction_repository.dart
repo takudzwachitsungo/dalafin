@@ -88,6 +88,12 @@ class TransactionRepository {
     return out;
   }
 
+  /// Whether any expense was ever logged.
+  Future<bool> hasAnyExpense() async {
+    final db = await _app.db;
+    return (await db.rawQuery("SELECT 1 FROM transactions WHERE type = 'expense' LIMIT 1")).isNotEmpty;
+  }
+
   Future<Map<String, int>> getCategoryLimits() async {
     final db = await _app.db;
     final rows = await db.query('category_limits');

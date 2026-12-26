@@ -97,11 +97,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           Expanded(
             child: txns.isEmpty
                 ? Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      IconTile(icon: Iconsax.receipt_item_copy, color: DT.text2, size: 52),
-                      const SizedBox(height: 14),
-                      Text('Nothing logged in the last $historyDays days.', style: DT.body.copyWith(color: DT.text2)),
-                    ]),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: DT.gutter),
+                      child: EmptyState(
+                        icon: Iconsax.receipt_item_copy,
+                        message: 'Nothing logged in the last $historyDays days.',
+                        actionKey: const Key('empty_log_spend'),
+                        actionLabel: 'Log a spend',
+                        onAction: () => Navigator.push(context,
+                            MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LogSpendScreen())),
+                      ),
+                    ),
                   )
                 : ListView(padding: const EdgeInsets.fromLTRB(DT.gutter, 0, DT.gutter, 32), children: sections),
           ),

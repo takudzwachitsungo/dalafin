@@ -116,9 +116,12 @@ class WalletsScreen extends ConsumerWidget {
             const SizedBox(height: 22),
             const SectionHeader('Your wallets'),
             if (accounts.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('No wallets yet. Tap + to add where you keep money.', style: DT.caption),
+              EmptyState(
+                icon: Iconsax.wallet_add_copy,
+                message: 'No wallets yet. Add where you keep money: cash, EcoCash, a bank card.',
+                actionKey: const Key('empty_add_wallet'),
+                actionLabel: 'Add a wallet',
+                onAction: addWallet,
               )
             else
               for (final a in accounts) _WalletRow(wallet: a),
