@@ -7,6 +7,14 @@ void main() {
     expect(trendPercent(800, 1000), -20);
   });
 
+  test('usual_day_is_last_seven_days_average', () {
+    const m = MonthSpend(spentCents: 0, lastMonthToDateCents: 0, budgetCents: 0, todayCents: 300, lastWeekCents: 1400);
+    expect(m.usualDayCents, 200);
+    expect(m.todayTrend, 50);
+    const none = MonthSpend(spentCents: 0, lastMonthToDateCents: 0, budgetCents: 0, todayCents: 300);
+    expect(none.todayTrend, isNull);
+  });
+
   test('trend_percent_null_without_last_month', () {
     expect(trendPercent(500, 0), isNull);
   });

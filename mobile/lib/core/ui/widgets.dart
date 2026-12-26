@@ -37,7 +37,7 @@ class HeroCard extends StatelessWidget {
 
   /// Every lime card (Home, Wallets, Wishlist) is at least this tall, so they match.
   /// A child Column with spaceBetween spreads to fill it.
-  static const double minHeight = 220;
+  static const double minHeight = 236;
 
   @override
   Widget build(BuildContext context) => ClipRRect(

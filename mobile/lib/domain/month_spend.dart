@@ -24,9 +24,25 @@ int? trendPercent(int thisMonthToDate, int lastMonthToSameDay) {
 
 /// What the Home card shows: this month's spending against the plan and last month.
 class MonthSpend {
-  const MonthSpend({required this.spentCents, required this.lastMonthToDateCents, required this.budgetCents});
+  const MonthSpend({
+    required this.spentCents,
+    required this.lastMonthToDateCents,
+    required this.budgetCents,
+    this.todayCents = 0,
+    this.lastWeekCents = 0,
+  });
   final int spentCents;
   final int lastMonthToDateCents;
+
+  /// Spent today, and over the 7 days before today.
+  final int todayCents;
+  final int lastWeekCents;
+
+  /// An ordinary day lately: the last 7 days' spending over 7 (quiet days count).
+  int get usualDayCents => lastWeekCents ~/ 7;
+
+  /// Today against the usual day, in %, or null with no recent spending.
+  int? get todayTrend => trendPercent(todayCents, usualDayCents);
 
   /// Income − fixed bills − savings for the month, never negative.
   final int budgetCents;

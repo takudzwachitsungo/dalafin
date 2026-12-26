@@ -98,12 +98,31 @@ final monthSpendProvider = FutureProvider<MonthSpend>((ref) async {
   final payday = ref.watch(paydayProvider);
   final month = monthWindow(now, payday: payday);
   final last = lastMonthToDate(now, payday: payday);
+  final today = DateTime(now.year, now.month, now.day);
   return MonthSpend(
     spentCents: await repo.expenseBetween(month.from, month.to),
     lastMonthToDateCents: await repo.expenseBetween(last.from, last.to),
+    todayCents: await repo.expenseBetween(today, today.add(const Duration(days: 1))),
+    lastWeekCents: await repo.expenseBetween(today.subtract(const Duration(days: 7)), today),
     budgetCents: math.max(0, s.monthlyIncomeCents - s.fixedExpensesCents - s.savingsTargetCents),
   );
 });
+
+/// Which side of the Home card shows: 'today' (default) or 'month'. Prefs `hero_view`.
+class HeroViewNotifier extends StateNotifier<String> {
+  HeroViewNotifier(this._prefs) : super(_prefs.getString('hero_view') == 'month' ? 'month' : 'today');
+  final SharedPreferences _prefs;
+
+  Future<void> set(String view) async {
+    state = view;
+    await _prefs.setString('hero_view', view);
+  }
+
+  Future<void> flip() => set(state == 'today' ? 'month' : 'today');
+}
+
+final heroViewProvider =
+    StateNotifierProvider<HeroViewNotifier, String>((ref) => HeroViewNotifier(ref.watch(sharedPrefsProvider)));
 
 /// Transaction writes that keep day closes correct and refresh every screen.
 class TransactionActions {

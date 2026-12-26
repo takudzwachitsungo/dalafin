@@ -88,7 +88,12 @@ class TodayDashboardScreen extends ConsumerWidget {
       _header(context, now, ref.watch(userNameProvider), ref.watch(insightsProvider).valueOrNull?.length ?? 0,
           ref.watch(authProvider.select((a) => a.email))),
       const SizedBox(height: 22),
-      _BudgetHero(budget: budget, month: month),
+      _BudgetHero(
+        budget: budget,
+        month: month,
+        view: ref.watch(heroViewProvider),
+        onView: (v) => ref.read(heroViewProvider.notifier).set(v),
+      ),
       if (warning != null) ...[const SizedBox(height: 12), _PaceWarning(warning)],
       const SizedBox(height: 24),
       _quickActions(context, ref),
@@ -309,79 +314,143 @@ class TodayDashboardScreen extends ConsumerWidget {
 /// The lime card, laid out like the reference's "Total balance": label, big number,
 /// a see-through chip bottom-left and a small detail bottom-right.
 class _BudgetHero extends StatelessWidget {
-  const _BudgetHero({required this.budget, required this.month});
+  const _BudgetHero({required this.budget, required this.month, required this.view, required this.onView});
   final TodayBudget budget;
   final MonthSpend month;
 
+  /// 'today' or 'month'.
+  final String view;
+  final ValueChanged<String> onView;
+
   @override
   Widget build(BuildContext context) {
+    final isToday = view == 'today';
     final left = budget.availableCents - budget.spentCents;
     final over = left < 0;
-    final trend = month.trend;
+    final trend = isToday ? month.todayTrend : month.trend;
     final ink = TextStyle(fontSize: 11.5, color: DT.onLime, fontWeight: FontWeight.w600);
-    final progress = month.budgetCents <= 0 ? 0.0 : (month.spentCents / month.budgetCents).clamp(0.0, 1.0);
-    return HeroCard(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text('Spent this month',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: DT.onLime)),
-          ),
-          if (trend != null)
-            _DarkChip(
-              key: const Key('trend_chip'),
-              icon: trend > 0 ? Iconsax.arrow_up_copy : Iconsax.arrow_down_copy,
-              text: '${trend.abs()}% vs last month',
+    final spent = isToday ? month.todayCents : month.spentCents;
+    final of = isToday ? budget.availableCents : month.budgetCents;
+    final ratio = of <= 0 ? (spent > 0 ? 1.0 : 0.0) : spent / of;
+    // Today's bar warns: amber from 80% of the limit, red once over it.
+    final barColor = !isToday
+        ? DT.onLime
+        : (ratio > 1 ? DT.danger : (ratio >= 0.8 ? DT.amber : DT.onLime));
+    return GestureDetector(
+      key: const Key('budget_hero'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onView(isToday ? 'month' : 'today'),
+      child: HeroCard(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(isToday ? 'Spent today' : 'Spent this month',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: DT.onLime)),
             ),
-        ]),
-        const SizedBox(height: 12),
-        KeyedSubtree(
-          key: const Key('hero_spent'),
-          child: MoneyText(month.spentCents,
-              style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
-        ),
-        const SizedBox(height: 4),
-        KeyedSubtree(
-          key: const Key('month_budget'),
-          child: Text('of ${formatCents(month.budgetCents)} budget',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
-        ),
-        const SizedBox(height: 18),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 6,
-            backgroundColor: DT.onLime.withValues(alpha: 0.12),
-            valueColor: AlwaysStoppedAnimation(DT.onLime),
+            _ViewToggle(view: view, onView: onView),
+          ]),
+          const SizedBox(height: 12),
+          KeyedSubtree(
+            key: const Key('hero_spent'),
+            child: MoneyText(spent, style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
           ),
-        ),
-        const SizedBox(height: 16),
-        Row(children: [
-          Flexible(
-            child: _DarkChip(
-              key: const Key('left_today'),
-              icon: over ? Iconsax.warning_2_copy : Iconsax.calendar_tick_copy,
-              text: over ? 'Over by ${formatCents(-left)} today' : '${formatCents(left)} left today',
-              color: over ? DT.danger : null,
+          const SizedBox(height: 4),
+          Row(children: [
+            Expanded(
+              child: KeyedSubtree(
+                key: Key(isToday ? 'today_limit' : 'month_budget'),
+                child: Text(isToday ? 'of ${formatCents(of)} today' : 'of ${formatCents(of)} budget',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
+              ),
+            ),
+            if (trend != null)
+              Flexible(
+                child: _DarkChip(
+                  key: Key(isToday ? 'today_trend' : 'trend_chip'),
+                  icon: trend > 0 ? Iconsax.arrow_up_copy : Iconsax.arrow_down_copy,
+                  text: isToday ? '${trend.abs()}% vs your usual day' : '${trend.abs()}% vs last month',
+                ),
+              ),
+          ]),
+          const SizedBox(height: 18),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: ratio.clamp(0.0, 1.0),
+              minHeight: 6,
+              backgroundColor: DT.onLime.withValues(alpha: 0.12),
+              valueColor: AlwaysStoppedAnimation(barColor),
             ),
           ),
-          const SizedBox(width: 10),
-          const Spacer(),
-          Text('${budget.streak} day streak', style: ink),
+          const SizedBox(height: 16),
+          Row(children: [
+            Flexible(
+              child: isToday
+                  ? _DarkChip(
+                      key: const Key('month_chip'),
+                      icon: Iconsax.calendar_1_copy,
+                      text: '${formatCents(month.spentCents)} this month',
+                    )
+                  : _DarkChip(
+                      key: const Key('left_today'),
+                      icon: over ? Iconsax.warning_2_copy : Iconsax.calendar_tick_copy,
+                      text: over ? 'Over by ${formatCents(-left)} today' : '${formatCents(left)} left today',
+                      color: over ? DT.danger : null,
+                    ),
+            ),
+            const SizedBox(width: 10),
+            const Spacer(),
+            Text('${budget.streak} day streak', style: ink),
+          ]),
         ]),
-      ]),
+      ),
     );
   }
 }
 
-/// Chip on the lime card: see-through dark with dark text, like the reference's "12.4% this month".
-/// With [color] (warnings) it turns solid dark so the colour stays readable.
+/// "Today · Month" pill on the Home card.
+class _ViewToggle extends StatelessWidget {
+  const _ViewToggle({required this.view, required this.onView});
+  final String view;
+  final ValueChanged<String> onView;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg(String id, String label) {
+      final on = view == id;
+      return GestureDetector(
+        key: Key('hero_view_$id'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onView(id),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: on ? DT.onLime : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 11.5, fontWeight: FontWeight.w600, color: on ? DT.lime : DT.onLime.withValues(alpha: 0.7))),
+        ),
+      );
+    }
+
+    return Container(
+      key: const Key('hero_toggle'),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: DT.onLime.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [seg('today', 'Today'), seg('month', 'Month')]),
+    );
+  }
+}
+
 class _DarkChip extends StatelessWidget {
   const _DarkChip({super.key, required this.icon, required this.text, this.color});
   final IconData icon;

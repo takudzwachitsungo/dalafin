@@ -140,6 +140,7 @@ void main() {
 
   testWidgets('hero_shows_spent_this_month_with_fees', (tester) async {
     final h = await setup(tester);
+    await h.prefs.setString('hero_view', 'month');
     final repo = TransactionRepository(h.db);
     await repo.add(testTxn('a', TxnType.expense, 'cash', amount: 1000, fee: 25, at: DateTime(2026, 11, 10, 9)));
     await repo.add(testTxn('b', TxnType.expense, 'cash', amount: 500, at: DateTime(2026, 11, 2, 9)));
@@ -152,6 +153,7 @@ void main() {
 
   testWidgets('trend_chip_up_vs_last_month', (tester) async {
     final h = await setup(tester);
+    await h.prefs.setString('hero_view', 'month');
     final repo = TransactionRepository(h.db);
     await repo.add(testTxn('l', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 10, 5, 9)));
     await repo.add(testTxn('late', TxnType.expense, 'cash', amount: 5000, at: DateTime(2026, 10, 20, 9)));
@@ -164,6 +166,7 @@ void main() {
 
   testWidgets('trend_chip_down_vs_last_month', (tester) async {
     final h = await setup(tester);
+    await h.prefs.setString('hero_view', 'month');
     final repo = TransactionRepository(h.db);
     await repo.add(testTxn('l', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 10, 5, 9)));
     await repo.add(testTxn('n', TxnType.expense, 'cash', amount: 800, at: DateTime(2026, 11, 3, 9)));
@@ -175,6 +178,7 @@ void main() {
 
   testWidgets('no_trend_chip_without_last_month', (tester) async {
     final h = await setup(tester);
+    await h.prefs.setString('hero_view', 'month');
     await TransactionRepository(h.db).add(testTxn('n', TxnType.expense, 'cash', amount: 800, at: DateTime(2026, 11, 3, 9)));
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
     expect(find.byKey(const Key('trend_chip')), findsNothing);
@@ -182,6 +186,7 @@ void main() {
 
   testWidgets('left_today_chip_counts_carry_over', (tester) async {
     final h = await setup(tester);
+    await h.prefs.setString('hero_view', 'month');
     final repo = TransactionRepository(h.db);
     await repo.add(testTxn('y', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 11, 9, 9)));
     await repo.add(testTxn('t', TxnType.expense, 'cash', amount: 400, at: DateTime(2026, 11, 10, 9)));
@@ -191,6 +196,7 @@ void main() {
 
   testWidgets('left_today_chip_when_over', (tester) async {
     final h = await setup(tester);
+    await h.prefs.setString('hero_view', 'month');
     final repo = TransactionRepository(h.db);
     await repo.add(testTxn('y', TxnType.expense, 'cash', amount: 1500, at: DateTime(2026, 11, 9, 9)));
     await repo.add(testTxn('t', TxnType.expense, 'cash', amount: 2000, at: DateTime(2026, 11, 10, 9)));
@@ -200,6 +206,7 @@ void main() {
 
   testWidgets('rand_spending_counts_at_todays_rate', (tester) async {
     final h = await setup(tester);
+    await h.prefs.setString('hero_view', 'month');
     await h.prefs.setString('rates_json', '{"ZAR":20.0}');
     await h.prefs.setString('rates_at', DateTime(2026, 11, 10, 8).toIso8601String());
     await AccountRepository(h.db).create(Account(
@@ -212,10 +219,57 @@ void main() {
 
   testWidgets('spending_without_a_rate_is_left_out', (tester) async {
     final h = await setup(tester);
+    await h.prefs.setString('hero_view', 'month');
     await AccountRepository(h.db).create(Account(
         id: 'rand', name: 'rand', accountType: 'cash', currency: 'ZAR', openingBalanceCents: 0, createdAt: DateTime(2026, 1, 3)));
     await TransactionRepository(h.db).add(testTxn('r', TxnType.expense, 'rand', amount: 10000, at: DateTime(2026, 11, 5, 9)));
     await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
     expect(textOf(tester, 'hero_spent'), r'$0.00');
+  });
+
+  testWidgets('hero_shows_spent_today_by_default', (tester) async {
+    final h = await setup(tester);
+    final repo = TransactionRepository(h.db);
+    await repo.add(testTxn('t', TxnType.expense, 'cash', amount: 400, at: DateTime(2026, 11, 10, 9)));
+    await repo.add(testTxn('e', TxnType.expense, 'cash', amount: 1000, at: DateTime(2026, 11, 2, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(find.text('Spent today'), findsOneWidget);
+    expect(textOf(tester, 'hero_spent'), r'$4.00');
+    expect(textOf(tester, 'today_limit'), startsWith('of '));
+    expect(textOf(tester, 'today_limit'), endsWith(' today'));
+    expect(textOf(tester, 'month_chip'), r'$14.00 this month');
+  });
+
+  testWidgets('today_trend_vs_usual_day', (tester) async {
+    final h = await setup(tester);
+    final repo = TransactionRepository(h.db);
+    await repo.add(testTxn('w1', TxnType.expense, 'cash', amount: 700, at: DateTime(2026, 11, 3, 9)));
+    await repo.add(testTxn('w2', TxnType.expense, 'cash', amount: 700, at: DateTime(2026, 11, 9, 9)));
+    await repo.add(testTxn('old', TxnType.expense, 'cash', amount: 9000, at: DateTime(2026, 11, 2, 9)));
+    await repo.add(testTxn('t', TxnType.expense, 'cash', amount: 300, at: DateTime(2026, 11, 10, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(textOf(tester, 'today_trend'), '50% vs your usual day', reason: r'$14 over Nov 3-9 = $2 a day');
+    expect(find.descendant(of: find.byKey(const Key('today_trend')), matching: find.byIcon(Iconsax.arrow_up_copy)),
+        findsOneWidget);
+  });
+
+  testWidgets('no_today_trend_without_history', (tester) async {
+    final h = await setup(tester);
+    await TransactionRepository(h.db).add(testTxn('t', TxnType.expense, 'cash', amount: 300, at: DateTime(2026, 11, 10, 9)));
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    expect(find.byKey(const Key('today_trend')), findsNothing);
+  });
+
+  testWidgets('tapping_card_flips_to_month_and_remembers', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, TodayDashboardScreen(onLogSpendPressed: () {}));
+    await tester.tap(find.byKey(const Key('budget_hero')));
+    await tester.pumpAndSettle();
+    expect(find.text('Spent this month'), findsOneWidget);
+    expect(h.prefs.getString('hero_view'), 'month');
+    await tester.tap(find.byKey(const Key('hero_view_today')));
+    await tester.pumpAndSettle();
+    expect(find.text('Spent today'), findsOneWidget);
+    expect(h.prefs.getString('hero_view'), 'today');
   });
 }
