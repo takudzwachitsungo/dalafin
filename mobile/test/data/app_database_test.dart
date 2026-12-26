@@ -38,10 +38,38 @@ void main() {
     final app = AppDatabase(factory: databaseFactoryFfi, path: path);
     final db = await app.db;
     final version = (await db.rawQuery('PRAGMA user_version')).first.values.first;
-    expect(version, 2);
+    expect(version, AppDatabase.schemaVersion);
     final cols = (await db.rawQuery('PRAGMA table_info(accounts)')).map((c) => c['name']).toList();
     expect(cols, contains('opening_balance_cents'));
     expect(await db.query('accounts'), isEmpty);
+    await app.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('upgrades_v2_to_v3_keeps_wishlist_and_adds_photo', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v2.db');
+    final v2 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+          version: 2,
+          onCreate: (db, _) async {
+            await db.execute('CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, account_type TEXT NOT NULL, '
+                "currency TEXT NOT NULL DEFAULT 'USD', opening_balance_cents INTEGER NOT NULL DEFAULT 0, "
+                "tariff TEXT NOT NULL DEFAULT 'none', is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)");
+            await db.execute('CREATE TABLE wishlist_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, price_cents INTEGER NOT NULL, '
+                "cooldown_days INTEGER NOT NULL, added_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', resolved_at TEXT)");
+            await db.insert('wishlist_items',
+                {'id': 'w', 'name': 'Shoes', 'price_cents': 5000, 'cooldown_days': 14, 'added_at': '2026-11-01T00:00:00.000'});
+          },
+        ));
+    await v2.close();
+
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final cols = (await db.rawQuery('PRAGMA table_info(wishlist_items)')).map((c) => c['name']).toList();
+    expect(cols, contains('photo_path'));
+    expect((await db.query('wishlist_items')).single['name'], 'Shoes');
     await app.close();
     await dir.delete(recursive: true);
   });

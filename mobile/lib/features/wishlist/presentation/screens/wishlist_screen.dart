@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/ui/kit.dart';
 import '../../../../core/money/money.dart';
+import '../../../../core/media/photo_picker.dart';
 import '../../../../core/providers.dart';
 import '../../../../domain/models.dart';
 import '../../../../domain/wishlist_rules.dart';
@@ -108,27 +110,25 @@ class _ItemCard extends ConsumerWidget {
     final total = item.cooldownDays <= 0 ? 1 : item.cooldownDays;
     final progress = isReady ? 1.0 : ((total - remaining) / total).clamp(0.0, 1.0);
     final accent = isReady ? DT.limeInk : DT.sky;
+    final path = item.photoPath;
+    final photo = path != null && File(path).existsSync() ? File(path) : null;
 
     return DCard(
       padding: const EdgeInsets.all(16),
       child: Column(children: [
         Row(children: [
-          SizedBox(
-            width: 46,
-            height: 46,
-            child: Stack(alignment: Alignment.center, children: [
-              SizedBox.expand(
-                child: CircularProgressIndicator(
-                  value: progress,
-                  strokeWidth: 3.5,
-                  strokeCap: StrokeCap.round,
-                  backgroundColor: DT.surfaceHigh,
-                  valueColor: AlwaysStoppedAnimation(accent),
-                ),
-              ),
-              Icon(isReady ? Iconsax.tick_circle_copy : Iconsax.cloud_snow_copy, color: accent, size: 20),
-            ]),
-          ),
+          if (photo != null)
+            ClipRRect(
+              key: Key('wish_photo_${item.id}'),
+              borderRadius: BorderRadius.circular(DT.rSmall),
+              child: Image.file(photo,
+                  width: 56,
+                  height: 56,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _wishPlaceholder(item.id, accent, progress, isReady)),
+            )
+          else
+            _wishPlaceholder(item.id, accent, progress, isReady),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -138,6 +138,17 @@ class _ItemCard extends ConsumerWidget {
                 isReady ? 'Ready to buy' : '$remaining ${remaining == 1 ? 'day' : 'days'} left to cool off',
                 style: DT.caption.copyWith(color: accent, fontWeight: FontWeight.w600),
               ),
+              if (photo != null) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      backgroundColor: DT.surfaceHigh,
+                      valueColor: AlwaysStoppedAnimation(accent)),
+                ),
+              ],
             ]),
           ),
           const SizedBox(width: 10),
@@ -181,6 +192,27 @@ class _ItemCard extends ConsumerWidget {
   }
 }
 
+/// No photo (or its file is gone): the cool-off ring with an icon.
+Widget _wishPlaceholder(String id, Color accent, double progress, bool isReady) => SizedBox(
+      key: Key('wish_placeholder_$id'),
+      width: 56,
+      height: 56,
+      child: Stack(alignment: Alignment.center, children: [
+        SizedBox(
+          width: 46,
+          height: 46,
+          child: CircularProgressIndicator(
+            value: progress,
+            strokeWidth: 3.5,
+            strokeCap: StrokeCap.round,
+            backgroundColor: DT.surfaceHigh,
+            valueColor: AlwaysStoppedAnimation(accent),
+          ),
+        ),
+        Icon(isReady ? Iconsax.tick_circle_copy : Iconsax.cloud_snow_copy, color: accent, size: 20),
+      ]),
+    );
+
 class _AddWishlistDialog extends ConsumerStatefulWidget {
   const _AddWishlistDialog();
 
@@ -191,6 +223,75 @@ class _AddWishlistDialog extends ConsumerStatefulWidget {
 class _AddWishlistDialogState extends ConsumerState<_AddWishlistDialog> {
   final _name = TextEditingController();
   final _price = TextEditingController();
+  String? _photo;
+
+  Future<void> _choosePhoto() async {
+    final source = await showDSheet<PhotoSource>(
+      context,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          GroupRow(
+            key: const Key('photo_camera'),
+            icon: Iconsax.camera_copy,
+            color: DT.sky,
+            title: 'Take a photo',
+            onTap: () => Navigator.pop(context, PhotoSource.camera),
+          ),
+          GroupRow(
+            key: const Key('photo_gallery'),
+            icon: Iconsax.gallery_copy,
+            color: DT.purple,
+            title: 'Choose from gallery',
+            onTap: () => Navigator.pop(context, PhotoSource.gallery),
+          ),
+          if (_photo != null)
+            GroupRow(
+              key: const Key('photo_remove'),
+              icon: Iconsax.trash_copy,
+              color: DT.danger,
+              title: 'Remove photo',
+              titleColor: DT.danger,
+              onTap: () {
+                Navigator.pop(context);
+                setState(() => _photo = null);
+              },
+            ),
+        ]),
+      ),
+    );
+    if (source == null) return;
+    final path = await ref.read(photoPickerProvider).pick(source);
+    if (path != null && mounted) setState(() => _photo = path);
+  }
+
+  Widget _photoTile() {
+    final photo = _photo;
+    return GestureDetector(
+      key: const Key('wl_photo'),
+      onTap: _choosePhoto,
+      child: Container(
+        height: 120,
+        decoration: BoxDecoration(
+          color: DT.surfaceHigh,
+          borderRadius: BorderRadius.circular(DT.rSmall),
+          border: Border.all(color: DT.stroke),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: photo == null
+            ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Iconsax.gallery_add_copy, color: DT.text2, size: 26),
+                const SizedBox(height: 6),
+                Text('Add a photo (optional)', style: DT.caption),
+              ])
+            : Image.file(File(photo),
+                key: const Key('wl_photo_preview'),
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Center(child: Icon(Iconsax.gallery_slash_copy, color: DT.text3))),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -217,12 +318,14 @@ class _AddWishlistDialogState extends ConsumerState<_AddWishlistDialog> {
                     priceCents: price,
                     cooldownDays: cooldownDaysFor(price),
                     addedAt: ref.read(clockProvider)(),
+                    photoPath: _photo,
                   ));
               ref.read(dataVersionProvider.notifier).state++;
               if (context.mounted) Navigator.pop(context);
             }
           : null,
       children: [
+        _photoTile(),
         DTextField(
             key: const Key('wl_name'),
             controller: _name,

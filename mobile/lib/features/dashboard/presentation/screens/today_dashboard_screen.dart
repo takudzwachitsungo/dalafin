@@ -1,3 +1,4 @@
+import 'package:dalafin/core/auth/auth.dart';
 import 'package:dalafin/domain/month_spend.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -82,7 +83,8 @@ class TodayDashboardScreen extends ConsumerWidget {
     )['warningMessage'] as String?;
 
     final top = <Widget>[
-      _header(context, now, ref.watch(userNameProvider), ref.watch(insightsProvider).valueOrNull?.length ?? 0),
+      _header(context, now, ref.watch(userNameProvider), ref.watch(insightsProvider).valueOrNull?.length ?? 0,
+          ref.watch(authProvider.select((a) => a.email))),
       const SizedBox(height: 22),
       _BudgetHero(budget: budget, month: month),
       if (warning != null) ...[const SizedBox(height: 12), _PaceWarning(warning)],
@@ -155,10 +157,12 @@ class TodayDashboardScreen extends ConsumerWidget {
 
   /// Greeting and name on the left, the notifications bell on the right, as in the reference.
   /// Without a name, the date takes the bold line.
-  Widget _header(BuildContext context, DateTime now, String name, int unread) {
+  Widget _header(BuildContext context, DateTime now, String name, int unread, String email) {
     final greeting = now.hour < 12 ? 'Good morning' : (now.hour < 17 ? 'Good afternoon' : 'Good evening');
     final hasName = name.isNotEmpty;
     return Row(children: [
+      BlobAvatar(key: const Key('home_avatar'), seed: email.isNotEmpty ? email : (hasName ? name : 'dura'), size: 44),
+      const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(hasName ? '$greeting · ${DateFormat('EEE d MMM').format(now)}' : greeting,

@@ -169,19 +169,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget _profileCard() {
     final name = ref.watch(userNameProvider);
     final email = ref.watch(authProvider.select((a) => a.email));
-    final initial = name.isEmpty ? null : name.characters.first.toUpperCase();
     return DCard(
       padding: const EdgeInsets.all(18),
       child: Row(children: [
-        Container(
-          width: 56,
-          height: 56,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: DT.lime, shape: BoxShape.circle),
-          child: initial == null
-              ? Icon(Iconsax.user_copy, color: DT.onLime, size: 24)
-              : Text(initial, style: TextStyle(color: DT.onLime, fontSize: 22, fontWeight: FontWeight.w700)),
-        ),
+        BlobAvatar(key: const Key('profile_avatar'), seed: email.isNotEmpty ? email : name, size: 56),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -212,10 +203,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _toast(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: error ? DT.danger : null,
-    ));
+    showToast(context, message, kind: error ? ToastKind.error : ToastKind.success);
   }
 
   Future<File> _tempFile(String name, String contents) async {

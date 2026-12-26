@@ -51,6 +51,7 @@ void main() {
     expect(find.text('Tendai'), findsOneWidget);
     expect(find.byKey(const Key('open_settings')), findsNothing, reason: 'settings moved to Profile');
     expect(find.text('d'), findsNothing, reason: 'no logo avatar');
+    expect(find.byKey(const Key('home_avatar')), findsOneWidget, reason: 'your own blob avatar');
   });
 
   testWidgets('header_without_name_shows_date', (tester) async {

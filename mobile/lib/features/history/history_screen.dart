@@ -37,18 +37,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _delete(Txn txn, String title) async {
     setState(() => _hidden.add(txn.id));
     final actions = ref.read(transactionActionsProvider);
-    final messenger = ScaffoldMessenger.of(context);
     await actions.delete(txn.id);
-    messenger.showSnackBar(SnackBar(
-      content: Text('Deleted $title'),
-      action: SnackBarAction(
-        label: 'Undo',
-        onPressed: () async {
-          await actions.add(txn);
-          if (mounted) setState(() => _hidden.remove(txn.id));
-        },
-      ),
-    ));
+    if (!mounted) return;
+    showToast(context, 'Deleted $title', actionLabel: 'Undo', onAction: () async {
+      await actions.add(txn);
+      if (mounted) setState(() => _hidden.remove(txn.id));
+    });
   }
 
   @override

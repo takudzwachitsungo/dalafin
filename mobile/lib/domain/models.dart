@@ -167,6 +167,9 @@ class WishlistItem {
   final String status; // waiting | purchased | let_go  (ready is computed)
   final DateTime? resolvedAt;
 
+  /// A photo of the item, saved in the app's folder. May point at a file that is gone.
+  final String? photoPath;
+
   const WishlistItem({
     required this.id,
     required this.name,
@@ -175,6 +178,7 @@ class WishlistItem {
     required this.addedAt,
     this.status = 'waiting',
     this.resolvedAt,
+    this.photoPath,
   });
 
   Map<String, Object?> toMap() => {
@@ -185,6 +189,7 @@ class WishlistItem {
         'added_at': _iso(addedAt),
         'status': status,
         'resolved_at': resolvedAt == null ? null : _iso(resolvedAt!),
+        'photo_path': photoPath,
       };
 
   factory WishlistItem.fromMap(Map<String, Object?> m) => WishlistItem(
@@ -195,6 +200,7 @@ class WishlistItem {
         addedAt: _parse(m['added_at']),
         status: m['status'] as String,
         resolvedAt: m['resolved_at'] == null ? null : _parse(m['resolved_at']),
+        photoPath: m['photo_path'] as String?,
       );
 }
 

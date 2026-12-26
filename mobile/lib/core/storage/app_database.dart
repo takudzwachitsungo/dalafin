@@ -9,7 +9,7 @@ class AppDatabase {
       : _factory = factory,
         _path = path;
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   final DatabaseFactory _factory;
   final String _path;
@@ -28,7 +28,10 @@ class AppDatabase {
         options: OpenDatabaseOptions(
           version: schemaVersion,
           onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-          onCreate: (db, _) => _createV2(db),
+          onCreate: (db, _) async {
+            await _createV2(db);
+            await _upgradeTo3(db);
+          },
           onUpgrade: _onUpgrade,
         ),
       );
@@ -41,8 +44,12 @@ class AppDatabase {
       }
       await _createV2(db);
     }
+    if (oldVersion < 3) await _upgradeTo3(db);
     // Future versions: add additive migrations here, guarded by oldVersion.
   }
+
+  /// v3: wishlist items can carry a photo (a file in the app's folder).
+  static Future<void> _upgradeTo3(Database db) => db.execute('ALTER TABLE wishlist_items ADD COLUMN photo_path TEXT');
 
   static Future<void> _createV2(Database db) async {
     final batch = db.batch();

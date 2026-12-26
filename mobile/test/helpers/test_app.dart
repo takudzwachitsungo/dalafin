@@ -9,6 +9,7 @@ import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/main.dart';
 import 'package:dalafin/core/auth/auth.dart';
 import 'package:dalafin/core/sync/sync.dart';
+import 'package:dalafin/core/media/photo_picker.dart';
 import 'fake_auth.dart';
 import 'test_db.dart';
 
@@ -29,6 +30,9 @@ class TestHarness {
   late final MemoryTokenStore tokens = MemoryTokenStore(signedIn ? const AuthTokens('test-token', 'test-refresh') : null);
   bool signedIn = true;
 
+  /// Returns [FakePhotoPicker.nextPath] instead of opening the camera or gallery.
+  final FakePhotoPicker photos = FakePhotoPicker();
+
   List<Override> get overrides => [
         authApiProvider.overrideWithValue(auth),
         tokenStoreProvider.overrideWithValue(tokens),
@@ -39,6 +43,7 @@ class TestHarness {
         sharedPrefsProvider.overrideWithValue(prefs),
         clockProvider.overrideWithValue(() => now),
         appThemeProvider.overrideWithValue(ThemeData.dark()),
+        photoPickerProvider.overrideWithValue(photos),
       ];
 
   /// sqflite keeps one shared in-memory database per path, and closing it
@@ -90,5 +95,17 @@ class TestHarness {
       child: MaterialApp(theme: ThemeData.dark(), home: screen),
     ));
     await tester.pumpAndSettle();
+  }
+}
+
+/// Photo picker for tests: records the source asked for and returns [nextPath].
+class FakePhotoPicker implements PhotoPicker {
+  String? nextPath;
+  final asked = <PhotoSource>[];
+
+  @override
+  Future<String?> pick(PhotoSource source) async {
+    asked.add(source);
+    return nextPath;
   }
 }

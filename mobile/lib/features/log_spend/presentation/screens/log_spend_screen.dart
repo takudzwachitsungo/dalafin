@@ -327,9 +327,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         ));
     ref.read(dataVersionProvider.notifier).state++;
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Paused for 24 hours. Find it in your Wishlist.'),
-    ));
+    showToast(context, 'Paused for 24 hours. Find it in your Wishlist.');
     _finish();
   }
 
@@ -371,9 +369,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
       ref.read(dataVersionProvider.notifier).state++;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Logged ${formatMoney(tariff.totalCents, account.account.currency)} from ${account.account.name}'),
-    ));
+    showToast(context, 'Logged ${formatMoney(tariff.totalCents, account.account.currency)} from ${account.account.name}',
+        kind: ToastKind.success);
     _finish();
   }
 

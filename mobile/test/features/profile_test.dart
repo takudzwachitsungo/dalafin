@@ -14,7 +14,7 @@ void main() {
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Tendai'), findsOneWidget);
     expect(find.text('tk@example.com'), findsOneWidget);
-    expect(find.text('T'), findsOneWidget, reason: 'initial in the avatar');
+    expect(find.byKey(const Key('profile_avatar')), findsOneWidget, reason: 'a blob avatar made from the email');
     expect(find.byKey(const Key('profile_name')), findsNothing, reason: 'the name comes from sign up');
   });
 

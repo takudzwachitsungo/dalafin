@@ -121,10 +121,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
           createdAt: now,
         ));
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+    showToast(context, 'Reflection saved', kind: ToastKind.success);
     Navigator.pop(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Reflection saved')),
-    );
   }
 }

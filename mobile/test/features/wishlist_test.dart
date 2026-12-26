@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dalafin/data/account_repository.dart';
@@ -5,6 +6,7 @@ import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/data/wishlist_repository.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/features/wishlist/presentation/screens/wishlist_screen.dart';
+import 'package:dalafin/core/media/photo_picker.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_db.dart';
 
@@ -74,5 +76,38 @@ void main() {
     final back = (await WishlistRepository(h.db).list()).single;
     expect(back.status, 'let_go');
     expect(back.resolvedAt, h.now);
+  });
+
+  testWidgets('add_item_with_photo', (tester) async {
+    final h = await setup(tester);
+    final file = File('${Directory.systemTemp.createTempSync('wl').path}/shoe.jpg')..writeAsBytesSync([0, 1, 2]);
+    h.photos.nextPath = file.path;
+    await h.pumpScreen(tester, const WishlistScreen());
+    await tester.tap(find.byKey(const Key('add_wishlist')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('wl_photo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('photo_gallery')));
+    await tester.pumpAndSettle();
+    expect(h.photos.asked, [PhotoSource.gallery]);
+    expect(find.byKey(const Key('wl_photo_preview')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('wl_name')), 'Sneakers');
+    await tester.enterText(find.byKey(const Key('wl_price')), '40');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('wl_save')));
+    await tester.pumpAndSettle();
+    final saved = (await WishlistRepository(h.db).list()).single;
+    expect(saved.photoPath, file.path);
+    expect(find.byKey(Key('wish_photo_${saved.id}')), findsOneWidget);
+  });
+
+  testWidgets('missing_photo_file_shows_placeholder', (tester) async {
+    final h = await setup(tester);
+    await WishlistRepository(h.db).add(WishlistItem(
+        id: 'g', name: 'Lamp', priceCents: 3000, cooldownDays: 14, addedAt: DateTime(2026, 11, 15), photoPath: '/nope/gone.jpg'));
+    await h.pumpScreen(tester, const WishlistScreen());
+    expect(find.byKey(const Key('wish_photo_g')), findsNothing);
+    expect(find.byKey(const Key('wish_placeholder_g')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

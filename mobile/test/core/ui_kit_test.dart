@@ -138,4 +138,62 @@ void main() {
       expect(style.fontFamily, DT.font, reason: '$label button label');
     }
   });
+
+  testWidgets('toast_shows_then_hides', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(onPressed: () => showToast(context, 'Budget saved'), child: const Text('go')),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('toast')), findsOneWidget);
+    expect(find.text('Budget saved'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('toast')), findsNothing);
+  });
+
+  testWidgets('toast_action_runs_and_new_toast_replaces_old', (tester) async {
+    var undone = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            TextButton(
+                onPressed: () => showToast(context, 'Deleted Lunch', actionLabel: 'Undo', onAction: () => undone = true),
+                child: const Text('one')),
+            TextButton(onPressed: () => showToast(context, 'Second', kind: ToastKind.error), child: const Text('two')),
+          ]),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('one'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(undone, isTrue);
+    expect(find.byKey(const Key('toast')), findsNothing, reason: 'acting closes it');
+    await tester.tap(find.text('one'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('two'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('toast')), findsOneWidget);
+    expect(find.text('Second'), findsOneWidget);
+    expect(find.text('Deleted Lunch'), findsNothing);
+  });
+
+  test('blob_palette_is_stable_per_seed', () {
+    expect(BlobAvatar.paletteFor('tk@example.com'), BlobAvatar.paletteFor('tk@example.com'));
+    expect(BlobAvatar.paletteFor('tk@example.com'), hasLength(3));
+    expect(BlobAvatar.paletteFor('tk@example.com'), isNot(BlobAvatar.paletteFor('rudo@example.com')));
+  });
+
+  testWidgets('blob_avatar_paints', (tester) async {
+    await pumpIn(tester, const Center(child: BlobAvatar(seed: 'tk@example.com', size: 56)));
+    expect(tester.getSize(find.byType(BlobAvatar)), const Size(56, 56));
+    expect(tester.takeException(), isNull);
+  });
 }
