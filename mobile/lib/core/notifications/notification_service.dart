@@ -30,7 +30,7 @@ class NotificationService {
   }) async {
     const androidDetails = AndroidNotificationDetails(
       'dalafin_alerts',
-      'Dalafin Interventions',
+      'Dura reminders',
       channelDescription: 'Impulse control and financial notifications',
       importance: Importance.max,
       priority: Priority.high,

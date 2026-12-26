@@ -66,7 +66,7 @@ class DalafinApp extends ConsumerWidget {
     }
     _shownDark = dark;
     return MaterialApp(
-      title: 'Dalafin',
+      title: 'Dura',
       debugShowCheckedModeBanner: false,
       theme: ref.watch(appThemeProvider),
       // Screens have no AppBar, so the status/nav bar icons follow the theme here.

@@ -56,7 +56,7 @@ class BackupService {
     } on BackupFormatException {
       rethrow;
     } catch (e) {
-      throw BackupFormatException('This backup has data Dalafin cannot read ($e).');
+      throw BackupFormatException('This backup has data Dura cannot read ($e).');
     }
     await _settings.save(settings);
     final start = settings.startDate;
@@ -82,14 +82,14 @@ class BackupService {
     try {
       decoded = jsonDecode(json);
     } on FormatException {
-      throw BackupFormatException('This file is not a Dalafin backup.');
+      throw BackupFormatException('This file is not a Dura backup.');
     }
     if (decoded is! Map<String, dynamic> || decoded['format'] != format) {
-      throw BackupFormatException('This file is not a Dalafin backup.');
+      throw BackupFormatException('This file is not a Dura backup.');
     }
     final v = decoded['version'];
     if (v is! int || v > version) {
-      throw BackupFormatException('This backup is from a newer version of Dalafin. Update the app first.');
+      throw BackupFormatException('This backup is from a newer version of Dura. Update the app first.');
     }
     if (v < version) throw BackupFormatException('This backup version is no longer supported.');
     final rawSettings = decoded['settings'];

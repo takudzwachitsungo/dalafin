@@ -176,7 +176,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context,
       icon: Iconsax.logout_copy,
       title: 'Sign out?',
-      message: 'Your wallets and spending stay on this phone. Sign in again to keep using Dalafin.',
+      message: 'Your wallets and spending stay on this phone. Sign in again to keep using Dura.',
       confirmLabel: 'Sign out',
       danger: true,
     );
@@ -307,13 +307,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _backup() async {
     final json = await ref.read(backupServiceProvider).exportJson();
     final file = await _tempFile('dalafin-backup-$_stamp.json', json);
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'Dalafin backup $_stamp'));
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'Dura backup $_stamp'));
   }
 
   Future<void> _exportCsv() async {
     final csv = await ref.read(backupServiceProvider).exportTransactionsCsv();
     final file = await _tempFile('dalafin-transactions-$_stamp.csv', csv);
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'Dalafin transactions $_stamp'));
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'Dura transactions $_stamp'));
   }
 
   Future<void> _restore() async {

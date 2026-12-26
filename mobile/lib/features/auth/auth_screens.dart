@@ -136,7 +136,7 @@ class _Wordmark extends StatelessWidget {
   const _Wordmark();
   @override
   Widget build(BuildContext context) =>
-      Text('Dalafin', style: DT.label.copyWith(fontSize: 18, letterSpacing: -0.3, color: DT.onLime));
+      Text('Dura', style: DT.label.copyWith(fontSize: 18, letterSpacing: -0.3, color: DT.onLime));
 }
 
 /// A drawing of the app (not real figures): the budget ring card with two floating chips.
@@ -294,7 +294,7 @@ class _ServerSheetState extends ConsumerState<_ServerSheet> {
           DTextField(
             key: const Key('server_url'),
             controller: _url,
-            label: 'Address of your Dalafin server',
+            label: 'Address of your Dura server',
             hint: 'http://192.168.1.20:8000',
             keyboardType: TextInputType.url,
           ),
@@ -534,7 +534,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _Submitting {
         ),
         footer: _SwitchLink(
           key: const Key('go_sign_up'),
-          question: 'New to Dalafin?',
+          question: 'New to Dura?',
           action: 'Create account',
           onTap: () => Navigator.pushReplacement(context, _route(const SignUpScreen())),
         ),
