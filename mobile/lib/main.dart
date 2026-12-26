@@ -9,6 +9,8 @@ import 'core/auth/auth.dart';
 import 'core/constants/app_theme.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/money/rates.dart';
+import 'core/security/app_lock.dart';
+import 'features/settings/preferences.dart';
 import 'core/providers.dart';
 import 'core/storage/app_database.dart';
 import 'core/sync/sync.dart';
@@ -81,7 +83,7 @@ class DalafinApp extends ConsumerWidget {
       ),
       home: !signedIn
           ? const WelcomeScreen()
-          : (onboarded ? const MainNavigationWrapper() : const OnboardingScreen()),
+          : (onboarded ? const AppLockGate(child: MainNavigationWrapper()) : const OnboardingScreen()),
     );
   }
 }
@@ -113,6 +115,7 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(autoSyncProvider)) ref.read(syncProvider.notifier).push();
       if (mounted) ref.read(ratesProvider.notifier).refreshIfStale();
+      if (mounted) ref.read(reflectionReminderProvider.notifier).apply();
     });
   }
 

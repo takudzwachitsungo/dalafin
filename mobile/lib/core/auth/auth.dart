@@ -85,6 +85,8 @@ abstract class AuthApi {
   Future<AuthTokens> refresh(String refreshToken);
   Future<void> forgotPassword(String email);
   Future<void> resetPassword(String email, String code, String newPassword);
+  Future<void> changePassword(String token, String currentPassword, String newPassword);
+  Future<void> deleteAccount(String token, String password);
 }
 
 class HttpAuthApi implements AuthApi {
@@ -133,6 +135,19 @@ class HttpAuthApi implements AuthApi {
       _url('/reset-password'),
       data: {'email': email, 'code': code, 'new_password': newPassword},
       options: _json));
+
+  Options _bearer(String token) =>
+      Options(contentType: Headers.jsonContentType, headers: {'Authorization': 'Bearer $token'});
+
+  @override
+  Future<void> changePassword(String token, String currentPassword, String newPassword) => _guard(() => _dio.post(
+      _url('/change-password'),
+      data: {'current_password': currentPassword, 'new_password': newPassword},
+      options: _bearer(token)));
+
+  @override
+  Future<void> deleteAccount(String token, String password) =>
+      _guard(() => _dio.delete(_url('/me'), data: {'password': password}, options: _bearer(token)));
 
   static AuthTokens _tokens(Map data) =>
       AuthTokens(data['access_token'] as String, (data['refresh_token'] as String?) ?? '');
@@ -278,6 +293,16 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> resetPassword(String email, String code, String newPassword) async {
     await _api.resetPassword(cleanEmail(email), code.trim(), newPassword);
     await signIn(email, newPassword);
+  }
+
+  /// Changes the password; the current one must be right.
+  Future<void> changePassword(String currentPassword, String newPassword) =>
+      authorized((t) => _api.changePassword(t, currentPassword, newPassword));
+
+  /// Deletes the account on the server, then signs out. Data on this phone stays.
+  Future<void> deleteAccount(String password) async {
+    await authorized((t) => _api.deleteAccount(t, password));
+    await signOut();
   }
 
   /// Runs [call] with the access token, renewing the session once if it has expired.

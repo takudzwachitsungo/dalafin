@@ -264,6 +264,13 @@ class _FakeApi implements AuthApi {
   String? lastEmail;
 
   @override
+  Future<void> changePassword(String token, String currentPassword, String newPassword) async =>
+      calls.add('change:$token');
+
+  @override
+  Future<void> deleteAccount(String token, String password) async => calls.add('delete:$token');
+
+  @override
   Future<void> register(String name, String email, String password) async => calls.add('register');
 
   @override

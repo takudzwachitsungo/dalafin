@@ -14,6 +14,7 @@ import '../../core/providers.dart';
 import '../../data/backup_service.dart';
 import '../../domain/models.dart';
 import '../auth/auth_screens.dart';
+import 'preferences.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -44,6 +45,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               selected: ref.watch(darkThemeProvider) ? 1 : 0,
               onChanged: (i) => ref.read(darkThemeProvider.notifier).setDark(i == 1),
             ),
+            const SizedBox(height: 28),
+            const SectionHeader('Preferences'),
+            const PreferencesCard(),
             const SizedBox(height: 28),
             const SectionHeader('Your data'),
             Opacity(
@@ -93,6 +97,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: 'Server',
                 subtitle: ref.watch(serverUrlProvider).replaceFirst(RegExp(r'^https?://'), ''),
                 onTap: () => showServerSheet(context),
+              ),
+              GroupRow(
+                key: const Key('change_password'),
+                icon: Iconsax.key_copy,
+                color: DT.sky,
+                title: 'Change password',
+                onTap: () => showFormSheet<void>(context, const ChangePasswordSheet()),
+              ),
+              GroupRow(
+                key: const Key('delete_account'),
+                icon: Iconsax.trash_copy,
+                color: DT.danger,
+                title: 'Delete account',
+                titleColor: DT.danger,
+                onTap: () => showFormSheet<void>(context, const DeleteAccountSheet()),
               ),
               GroupRow(
                 key: const Key('sign_out'),

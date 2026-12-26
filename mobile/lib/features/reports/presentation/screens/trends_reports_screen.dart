@@ -1,4 +1,5 @@
 import '../plan_sheet.dart';
+import '../../../../domain/month_spend.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +34,7 @@ final reportProvider = FutureProvider.family<ReportData, ReportPeriod>((ref, per
   final tomorrow = DateTime(now.year, now.month, now.day + 1);
   final from = switch (period) {
     ReportPeriod.week => DateTime(now.year, now.month, now.day - 6),
-    ReportPeriod.month => DateTime(now.year, now.month),
+    ReportPeriod.month => monthWindow(now, payday: ref.watch(paydayProvider)).from,
     ReportPeriod.year => DateTime(now.year),
   };
   // The budget only accrues from the day the user started, not from before onboarding.

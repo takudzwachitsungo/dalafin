@@ -11,6 +11,8 @@ import 'package:dalafin/core/auth/auth.dart';
 import 'package:dalafin/core/sync/sync.dart';
 import 'package:dalafin/core/media/photo_picker.dart';
 import 'package:dalafin/core/money/rates.dart';
+import 'package:dalafin/core/notifications/reminders.dart';
+import 'package:dalafin/core/security/app_lock.dart';
 import 'fake_auth.dart';
 import 'test_db.dart';
 
@@ -37,6 +39,12 @@ class TestHarness {
   /// Exchange rates the app "fetches"; empty unless a test fills it.
   final FakeRatesApi rates = FakeRatesApi();
 
+  /// Records reminders instead of scheduling notifications.
+  final FakeReminders reminders = FakeReminders();
+
+  /// Fingerprint check that always passes unless told otherwise.
+  final FakeBiometrics biometrics = FakeBiometrics();
+
   List<Override> get overrides => [
         authApiProvider.overrideWithValue(auth),
         tokenStoreProvider.overrideWithValue(tokens),
@@ -49,6 +57,8 @@ class TestHarness {
         appThemeProvider.overrideWithValue(ThemeData.dark()),
         photoPickerProvider.overrideWithValue(photos),
         ratesApiProvider.overrideWithValue(rates),
+        reminderSchedulerProvider.overrideWithValue(reminders),
+        biometricsProvider.overrideWithValue(biometrics),
       ];
 
   /// sqflite keeps one shared in-memory database per path, and closing it
@@ -126,5 +136,36 @@ class FakeRatesApi implements RatesApi {
     calls++;
     if (offline) throw Exception('offline');
     return perUsd;
+  }
+}
+
+/// Reminder scheduler for tests: keeps a log like `daily 19:30` / `cancel`.
+/// Only the daily spend reminder (id 1) is logged; the reflection (id 2) goes to [reflection].
+class FakeReminders implements ReminderScheduler {
+  final log = <String>[];
+  final reflection = <String>[];
+
+  @override
+  Future<void> scheduleDaily(int id, int hour, int minute, {required String title, required String body}) async {
+    final entry = 'daily ${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+    (id == dailyReminderId ? log : reflection).add(entry);
+  }
+
+  @override
+  Future<void> cancel(int id) async => (id == dailyReminderId ? log : reflection).add('cancel');
+}
+
+class FakeBiometrics implements Biometrics {
+  bool isAvailable = true;
+  bool succeed = true;
+  int asked = 0;
+
+  @override
+  Future<bool> available() async => isAvailable;
+
+  @override
+  Future<bool> authenticate(String reason) async {
+    asked++;
+    return succeed;
   }
 }

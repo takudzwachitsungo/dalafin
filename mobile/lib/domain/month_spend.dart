@@ -1,18 +1,25 @@
-import 'dart:math' as math;
-
 /// Percent change of this month's spending so far against last month's spending
-/// up to the same day. Null when there is nothing to compare with.
+/// up to the same point. Null when there is nothing to compare with.
 int? trendPercent(int thisMonthToDate, int lastMonthToSameDay) {
   if (lastMonthToSameDay <= 0) return null;
   return ((thisMonthToDate - lastMonthToSameDay) * 100 / lastMonthToSameDay).round();
 }
 
-/// Last month from its 1st up to and including today's day-of-month
-/// (all of it when last month is shorter).
-({DateTime from, DateTime to}) lastMonthToDate(DateTime now) {
-  final from = DateTime(now.year, now.month - 1, 1);
-  final lastDay = DateTime(now.year, now.month, 0).day;
-  return (from: from, to: DateTime(from.year, from.month, math.min(now.day, lastDay) + 1));
+/// The budget month holding [now]: from the last [payday] (1–28) up to the next.
+({DateTime from, DateTime to}) monthWindow(DateTime now, {int payday = 1}) {
+  final d = payday.clamp(1, 28);
+  final from = now.day >= d ? DateTime(now.year, now.month, d) : DateTime(now.year, now.month - 1, d);
+  return (from: from, to: DateTime(from.year, from.month + 1, d));
+}
+
+/// The previous budget month from its start up to the same number of days in as
+/// today, today included (never past its end).
+({DateTime from, DateTime to}) lastMonthToDate(DateTime now, {int payday = 1}) {
+  final current = monthWindow(now, payday: payday);
+  final from = DateTime(current.from.year, current.from.month - 1, current.from.day);
+  final daysIn = DateTime(now.year, now.month, now.day).difference(current.from).inDays;
+  final to = DateTime(from.year, from.month, from.day + daysIn + 1);
+  return (from: from, to: to.isAfter(current.from) ? current.from : to);
 }
 
 /// What the Home card shows: this month's spending against the plan and last month.

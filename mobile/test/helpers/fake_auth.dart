@@ -43,6 +43,18 @@ class FakeAuthApi implements AuthApi {
     calls.add('reset:$email:$code');
     if (error != null) throw AuthException(error!, statusCode: 400);
   }
+
+  @override
+  Future<void> changePassword(String token, String currentPassword, String newPassword) async {
+    calls.add('change');
+    if (error != null) throw AuthException(error!, statusCode: 400);
+  }
+
+  @override
+  Future<void> deleteAccount(String token, String password) async {
+    calls.add('delete');
+    if (error != null) throw AuthException(error!, statusCode: 400);
+  }
 }
 
 /// The account's copy of the phone's data, in memory.

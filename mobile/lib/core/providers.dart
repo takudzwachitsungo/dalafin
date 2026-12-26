@@ -76,15 +76,30 @@ final todayBudgetProvider = FutureProvider<TodayBudget>((ref) async {
   return service.today();
 });
 
+/// Day of the month the budget month starts (payday), 1–28. Prefs `payday`.
+class PaydayNotifier extends StateNotifier<int> {
+  PaydayNotifier(this._prefs) : super((_prefs.getInt('payday') ?? 1).clamp(1, 28));
+  final SharedPreferences _prefs;
+
+  Future<void> set(int day) async {
+    state = day.clamp(1, 28);
+    await _prefs.setInt('payday', state);
+  }
+}
+
+final paydayProvider = StateNotifierProvider<PaydayNotifier, int>((ref) => PaydayNotifier(ref.watch(sharedPrefsProvider)));
+
 /// This month's spending, last month's up to the same day, and the monthly plan.
 final monthSpendProvider = FutureProvider<MonthSpend>((ref) async {
   ref.watch(dataVersionProvider);
   final s = ref.watch(settingsProvider);
   final now = ref.watch(clockProvider)();
   final repo = ref.watch(transactionRepositoryProvider);
-  final last = lastMonthToDate(now);
+  final payday = ref.watch(paydayProvider);
+  final month = monthWindow(now, payday: payday);
+  final last = lastMonthToDate(now, payday: payday);
   return MonthSpend(
-    spentCents: await repo.expenseBetween(DateTime(now.year, now.month, 1), DateTime(now.year, now.month + 1, 1)),
+    spentCents: await repo.expenseBetween(month.from, month.to),
     lastMonthToDateCents: await repo.expenseBetween(last.from, last.to),
     budgetCents: math.max(0, s.monthlyIncomeCents - s.fixedExpensesCents - s.savingsTargetCents),
   );

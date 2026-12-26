@@ -22,4 +22,18 @@ void main() {
     expect(w.from, DateTime(2026, 2, 1));
     expect(w.to, DateTime(2026, 3, 1), reason: 'all of February');
   });
+
+  test('payday_moves_the_month_window', () {
+    final w = monthWindow(DateTime(2026, 11, 10, 12), payday: 25);
+    expect(w.from, DateTime(2026, 10, 25));
+    expect(w.to, DateTime(2026, 11, 25));
+    final onPayday = monthWindow(DateTime(2026, 11, 25, 8), payday: 25);
+    expect(onPayday.from, DateTime(2026, 11, 25));
+  });
+
+  test('last_period_to_date_with_payday', () {
+    final w = lastMonthToDate(DateTime(2026, 11, 10, 12), payday: 25);
+    expect(w.from, DateTime(2026, 9, 25));
+    expect(w.to, DateTime(2026, 10, 12), reason: '16 days in, plus today');
+  });
 }
