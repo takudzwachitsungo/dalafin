@@ -10,10 +10,8 @@ import 'package:intl/intl.dart';
 import '../../core/auth/auth.dart';
 import '../../core/sync/sync.dart';
 import '../../core/ui/kit.dart';
-import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../data/backup_service.dart';
-import '../../domain/budget_engine.dart';
 import '../../domain/models.dart';
 import '../auth/auth_screens.dart';
 
@@ -25,46 +23,10 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  late final TextEditingController _income;
-  late final TextEditingController _fixed;
-  late final TextEditingController _savings;
   bool _busy = false;
-
-  static String _input(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
-
-  @override
-  void initState() {
-    super.initState();
-    final s = ref.read(settingsProvider);
-    _income = TextEditingController(text: _input(s.monthlyIncomeCents));
-    _fixed = TextEditingController(text: _input(s.fixedExpensesCents));
-    _savings = TextEditingController(text: _input(s.savingsTargetCents));
-  }
-
-  @override
-  void dispose() {
-    _income.dispose();
-    _fixed.dispose();
-    _savings.dispose();
-    super.dispose();
-  }
-
-  int? _cents(TextEditingController c) => c.text.trim().isEmpty ? 0 : parseToCents(c.text.trim());
-
-  BudgetSettings? _draft() {
-    final income = _cents(_income), fixed = _cents(_fixed), savings = _cents(_savings);
-    if (income == null || fixed == null || savings == null || income == 0) return null;
-    return ref.read(settingsProvider).copyWith(
-          monthlyIncomeCents: income,
-          fixedExpensesCents: fixed,
-          savingsTargetCents: savings,
-        );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final draft = _draft();
-    final now = ref.watch(clockProvider)();
     return Scaffold(
       backgroundColor: DT.bg,
       body: SafeArea(
@@ -74,29 +36,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const PageHeader(title: 'Profile'),
             const SizedBox(height: 16),
             _profileCard(),
-            const SizedBox(height: 28),
-            const SectionHeader('Monthly budget'),
-            DCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _moneyField('settings_income', _income, 'Monthly income'),
-                _moneyField('settings_fixed', _fixed, 'Fixed bills each month'),
-                _moneyField('settings_savings', _savings, 'Savings target each month'),
-                const SizedBox(height: 6),
-                Row(children: [
-                  Expanded(child: Text('Safe daily spend', style: DT.body.copyWith(color: DT.text2))),
-                  Text(
-                    draft == null ? 'Enter a monthly income.' : formatCents(dailyLimitCents(draft, now)),
-                    style: DT.cardNumber.copyWith(color: DT.limeInk, fontSize: 20),
-                  ),
-                ]),
-                const SizedBox(height: 18),
-                PrimaryButton(
-                  buttonKey: const Key('settings_save'),
-                  label: 'Save budget',
-                  onPressed: draft == null || _busy ? null : () => _saveBudget(draft),
-                ),
-              ]),
-            ),
             const SizedBox(height: 28),
             const SectionHeader('Appearance'),
             SegmentedPills(
@@ -258,18 +197,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _moneyField(String key, TextEditingController c, String label) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: DTextField(
-          key: Key(key),
-          controller: c,
-          label: label,
-          prefix: r'$ ',
-          onChanged: (_) => setState(() {}),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-      );
-
   Future<void> _guard(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
@@ -289,12 +216,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       content: Text(message),
       backgroundColor: error ? DT.danger : null,
     ));
-  }
-
-  Future<void> _saveBudget(BudgetSettings draft) async {
-    await ref.read(settingsProvider.notifier).save(draft);
-    ref.read(dataVersionProvider.notifier).state++;
-    _toast('Budget saved');
   }
 
   Future<File> _tempFile(String name, String contents) async {
@@ -331,12 +252,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref.read(backupServiceProvider).restoreJson(await picked.single.xFile.readAsString());
     ref.read(settingsProvider.notifier).reload();
     ref.read(dataVersionProvider.notifier).state++;
-    final s = ref.read(settingsProvider);
-    setState(() {
-      _income.text = _input(s.monthlyIncomeCents);
-      _fixed.text = _input(s.fixedExpensesCents);
-      _savings.text = _input(s.savingsTargetCents);
-    });
     _toast('Backup restored');
   }
 }

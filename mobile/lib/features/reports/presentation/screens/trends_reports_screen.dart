@@ -1,3 +1,4 @@
+import '../plan_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,14 +79,23 @@ class TrendsReportsScreen extends ConsumerWidget {
                 children: [
                   PageHeader(
                     title: 'Budget',
-                    trailing: RoundIconButton(
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      RoundIconButton(
+                        key: const Key('edit_plan'),
+                        icon: Iconsax.setting_4_copy,
+                        tooltip: 'Edit monthly plan',
+                        onPressed: () => showPlanSheet(context),
+                      ),
+                      const SizedBox(width: 8),
+                      RoundIconButton(
                       key: const Key('budget_add'),
                       icon: Iconsax.add_copy,
                       tooltip: 'Log an expense',
                       onPressed: onAdd ??
                           () => Navigator.of(context).push(
                               MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LogSpendScreen())),
-                    ),
+                      ),
+                    ]),
                   ),
                   const SizedBox(height: 16),
                   SegmentedPills(

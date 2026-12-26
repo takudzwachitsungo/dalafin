@@ -42,7 +42,7 @@ void main() {
     await tester.tap(find.byKey(const Key('nav_profile')));
     await tester.pumpAndSettle();
     expect(find.text('tk@example.com'), findsOneWidget, reason: 'the account card');
-    expect(find.byKey(const Key('settings_income')), findsOneWidget, reason: 'settings live in Profile');
+    expect(find.byKey(const Key('sign_out')), findsOneWidget, reason: 'account settings live in Profile');
   });
 
   testWidgets('add_opens_log_spend_and_back_returns', (tester) async {
