@@ -118,6 +118,19 @@ void main() {
     expect(settings.load().monthlyIncomeCents, 60000);
   });
 
+  test('restores_backup_without_kind', () async {
+    final good = jsonDecode(await backup.exportJson()) as Map<String, dynamic>;
+    final tablesMap = {...(good['tables'] as Map<String, dynamic>)};
+    tablesMap['transactions'] = [
+      for (final r in (tablesMap['transactions'] as List).cast<Map<String, dynamic>>()) {...r}..remove('kind')
+    ];
+    await backup.restoreJson(jsonEncode({...good, 'tables': tablesMap}));
+    final t = (await TransactionRepository(app).inRange(DateTime(2026, 11, 1), DateTime(2026, 12, 1)))
+        .firstWhere((t) => t.id == 'e');
+    expect(t.feeCents, 45);
+    expect(t.kind, isNull);
+  });
+
   test('csv_escapes_commas_and_quotes', () async {
     final csv = await backup.exportTransactionsCsv();
     final lines = const LineSplitter().convert(csv);

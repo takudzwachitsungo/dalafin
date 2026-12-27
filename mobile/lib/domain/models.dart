@@ -88,6 +88,9 @@ class Txn {
   final String? note;
   final String? emergencyReason;
 
+  /// How it was paid (fee engine kind: merchant, send, swipe, …); null for old spends.
+  final String? kind;
+
   const Txn({
     required this.id,
     required this.type,
@@ -100,6 +103,7 @@ class Txn {
     this.isImpulse = false,
     this.note,
     this.emergencyReason,
+    this.kind,
   });
 
   int get totalCents => amountCents + feeCents;
@@ -114,6 +118,7 @@ class Txn {
     bool? isImpulse,
     String? note,
     String? emergencyReason,
+    String? kind,
   }) =>
       Txn(
         id: id,
@@ -127,6 +132,7 @@ class Txn {
         isImpulse: isImpulse ?? this.isImpulse,
         note: note ?? this.note,
         emergencyReason: emergencyReason ?? this.emergencyReason,
+        kind: kind ?? this.kind,
       );
 
   Map<String, Object?> toMap() => {
@@ -141,6 +147,7 @@ class Txn {
         'is_impulse': isImpulse ? 1 : 0,
         'note': note,
         'emergency_reason': emergencyReason,
+        'kind': kind,
       };
 
   factory Txn.fromMap(Map<String, Object?> m) => Txn(
@@ -155,6 +162,7 @@ class Txn {
         isImpulse: _bool(m['is_impulse']),
         note: m['note'] as String?,
         emergencyReason: m['emergency_reason'] as String?,
+        kind: m['kind'] as String?,
       );
 }
 

@@ -9,7 +9,7 @@ class AppDatabase {
       : _factory = factory,
         _path = path;
 
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
 
   final DatabaseFactory _factory;
   final String _path;
@@ -32,6 +32,7 @@ class AppDatabase {
             await _createV2(db);
             await _upgradeTo3(db);
             await _upgradeTo4(db);
+            await _upgradeTo5(db);
           },
           onUpgrade: _onUpgrade,
         ),
@@ -47,6 +48,7 @@ class AppDatabase {
     }
     if (oldVersion < 3) await _upgradeTo3(db);
     if (oldVersion < 4) await _upgradeTo4(db);
+    if (oldVersion < 5) await _upgradeTo5(db);
     // Future versions: add additive migrations here, guarded by oldVersion.
   }
 
@@ -68,6 +70,13 @@ class AppDatabase {
         last_run_day TEXT,
         paused INTEGER NOT NULL DEFAULT 0
       )''');
+
+  /// v5: how each spend was paid, for fees by kind.
+  static Future<void> _upgradeTo5(Database db) async {
+    final cols = (await db.rawQuery('PRAGMA table_info(transactions)')).map((c) => c['name']).toList();
+    if (cols.isEmpty || cols.contains('kind')) return; // no table yet, or already there
+    await db.execute('ALTER TABLE transactions ADD COLUMN kind TEXT');
+  }
 
   static Future<void> _createV2(Database db) async {
     final batch = db.batch();

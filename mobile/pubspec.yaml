@@ -44,6 +44,9 @@ flutter_launcher_icons:
 flutter:
   uses-material-design: true
 
+  assets:
+    - assets/fees/tariffs.json
+
   # Inter 4.1 (SIL Open Font License, see assets/fonts/Inter-OFL.txt), bundled so it works offline.
   fonts:
     - family: Inter

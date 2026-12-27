@@ -1,0 +1,18 @@
+{
+  "version": 2026122701,
+  "as_of": "2026-12-27",
+  "source": "EcoCash published tariffs as reported by Techzim, iBZim, Zimpricecheck (Dec 2026)",
+  "rules": [
+    {"provider": "ecocash", "kind": "send", "currency": "USD", "fee": {"percent_bp": 130}, "tax": {"imtt_bp": 200, "exempt_below_cents": 500}, "limit_cents": 50000},
+    {"provider": "ecocash", "kind": "cash_out", "currency": "USD", "fee": {"percent_bp": 170}, "limit_cents": 50000},
+    {"provider": "ecocash", "kind": "merchant", "currency": "USD", "fee": {"percent_bp": 200}, "tax": {"imtt_bp": 200, "exempt_below_cents": 500}, "limit_cents": 100000},
+    {"provider": "ecocash", "kind": "bill", "currency": "USD", "fee": {"percent_bp": 200}, "tax": {"imtt_bp": 200, "exempt_below_cents": 500}, "limit_cents": 100000},
+    {"provider": "ecocash", "kind": "send", "currency": "ZWG", "fee": {"percent_bp": 250}, "tax": {"imtt_bp": 200}},
+    {"provider": "ecocash", "kind": "cash_out", "currency": "ZWG", "fee": {"percent_bp": 250}},
+    {"provider": "ecocash", "kind": "merchant", "currency": "ZWG", "fee": {"percent_bp": 250}, "tax": {"imtt_bp": 200}},
+    {"provider": "ecocash", "kind": "bill", "currency": "ZWG", "fee": {"percent_bp": 250}, "tax": {"imtt_bp": 200}},
+    {"provider": "bank", "kind": "transfer", "currency": "*", "fee": {}, "tax": {"imtt_bp": 200, "exempt_below_cents": 500}},
+    {"provider": "bank", "kind": "swipe", "currency": "*", "fee": {}, "tax": {"imtt_bp": 200, "exempt_below_cents": 500}},
+    {"provider": "cash", "kind": "cash", "currency": "*", "fee": {}}
+  ]
+}

@@ -88,4 +88,24 @@ void main() {
     await app.close();
     await dir.delete(recursive: true);
   });
+
+  test('upgrades_v4_to_v5_adds_kind', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v4.db');
+    final v4 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+            version: 4,
+            onCreate: (db, _) => db.execute(
+                'CREATE TABLE transactions (id TEXT PRIMARY KEY, amount_cents INTEGER NOT NULL, fee_cents INTEGER NOT NULL)')));
+    await v4.insert('transactions', {'id': 't', 'amount_cents': 100, 'fee_cents': 3});
+    await v4.close();
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final cols = (await db.rawQuery('PRAGMA table_info(transactions)')).map((c) => c['name']).toList();
+    expect(cols, contains('kind'));
+    expect((await db.query('transactions')).single['fee_cents'], 3);
+    await app.close();
+    await dir.delete(recursive: true);
+  });
 }
