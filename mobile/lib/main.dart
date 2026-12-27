@@ -9,6 +9,7 @@ import 'core/auth/auth.dart';
 import 'core/constants/app_theme.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/money/rates.dart';
+import 'core/fees/fee_rules_provider.dart';
 import 'core/security/app_lock.dart';
 import 'core/money/money.dart';
 import 'features/recurring/recurring.dart';
@@ -37,6 +38,7 @@ void main() async {
   await NotificationService.instance.initialize();
   final prefs = await SharedPreferences.getInstance();
   final dbPath = p.join(await getDatabasesPath(), 'dalafin.db');
+  final feeRules = await loadBundledFeeRules();
   final tokenStore = SecureTokenStore();
   AuthTokens? tokens;
   try {
@@ -47,6 +49,7 @@ void main() async {
   runApp(ProviderScope(
     overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
+      bundledFeeRulesProvider.overrideWithValue(feeRules),
       tokenStoreProvider.overrideWithValue(tokenStore),
       initialTokensProvider.overrideWithValue(tokens),
       databaseProvider.overrideWithValue(AppDatabase(factory: databaseFactory, path: dbPath)),
@@ -117,6 +120,7 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(autoSyncProvider)) ref.read(syncProvider.notifier).push();
       if (mounted) ref.read(ratesProvider.notifier).refreshIfStale();
+      if (mounted) ref.read(feeRulesProvider.notifier).refreshIfStale();
       if (mounted) ref.read(reflectionReminderProvider.notifier).apply();
       _logRecurring();
     });

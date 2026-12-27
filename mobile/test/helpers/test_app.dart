@@ -11,6 +11,10 @@ import 'package:dalafin/core/auth/auth.dart';
 import 'package:dalafin/core/sync/sync.dart';
 import 'package:dalafin/core/media/photo_picker.dart';
 import 'package:dalafin/core/money/rates.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:dalafin/core/fees/fee_engine.dart';
+import 'package:dalafin/core/fees/fee_rules_provider.dart';
 import 'package:dalafin/core/ui/blob_avatar.dart';
 import 'package:dalafin/core/notifications/reminders.dart';
 import 'package:dalafin/core/security/app_lock.dart';
@@ -40,6 +44,9 @@ class TestHarness {
   /// Exchange rates the app "fetches"; empty unless a test fills it.
   final FakeRatesApi rates = FakeRatesApi();
 
+  /// The server's fee table never changes in tests unless set.
+  final FakeTariffsApi tariffs = FakeTariffsApi();
+
   /// Records reminders instead of scheduling notifications.
   final FakeReminders reminders = FakeReminders();
 
@@ -58,6 +65,8 @@ class TestHarness {
         appThemeProvider.overrideWithValue(ThemeData.dark()),
         photoPickerProvider.overrideWithValue(photos),
         ratesApiProvider.overrideWithValue(rates),
+        tariffsApiProvider.overrideWithValue(tariffs),
+        bundledFeeRulesProvider.overrideWithValue(testFeeRules),
         reminderSchedulerProvider.overrideWithValue(reminders),
         biometricsProvider.overrideWithValue(biometrics),
       ];
@@ -169,5 +178,19 @@ class FakeBiometrics implements Biometrics {
   Future<bool> authenticate(String reason) async {
     asked++;
     return succeed;
+  }
+}
+
+/// The bundled fee table, read from disk (tests run from the package root).
+final FeeRules testFeeRules =
+    FeeRules.fromJson(jsonDecode(File('assets/fees/tariffs.json').readAsStringSync()) as Map<String, dynamic>);
+
+class FakeTariffsApi implements TariffsApi {
+  int calls = 0;
+
+  @override
+  Future<TariffsResponse> fetch(String? etag) async {
+    calls++;
+    return const TariffsResponse(304, null, null);
   }
 }
