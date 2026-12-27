@@ -1,24 +1,18 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.api.v1.router import api_router
-import os
 
-# Create uploads directory if it doesn't exist
-UPLOAD_DIR = "/app/uploads"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+_public_docs = settings.ENVIRONMENT != "production"
 
 app = FastAPI(
-    title="Finance App API",
-    description="Behavior-driven personal finance application",
+    title="Dura API",
+    description="Accounts, backup sync, fee rules and share prices for the Dura app",
     version="1.0.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
+    docs_url="/api/docs" if _public_docs else None,
+    redoc_url="/api/redoc" if _public_docs else None,
+    openapi_url="/api/openapi.json" if _public_docs else None,
 )
-
-# Mount static files for uploaded images
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 # CORS middleware
 app.add_middleware(
@@ -45,7 +39,6 @@ async def health_check():
 @app.get("/")
 async def root():
     return {
-        "message": "Finance App API",
-        "docs": "/api/docs",
+        "message": "Dura API",
         "health": "/health"
     }

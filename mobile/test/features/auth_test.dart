@@ -227,7 +227,7 @@ void main() {
     expect(find.text('Synced just now'), findsOneWidget);
   });
 
-  test('default server is the emulator host', () {
-    expect(defaultServerUrl, 'http://10.0.2.2:8000');
+  test('default server is the production server over https', () {
+    expect(defaultServerUrl, 'https://dura-api-bdf591.azurewebsites.net');
   });
 }

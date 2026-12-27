@@ -300,8 +300,8 @@ class _ServerSheetState extends ConsumerState<_ServerSheet> {
           ),
           const SizedBox(height: 10),
           Text(
-            'On a phone, use your computer\'s Wi-Fi address (not localhost). '
-            '10.0.2.2 only works in the Android emulator.',
+            'Leave this as it is unless you run your own Dura server. '
+            'For one on your computer, use its Wi-Fi address (not localhost).',
             style: DT.caption.copyWith(height: 1.45),
           ),
         ],

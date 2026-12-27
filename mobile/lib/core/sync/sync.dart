@@ -72,6 +72,10 @@ class SyncService extends StateNotifier<SyncStatus> {
 
   static const _lastKey = 'sync_last_at', _ownerKey = 'sync_owner';
 
+  /// Set when the account's copy couldn't be fetched at sign in. Until a fetch
+  /// works, nothing is sent, so a fresh setup can't overwrite saved data.
+  static const _pullPendingKey = 'sync_pull_pending';
+
   static SyncStatus _initial(Ref ref) {
     final last = ref.read(sharedPrefsProvider).getString(_lastKey);
     final at = last == null ? null : DateTime.tryParse(last);
@@ -98,6 +102,7 @@ class SyncService extends StateNotifier<SyncStatus> {
         final remote = await _auth.authorized((t) => _ref.read(snapshotApiProvider).get(t));
         if (remote != null) {
           await _ref.read(backupServiceProvider).restoreJson(remote);
+          await _ref.read(sharedPrefsProvider).remove(_pullPendingKey);
           _ref.read(settingsProvider.notifier).reload();
           _lastPushed = _fingerprint(remote);
           await _claim();
@@ -106,12 +111,15 @@ class SyncService extends StateNotifier<SyncStatus> {
           return;
         }
       } on AuthException catch (e) {
+        await _ref.read(sharedPrefsProvider).setBool(_pullPendingKey, true);
         _fail(e);
         return;
       } catch (e) {
+        await _ref.read(sharedPrefsProvider).setBool(_pullPendingKey, true);
         state = SyncStatus(SyncPhase.failed, at: state.at, message: 'Couldn\'t restore your data: $e');
         return;
       }
+      await _ref.read(sharedPrefsProvider).remove(_pullPendingKey);
       await _claim();
       state = SyncStatus(SyncPhase.idle, at: state.at);
       return;
@@ -131,6 +139,19 @@ class SyncService extends StateNotifier<SyncStatus> {
     }
     _busy = true;
     try {
+      if (_ref.read(sharedPrefsProvider).getBool(_pullPendingKey) ?? false) {
+        // The sign-in fetch failed earlier: look again before sending anything.
+        state = SyncStatus(SyncPhase.syncing, at: state.at);
+        final remote = await _auth.authorized((t) => _ref.read(snapshotApiProvider).get(t));
+        if (remote != null) {
+          state = SyncStatus(SyncPhase.failed,
+              at: state.at,
+              message: 'Your account already has data saved from before, so this phone isn\'t sent over it. '
+                  'To get it back here, sign out and sign in again before setting up.');
+          return;
+        }
+        await _ref.read(sharedPrefsProvider).remove(_pullPendingKey);
+      }
       final json = await _ref.read(backupServiceProvider).exportJson();
       final fp = _fingerprint(json);
       if (!force && fp == _lastPushed) return;

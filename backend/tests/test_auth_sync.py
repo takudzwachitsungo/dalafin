@@ -19,7 +19,7 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from passlib.context import CryptContext  # noqa: E402
-from app.core import mailer, security  # noqa: E402
+from app.core import mailer, ratelimit, security  # noqa: E402
 
 # Hashing scheme doesn't matter here; bcrypt 5 (outside Docker's pinned 4.0.1) breaks passlib.
 security.pwd_context = CryptContext(schemes=["pbkdf2_sha256"])
@@ -48,6 +48,7 @@ class AuthSyncTest(unittest.TestCase):
         app.dependency_overrides[get_db] = db
         self.client = TestClient(app)
 
+        ratelimit.reset()
         self.sent = []
         self._orig_send = mailer.send_reset_code
         mailer.send_reset_code = lambda email, code: self.sent.append((email, code))
@@ -204,7 +205,7 @@ class AuthSyncTest(unittest.TestCase):
         self.assertEqual(short.status_code, 422)
         ok = self.client.post("/api/v1/auth/change-password", headers=self.bearer(tk),
                               json={"current_password": "secret123", "new_password": "newsecret9"})
-        self.assertEqual(ok.status_code, 204, ok.text)
+        self.assertEqual(ok.status_code, 200, ok.text)
         self.assertEqual(self.login(password="secret123").status_code, 401)
         self.assertEqual(self.login(password="newsecret9").status_code, 200)
 

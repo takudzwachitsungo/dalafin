@@ -8,7 +8,7 @@ router = APIRouter()
 
 
 @router.get("")
-async def get_tariffs(request: Request):
+def get_tariffs(request: Request):
     rules = load_rules()
     etag = f'"{rules["version"]}"'
     headers = {"ETag": etag, "Cache-Control": "public, max-age=3600"}

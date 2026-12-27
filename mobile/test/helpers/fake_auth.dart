@@ -45,9 +45,10 @@ class FakeAuthApi implements AuthApi {
   }
 
   @override
-  Future<void> changePassword(String token, String currentPassword, String newPassword) async {
+  Future<AuthTokens> changePassword(String token, String currentPassword, String newPassword) async {
     calls.add('change');
     if (error != null) throw AuthException(error!, statusCode: 400);
+    return const AuthTokens('changed-access', 'changed-refresh');
   }
 
   @override

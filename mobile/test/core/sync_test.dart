@@ -105,6 +105,42 @@ void main() {
     expect(c.read(syncProvider).phase, SyncPhase.idle);
   });
 
+  test('a failed pull never lets a fresh setup overwrite the account copy', () async {
+    final c1 = make();
+    await onboard(c1);
+    await c1.read(syncProvider.notifier).push();
+    final saved = remote.data;
+    remote.puts = 0;
+
+    SharedPreferences.setMockInitialValues({'auth_email': 'tk@example.com'});
+    prefs = await SharedPreferences.getInstance();
+    await (await db.db).delete('accounts');
+    remote.error = const AuthException("Can't reach the server at h:8000.");
+    final c = make();
+    await c.read(syncProvider.notifier).afterSignIn();
+    expect(c.read(syncProvider).phase, SyncPhase.failed);
+
+    remote.error = null; // back online, but the person set the phone up from scratch meanwhile
+    await onboard(c);
+    await c.read(syncProvider.notifier).push(force: true);
+    expect(remote.puts, 0);
+    expect(remote.data, saved);
+    expect(c.read(syncProvider).phase, SyncPhase.failed);
+    expect(c.read(syncProvider).message, contains('already has data'));
+    expect(make().read(syncProvider.notifier), isNotNull);
+  });
+
+  test('after a failed pull with nothing on the account, pushing resumes', () async {
+    remote.error = const AuthException("Can't reach the server at h:8000.");
+    final c = make();
+    await c.read(syncProvider.notifier).afterSignIn();
+    remote.error = null;
+    await onboard(c);
+    await c.read(syncProvider.notifier).push(force: true);
+    expect(remote.puts, 1);
+    expect(c.read(syncProvider).phase, SyncPhase.done);
+  });
+
   test('data from another account is never sent', () async {
     await prefs.setString('sync_owner', 'someone@else.com');
     final c = make();

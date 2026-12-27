@@ -32,7 +32,7 @@ class SnapshotSaved(BaseModel):
 
 
 @router.get("/snapshot", response_model=SnapshotOut)
-async def get_snapshot(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_snapshot(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     snap = db.query(UserSnapshot).filter(UserSnapshot.user_id == user.id).first()
     if not snap:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nothing synced yet")
@@ -40,7 +40,7 @@ async def get_snapshot(user: User = Depends(get_current_user), db: Session = Dep
 
 
 @router.put("/snapshot", response_model=SnapshotSaved)
-async def put_snapshot(body: SnapshotIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def put_snapshot(body: SnapshotIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if len(body.data.encode()) > MAX_SNAPSHOT_BYTES:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Backup is too large to sync")
     now = datetime.now(timezone.utc)

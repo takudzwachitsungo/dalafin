@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
 from typing import Optional, List
 
@@ -16,7 +17,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
     # Minimax API
-    MINIMAX_API_KEY: str
+    MINIMAX_API_KEY: Optional[str] = None  # legacy, unused by the app
     MINIMAX_API_URL: str = "https://api.minimax.chat/v1/text/chatcompletion_v2"
     
     # Application
@@ -40,6 +41,12 @@ class Settings(BaseSettings):
     RATE_LIMIT_TRANSACTIONS: int = 100
     RATE_LIMIT_AUTH_ATTEMPTS: int = 5
     
+    @model_validator(mode="after")
+    def _production_secret(self):
+        if self.ENVIRONMENT == "production" and len(self.SECRET_KEY) < 32:
+            raise ValueError("SECRET_KEY must be at least 32 characters in production")
+        return self
+
     class Config:
         env_file = ".env"
         case_sensitive = True

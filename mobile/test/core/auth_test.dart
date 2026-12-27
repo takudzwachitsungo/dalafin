@@ -186,6 +186,16 @@ void main() {
       expect(c.read(authProvider).signedIn, isTrue);
     });
 
+    test('changing the password keeps this phone signed in with the new session', () async {
+      store.tokens = const AuthTokens('before', 'r-before');
+      final c = make();
+      await c.read(authProvider.notifier).changePassword('secret123', 'newsecret123');
+      expect(api.calls, ['change:before']);
+      expect(store.tokens!.access, 'after-change');
+      expect(c.read(authProvider).tokens!.refresh, 'r-after-change');
+      expect(c.read(authProvider).signedIn, isTrue);
+    });
+
     test('an expired access token is renewed once and the call retried', () async {
       store.tokens = const AuthTokens('stale', 'r1');
       final c = make();
@@ -264,8 +274,10 @@ class _FakeApi implements AuthApi {
   String? lastEmail;
 
   @override
-  Future<void> changePassword(String token, String currentPassword, String newPassword) async =>
-      calls.add('change:$token');
+  Future<AuthTokens> changePassword(String token, String currentPassword, String newPassword) async {
+    calls.add('change:$token');
+    return const AuthTokens('after-change', 'r-after-change');
+  }
 
   @override
   Future<void> deleteAccount(String token, String password) async => calls.add('delete:$token');

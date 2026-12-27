@@ -4,9 +4,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers.dart';
 
-/// Server used until the user enters another one. Override at build time with
-/// `--dart-define=DALAFIN_API=http://192.168.1.20:8000`.
-const defaultServerUrl = String.fromEnvironment('DALAFIN_API', defaultValue: 'http://10.0.2.2:8000');
+/// The Dura server, unless the user enters another one. For a local server,
+/// build with `--dart-define=DALAFIN_API=http://192.168.1.20:8000`.
+const defaultServerUrl = String.fromEnvironment('DALAFIN_API', defaultValue: 'https://dura-api-bdf591.azurewebsites.net');
 
 class AuthException implements Exception {
   const AuthException(this.message, {this.statusCode});
@@ -85,7 +85,8 @@ abstract class AuthApi {
   Future<AuthTokens> refresh(String refreshToken);
   Future<void> forgotPassword(String email);
   Future<void> resetPassword(String email, String code, String newPassword);
-  Future<void> changePassword(String token, String currentPassword, String newPassword);
+  /// Returns the new session: the server ends every other one.
+  Future<AuthTokens> changePassword(String token, String currentPassword, String newPassword);
   Future<void> deleteAccount(String token, String password);
 }
 
@@ -140,10 +141,11 @@ class HttpAuthApi implements AuthApi {
       Options(contentType: Headers.jsonContentType, headers: {'Authorization': 'Bearer $token'});
 
   @override
-  Future<void> changePassword(String token, String currentPassword, String newPassword) => _guard(() => _dio.post(
-      _url('/change-password'),
-      data: {'current_password': currentPassword, 'new_password': newPassword},
-      options: _bearer(token)));
+  Future<AuthTokens> changePassword(String token, String currentPassword, String newPassword) async {
+    final res = await _guard(() => _dio.post(_url('/change-password'),
+        data: {'current_password': currentPassword, 'new_password': newPassword}, options: _bearer(token)));
+    return _tokens(res.data as Map);
+  }
 
   @override
   Future<void> deleteAccount(String token, String password) =>
@@ -296,8 +298,13 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   /// Changes the password; the current one must be right.
-  Future<void> changePassword(String currentPassword, String newPassword) =>
-      authorized((t) => _api.changePassword(t, currentPassword, newPassword));
+  /// Changes the password. The server signs out other phones; this one keeps going
+  /// with the new session it hands back.
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    final fresh = await authorized((t) => _api.changePassword(t, currentPassword, newPassword));
+    await _store.write(fresh);
+    state = AuthState(tokens: fresh, email: state.email, name: state.name);
+  }
 
   /// Deletes the account on the server, then signs out. Data on this phone stays.
   Future<void> deleteAccount(String password) async {

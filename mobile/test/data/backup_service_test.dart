@@ -12,6 +12,8 @@ import 'package:dalafin/data/wishlist_repository.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/data/portfolio_repository.dart';
 import 'package:dalafin/data/rounds_repository.dart';
+import 'package:dalafin/data/recurring_repository.dart';
+import 'package:dalafin/domain/recurring.dart';
 import 'package:dalafin/domain/portfolio.dart';
 import 'package:dalafin/domain/rounds.dart';
 import '../helpers/test_db.dart';
@@ -148,6 +150,16 @@ void main() {
     await backup.restoreJson(json);
     expect((await PortfolioRepository(app).lots()).single.feesCents, 50);
     expect((await RoundsRepository(app).list()).single.members, ['A', 'Me']);
+  });
+
+  test('round_trip_includes_recurring_spends', () async {
+    await RecurringRepository(app).create(RecurringRule(
+        id: 'rr', amountCents: 200, category: 'Transport', note: 'Kombi', accountId: 'cash',
+        repeat: Repeat.daily, startDay: DateTime(2026, 11, 1)));
+    final json = await backup.exportJson();
+    await (await app.db).delete('recurring');
+    await backup.restoreJson(json);
+    expect((await RecurringRepository(app).list()).single.note, 'Kombi');
   });
 
   test('restores_backup_without_addon_tables', () async {

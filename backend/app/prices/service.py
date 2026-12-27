@@ -1,4 +1,5 @@
 """Keep share prices fresh: read the price sheet at most every 6 hours."""
+import threading
 from datetime import date, datetime, timedelta, timezone
 
 import httpx
@@ -21,9 +22,22 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+_refreshing = threading.Lock()
+
+
 def refresh_if_stale(db: Session, now: datetime, fetch=http_fetch) -> bool:
     """Reads the sheet unless an attempt (good or bad) happened in the last 6 hours.
+    Only one request reads it at a time; the others answer with what is stored.
     Returns True when new prices were stored."""
+    if not _refreshing.acquire(blocking=False):
+        return False
+    try:
+        return _refresh(db, now, fetch)
+    finally:
+        _refreshing.release()
+
+
+def _refresh(db: Session, now: datetime, fetch) -> bool:
     last = db.query(PriceFetch).order_by(PriceFetch.at.desc()).first()
     if last is not None and now - _aware(last.at) < MIN_GAP:
         return False

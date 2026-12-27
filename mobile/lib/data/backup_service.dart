@@ -2,6 +2,7 @@ import 'dart:convert';
 import '../core/storage/app_database.dart';
 import '../domain/models.dart';
 import '../domain/portfolio.dart';
+import '../domain/recurring.dart';
 import '../domain/rounds.dart';
 import 'day_close_service.dart';
 import 'settings_repository.dart';
@@ -28,9 +29,9 @@ class BackupService {
   /// Insert order respects foreign keys; delete in reverse.
   static const tables = ['accounts', 'transactions', 'wishlist_items', 'day_closes', 'category_limits', 'reflections'];
 
-  /// Add-on data. Always exported; a backup made before these existed leaves
+  /// Recurring spends and add-on data. Always exported; a backup made before these existed leaves
   /// the phone's own add-on data as it is.
-  static const optionalTables = ['share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events'];
+  static const optionalTables = ['recurring', 'share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events'];
 
   Future<String> exportJson() async {
     final db = await _app.db;
@@ -89,6 +90,7 @@ class BackupService {
       r['monthly_limit_cents'] as int;
     },
     'reflections': Reflection.fromMap,
+    'recurring': RecurringRule.fromMap,
     'share_lots': ShareLot.fromMap,
     'share_sales': ShareSale.fromMap,
     'dividends': Dividend.fromMap,

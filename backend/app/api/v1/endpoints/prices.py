@@ -20,7 +20,7 @@ def now() -> datetime:
 
 
 @router.get("/latest")
-async def latest_prices(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def latest_prices(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     service.refresh_if_stale(db, now(), fetch_page)
     rows, boards = service.latest(db)
     last_ok = db.query(service.PriceFetch).filter(service.PriceFetch.ok.is_(True)) \
@@ -45,7 +45,7 @@ async def latest_prices(user: User = Depends(get_current_user), db: Session = De
 
 
 @router.get("/history")
-async def price_history(
+def price_history(
     exchange: str = Query(..., pattern="^(ZSE|VFEX)$"),
     symbol: str = Query(..., min_length=1, max_length=16),
     days: int = Query(365, ge=1, le=3650),
