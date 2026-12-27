@@ -167,6 +167,28 @@ Runs per person after each sync and nightly; input is the synced snapshot.
   5%, Dura asks whether to update the rule and raises a "Netflix went up to
   $X" insight. Detected repeat spends without a rule are suggested as bills.
 
+### 6b. Rounds (rotating savings groups), an optional add-on
+- **Group:** name, members in payout order (names only; "you" is one of them),
+  contribution per member and currency, how often (weekly, fortnightly,
+  monthly), start date, and "keep going after everyone has received" (a new
+  cycle in the same order) or stop.
+- **Each period:** who receives, your contribution due (reminder 2 days before
+  and on the day), mark it paid from a wallet (kind `round`), and when it's your
+  turn the payout expected (contribution × members) and a "received" button
+  into a wallet. Organisers can tick which members paid.
+- **Position:** "You receive in March (3rd of 4)", paid in so far vs received,
+  and what's left in this cycle.
+- **Budget:** contributions are a committed monthly amount (like a bill), not
+  daily spending; a payout is not budget income.
+- **Edges:** a member leaves or joins between cycles, positions swapped, a
+  missed or late payment (marked, still owed), the amount changes from the next
+  cycle, a payout split or paid late, two payouts in one period.
+
+### 6c. Add-ons
+Profile → Add-ons switches **Investments** and **Rounds** on or off (both off
+for new people; turning one off hides it, keeps the data). Loans and bills are
+always on.
+
 ### 7. Server structure and running
 - One codebase: the live `app/` package. The old root server (`main.py`,
   `routes/`, `services/`, root `models/`) is ported where useful and deleted.
@@ -204,6 +226,6 @@ insight texts, inbox layout within the existing design system.
 ## Build order
 1. Server clean-up, fee engine v2 and its parity cases (phone + server).
 2. Loans and IOUs, bills and subscriptions (phone first, they work offline).
-3. Portfolio with manual prices, then the price provider.
+3. Add-ons: rounds; portfolio with manual prices, then the price provider.
 4. Analysis engine and insights (in-app).
 5. Push notifications (needs Firebase).
