@@ -10,6 +10,7 @@ from app.models.celebration import Celebration
 from app.models.income import Income
 from app.models.avoided_impulse import AvoidedImpulse
 from app.models.account_data import PasswordResetCode, UserSnapshot
+from app.models.share_price import SharePrice, PriceFetch
 
 __all__ = [
     "User",

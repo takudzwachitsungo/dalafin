@@ -1,0 +1,67 @@
+"""Keep share prices fresh: read the price sheet at most every 6 hours."""
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+from sqlalchemy.orm import Session
+
+from app.models.share_price import PriceFetch, SharePrice
+from app.prices.efe import parse_pricesheet
+
+SOURCE_URL = "https://www.efesecurities.com/pricesheet"
+MIN_GAP = timedelta(hours=6)
+
+
+def http_fetch() -> str:
+    r = httpx.get(SOURCE_URL, headers={"User-Agent": "DuraPriceReader/1.0"}, timeout=20, follow_redirects=True)
+    r.raise_for_status()
+    return r.text
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def refresh_if_stale(db: Session, now: datetime, fetch=http_fetch) -> bool:
+    """Reads the sheet unless an attempt (good or bad) happened in the last 6 hours.
+    Returns True when new prices were stored."""
+    last = db.query(PriceFetch).order_by(PriceFetch.at.desc()).first()
+    if last is not None and now - _aware(last.at) < MIN_GAP:
+        return False
+    try:
+        rows, dates = parse_pricesheet(fetch())
+        if not rows:
+            raise ValueError("no prices found on the page")
+    except Exception as e:  # network, HTTP or a changed page: keep the last good board
+        db.add(PriceFetch(at=now, ok=False, rows=0, error=str(e)[:500]))
+        db.commit()
+        return False
+    today = now.date()
+    for r in rows:
+        board = dates.get(r["exchange"], today)
+        existing = db.get(SharePrice, (r["exchange"], r["symbol"], board))
+        if existing is None:
+            db.add(SharePrice(board_date=board, **r))
+        else:
+            for k in ("name", "close_cents", "change_cents", "change_bp"):
+                setattr(existing, k, r[k])
+    db.add(PriceFetch(at=now, ok=True, rows=len(rows)))
+    db.commit()
+    return True
+
+
+def latest(db: Session):
+    """Each counter's newest close, and each exchange's newest board date."""
+    newest = {}
+    for p in db.query(SharePrice).order_by(SharePrice.board_date.asc()).all():
+        newest[(p.exchange, p.symbol)] = p
+    boards = {}
+    for p in newest.values():
+        if p.exchange not in boards or p.board_date > boards[p.exchange]:
+            boards[p.exchange] = p.board_date
+    return list(newest.values()), boards
+
+
+def history(db: Session, exchange: str, symbol: str, since: date):
+    return (db.query(SharePrice)
+            .filter(SharePrice.exchange == exchange, SharePrice.symbol == symbol, SharePrice.board_date >= since)
+            .order_by(SharePrice.board_date.asc()).all())
