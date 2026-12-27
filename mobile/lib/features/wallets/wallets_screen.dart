@@ -8,7 +8,11 @@ import '../../core/money/rates.dart';
 import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
 import '../../domain/models.dart';
+import '../addons/addons.dart';
 import '../history/history_screen.dart';
+import '../portfolio/portfolio.dart';
+import '../portfolio/portfolio_screen.dart';
+import '../portfolio/prices.dart';
 import 'money_movement_sheet.dart';
 
 class WalletsScreen extends ConsumerWidget {
@@ -19,13 +23,15 @@ class WalletsScreen extends ConsumerWidget {
     final accounts = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
     final rates = ref.watch(ratesProvider);
     final converted = [for (final a in accounts) rates.toUsdCents(a.balanceCents, a.account.currency)];
-    final worth = converted.fold<int>(0, (sum, c) => sum + (c ?? 0));
+    final addons = ref.watch(addonsProvider);
+    final shares = addons.investments ? ref.watch(portfolioSummaryProvider) : null;
+    final worth = converted.fold<int>(0, (sum, c) => sum + (c ?? 0)) + (shares?.valueUsd ?? 0);
     final unpriced = accounts.where((a) => rates.rateFor(a.account.currency) == null).map((a) => a.account.currency).toSet();
     final mixed = accounts.any((a) => a.account.currency != 'USD');
     final investments = [
       for (var i = 0; i < accounts.length; i++)
         if (accounts[i].account.accountType == 'investment') converted[i] ?? 0,
-    ].fold<int>(0, (s, c) => s + c);
+    ].fold<int>(0, (s, c) => s + c) + (shares?.valueUsd ?? 0);
     void addWallet() => showFormSheet<void>(context, const _AddWalletDialog());
 
     return Scaffold(
@@ -113,6 +119,10 @@ class WalletsScreen extends ConsumerWidget {
               ])
                 Expanded(child: b),
             ]),
+            if (shares != null) ...[
+              const SizedBox(height: 22),
+              _SharesSection(summary: shares),
+            ],
             const SizedBox(height: 22),
             const SectionHeader('Your wallets'),
             if (accounts.isEmpty)
@@ -130,6 +140,29 @@ class WalletsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The Shares card; refreshes prices when shown (at most every 6 hours).
+class _SharesSection extends ConsumerStatefulWidget {
+  const _SharesSection({required this.summary});
+  final PortfolioSummary summary;
+
+  @override
+  ConsumerState<_SharesSection> createState() => _SharesSectionState();
+}
+
+class _SharesSectionState extends ConsumerState<_SharesSection> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(pricesProvider.notifier).refreshIfStale());
+  }
+
+  @override
+  Widget build(BuildContext context) => SharesCard(
+        summary: widget.summary,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PortfolioScreen())),
+      );
 }
 
 /// See-through chip on the lime card.
