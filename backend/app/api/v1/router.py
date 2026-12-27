@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, transactions, reflections, goals, budget, income, wishlist, upload, avoided_impulses, reports, health, sync
+from app.api.v1.endpoints import auth, transactions, reflections, goals, budget, income, wishlist, upload, avoided_impulses, reports, health, sync, tariffs
 
 api_router = APIRouter()
 
@@ -15,3 +15,4 @@ api_router.include_router(upload.router, prefix="/upload", tags=["upload"])
 api_router.include_router(avoided_impulses.router, prefix="/avoided-impulses", tags=["avoided-impulses"])
 api_router.include_router(reports.router, prefix="/reports", tags=["reports"])
 api_router.include_router(sync.router, prefix="/sync", tags=["sync"])
+api_router.include_router(tariffs.router, prefix="/tariffs", tags=["tariffs"])
