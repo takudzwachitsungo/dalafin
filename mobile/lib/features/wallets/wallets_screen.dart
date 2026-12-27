@@ -13,6 +13,7 @@ import '../history/history_screen.dart';
 import '../portfolio/portfolio.dart';
 import '../portfolio/portfolio_screen.dart';
 import '../portfolio/prices.dart';
+import '../rounds/rounds_screen.dart';
 import 'money_movement_sheet.dart';
 
 class WalletsScreen extends ConsumerWidget {
@@ -122,6 +123,10 @@ class WalletsScreen extends ConsumerWidget {
             if (shares != null) ...[
               const SizedBox(height: 22),
               _SharesSection(summary: shares),
+            ],
+            if (addons.rounds) ...[
+              SizedBox(height: shares != null ? 10 : 22),
+              const RoundsCard(),
             ],
             const SizedBox(height: 22),
             const SectionHeader('Your wallets'),

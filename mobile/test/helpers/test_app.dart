@@ -161,6 +161,15 @@ class FakeReminders implements ReminderScheduler {
   final log = <String>[];
   final reflection = <String>[];
 
+  /// One-off reminders that are still scheduled: (id, when, text).
+  final once = <(int, DateTime, String)>[];
+
+  @override
+  Future<void> scheduleOnce(int id, DateTime at, {required String title, required String body}) async {
+    once.removeWhere((o) => o.$1 == id);
+    once.add((id, at, '$title $body'));
+  }
+
   @override
   Future<void> scheduleDaily(int id, int hour, int minute, {required String title, required String body}) async {
     final entry = 'daily ${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
@@ -168,7 +177,13 @@ class FakeReminders implements ReminderScheduler {
   }
 
   @override
-  Future<void> cancel(int id) async => (id == dailyReminderId ? log : reflection).add('cancel');
+  Future<void> cancel(int id) async {
+    if (id == dailyReminderId || id == reflectionReminderId) {
+      (id == dailyReminderId ? log : reflection).add('cancel');
+    } else {
+      once.removeWhere((o) => o.$1 == id);
+    }
+  }
 }
 
 class FakeBiometrics implements Biometrics {

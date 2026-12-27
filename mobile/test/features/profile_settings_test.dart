@@ -126,4 +126,25 @@ void main() {
     expect(h.auth.calls, contains('delete'));
     expect(find.byType(WelcomeScreen), findsOneWidget);
   });
+
+  testWidgets('addon_switches_show_and_hide_cards', (tester) async {
+    final h = await setup(tester);
+    await openProfile(tester, h);
+    expect(find.text('Add-ons'), findsOneWidget);
+    await tapRow(tester, 'addon_investments');
+    await tapRow(tester, 'addon_rounds');
+    expect(h.prefs.getBool('addon_investments'), isTrue);
+    expect(h.prefs.getBool('addon_rounds'), isTrue);
+    await tester.tap(find.byKey(const Key('nav_wallets')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shares_card')), findsOneWidget);
+    expect(find.byKey(const Key('rounds_card')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav_profile')));
+    await tester.pumpAndSettle();
+    await tapRow(tester, 'addon_rounds');
+    await tester.tap(find.byKey(const Key('nav_wallets')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('rounds_card')), findsNothing);
+    expect(find.byKey(const Key('shares_card')), findsOneWidget);
+  });
 }

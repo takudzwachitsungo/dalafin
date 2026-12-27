@@ -10,6 +10,9 @@ const reflectionReminderId = 2;
 /// Repeating daily notifications (the spend reminder, the nightly reflection).
 abstract class ReminderScheduler {
   Future<void> scheduleDaily(int id, int hour, int minute, {required String title, required String body});
+
+  /// A one-off reminder at [at] (local time). Past times are skipped.
+  Future<void> scheduleOnce(int id, DateTime at, {required String title, required String body});
   Future<void> cancel(int id);
 }
 
@@ -54,6 +57,25 @@ class LocalReminderScheduler implements ReminderScheduler {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
       matchDateTimeComponents: DateTimeComponents.time,
+    );
+  }
+
+  @override
+  Future<void> scheduleOnce(int id, DateTime at, {required String title, required String body}) async {
+    if (!at.isAfter(DateTime.now())) return;
+    await _init();
+    await _plugin.zonedSchedule(
+      id,
+      title,
+      body,
+      tz.TZDateTime.from(at, tz.UTC),
+      const NotificationDetails(
+        android: AndroidNotificationDetails('dura_due', 'Due dates',
+            channelDescription: 'Payments coming up, like your round contribution'),
+        iOS: DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
     );
   }
 

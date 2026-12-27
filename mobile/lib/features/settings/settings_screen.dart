@@ -1,3 +1,5 @@
+import '../addons/addons.dart';
+import '../rounds/rounds.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -48,6 +50,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 28),
             const SectionHeader('Preferences'),
             const PreferencesCard(),
+            const SizedBox(height: 28),
+            const SectionHeader('Add-ons'),
+            const _AddonsCard(),
             const SizedBox(height: 28),
             const SectionHeader('Your data'),
             Opacity(
@@ -260,5 +265,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.read(settingsProvider.notifier).reload();
     ref.read(dataVersionProvider.notifier).state++;
     _toast('Backup restored');
+  }
+}
+
+/// Optional features, off until switched on. Turning one off hides it; its data stays.
+class _AddonsCard extends ConsumerWidget {
+  const _AddonsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final addons = ref.watch(addonsProvider);
+    final n = ref.read(addonsProvider.notifier);
+    return GroupCard(children: [
+      GroupRow(
+        key: const Key('addon_investments'),
+        icon: Iconsax.chart_success_copy,
+        color: DT.amber,
+        title: 'Shares (ZSE and VFEX)',
+        subtitle: 'Value your shares daily at the closing prices',
+        onTap: () => n.setInvestments(!addons.investments),
+        trailing: Switch(value: addons.investments, activeTrackColor: DT.lime, onChanged: n.setInvestments),
+      ),
+      GroupRow(
+        key: const Key('addon_rounds'),
+        icon: Iconsax.people_copy,
+        color: DT.purple,
+        title: 'Rounds',
+        subtitle: 'Group savings where each member takes a turn to receive',
+        onTap: () async {
+          final on = !addons.rounds;
+          await n.setRounds(on);
+          final actions = ref.read(roundActionsProvider);
+          await (on ? actions.syncReminders() : actions.cancelReminders());
+        },
+        trailing: Switch(
+          value: addons.rounds,
+          activeTrackColor: DT.lime,
+          onChanged: (on) async {
+            await n.setRounds(on);
+            final actions = ref.read(roundActionsProvider);
+            await (on ? actions.syncReminders() : actions.cancelReminders());
+          },
+        ),
+      ),
+    ]);
   }
 }
