@@ -2,6 +2,7 @@ services:
   db:
     image: postgres:15-alpine
     container_name: finance_db
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-financeuser}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-financepass}
@@ -19,6 +20,7 @@ services:
   api:
     build: .
     container_name: finance_api
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
