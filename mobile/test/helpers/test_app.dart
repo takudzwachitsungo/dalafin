@@ -1,3 +1,4 @@
+import 'package:dalafin/features/portfolio/prices.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,9 @@ class TestHarness {
   /// The server's fee table never changes in tests unless set.
   final FakeTariffsApi tariffs = FakeTariffsApi();
 
+  /// Share prices the server would give; empty board by default.
+  final FakePricesApi prices = FakePricesApi();
+
   /// Records reminders instead of scheduling notifications.
   final FakeReminders reminders = FakeReminders();
 
@@ -66,6 +70,7 @@ class TestHarness {
         photoPickerProvider.overrideWithValue(photos),
         ratesApiProvider.overrideWithValue(rates),
         tariffsApiProvider.overrideWithValue(tariffs),
+        pricesApiProvider.overrideWithValue(prices),
         bundledFeeRulesProvider.overrideWithValue(testFeeRules),
         reminderSchedulerProvider.overrideWithValue(reminders),
         biometricsProvider.overrideWithValue(biometrics),
@@ -184,6 +189,22 @@ class FakeBiometrics implements Biometrics {
 /// The bundled fee table, read from disk (tests run from the package root).
 final FeeRules testFeeRules =
     FeeRules.fromJson(jsonDecode(File('assets/fees/tariffs.json').readAsStringSync()) as Map<String, dynamic>);
+
+class FakePricesApi implements PricesApi {
+  Map<String, dynamic> board = {'fetched_at': null, 'boards': <String, dynamic>{}, 'prices': <dynamic>[]};
+  List<(DateTime, int)> historyRows = const [];
+  int calls = 0;
+
+  @override
+  Future<Map<String, dynamic>> latest(String accessToken) async {
+    calls++;
+    return board;
+  }
+
+  @override
+  Future<List<(DateTime, int)>> history(String accessToken, String exchange, String symbol, {int days = 365}) async =>
+      historyRows;
+}
 
 class FakeTariffsApi implements TariffsApi {
   int calls = 0;
