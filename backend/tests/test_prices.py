@@ -122,6 +122,29 @@ class ServiceAndApiTest(unittest.TestCase):
         self.assertFalse(service.refresh_if_stale(db, NOW + timedelta(hours=1), boom))
         self.assertEqual(self.fetches, 1, "don't hammer a site that is down")
 
+    def test_long_symbols_fit(self):
+        # VFEX lists ARIANA-RESOURCES-PLC (20 characters); Postgres enforces the length, SQLite doesn't.
+        self.assertGreaterEqual(SharePrice.__table__.c.symbol.type.length, 40)
+
+    def test_storage_error_is_recorded_as_failure(self):
+        db = self.Session()
+        real_commit = db.commit
+        calls = {"n": 0}
+
+        def flaky():
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("value too long")
+            real_commit()
+
+        db.commit = flaky
+        self.assertFalse(service.refresh_if_stale(db, NOW, self.fake_fetch))
+        db.commit = real_commit
+        last = db.query(PriceFetch).one()
+        self.assertFalse(last.ok)
+        self.assertIn("value too long", last.error)
+        self.assertEqual(db.query(SharePrice).count(), 0)
+
     def test_latest_and_history_endpoints(self):
         self.assertEqual(self.client.get("/api/v1/prices/latest").status_code, 401)
         h = self.token()

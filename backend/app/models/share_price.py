@@ -8,7 +8,7 @@ class SharePrice(Base):
     __tablename__ = "share_prices"
 
     exchange = Column(String(8), primary_key=True)
-    symbol = Column(String(16), primary_key=True)
+    symbol = Column(String(40), primary_key=True)
     board_date = Column(Date, primary_key=True)
     name = Column(String(200), nullable=False)
     close_cents = Column(Integer, nullable=False)

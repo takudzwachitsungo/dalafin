@@ -36,16 +36,22 @@ def refresh_if_stale(db: Session, now: datetime, fetch=http_fetch) -> bool:
         db.commit()
         return False
     today = now.date()
-    for r in rows:
-        board = dates.get(r["exchange"], today)
-        existing = db.get(SharePrice, (r["exchange"], r["symbol"], board))
-        if existing is None:
-            db.add(SharePrice(board_date=board, **r))
-        else:
-            for k in ("name", "close_cents", "change_cents", "change_bp"):
-                setattr(existing, k, r[k])
-    db.add(PriceFetch(at=now, ok=True, rows=len(rows)))
-    db.commit()
+    try:
+        for r in rows:
+            board = dates.get(r["exchange"], today)
+            existing = db.get(SharePrice, (r["exchange"], r["symbol"], board))
+            if existing is None:
+                db.add(SharePrice(board_date=board, **r))
+            else:
+                for k in ("name", "close_cents", "change_cents", "change_bp"):
+                    setattr(existing, k, r[k])
+        db.add(PriceFetch(at=now, ok=True, rows=len(rows)))
+        db.commit()
+    except Exception as e:  # a value the table can't hold: keep the last good board
+        db.rollback()
+        db.add(PriceFetch(at=now, ok=False, rows=0, error=f"saving: {e}"[:500]))
+        db.commit()
+        return False
     return True
 
 
