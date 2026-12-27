@@ -42,10 +42,10 @@ void main() {
     await tester.tap(find.byKey(const Key('from_eco')));
     await tester.tap(find.byKey(const Key('to_cash')));
     await fill(tester, 'mm_amount', '20');
-    expect(find.text('0.45'), findsOneWidget, reason: 'fee prefilled from EcoCash tariff');
+    expect(find.text('0.66'), findsOneWidget, reason: 'EcoCash send 1.3% + IMTT 2%');
     await tester.tap(find.byKey(const Key('mm_save')));
     await tester.pumpAndSettle();
-    expect(await balances(h), {'eco': 10000 - 2045, 'cash': 2000});
+    expect(await balances(h), {'eco': 10000 - 2066, 'cash': 2000});
   });
 
   testWidgets('transfer_fee_override', (tester) async {

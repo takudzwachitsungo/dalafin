@@ -6,6 +6,8 @@ import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
+import '../../core/fees/fee_engine.dart';
+import '../../core/fees/fee_rules_provider.dart';
 import '../../domain/models.dart';
 
 /// Form for logging income or moving money between wallets.
@@ -72,7 +74,10 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
     if (!_isTransfer || _feeEdited) return;
     final from = accounts.where((a) => a.account.id == _fromId).firstOrNull;
     final amount = parseToCents(_amount.text.trim()) ?? 0;
-    final fee = TariffCalculator.calculate(amount, from?.account.tariff ?? TariffType.none).feeCents;
+    final provider = providerFor(from?.account.tariff ?? TariffType.none);
+    final fee = quoteFee(ref.read(feeRulesProvider), amount, provider, transferKindFor(provider),
+            from?.account.currency ?? 'USD')
+        .chargeCents;
     _fee.text = amount == 0 ? '' : _toInput(fee);
   }
 

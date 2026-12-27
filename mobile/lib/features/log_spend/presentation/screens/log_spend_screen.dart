@@ -8,6 +8,8 @@ import '../../../../domain/recurring.dart';
 import '../../../recurring/recurring.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/utils/tariff_calculator.dart';
+import '../../../../core/fees/fee_engine.dart';
+import '../../../../core/fees/fee_rules_provider.dart';
 import '../../../../domain/models.dart';
 import '../../../../domain/wishlist_rules.dart';
 
@@ -50,6 +52,12 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
 
   /// Repeat this spend automatically (new expenses only).
   Repeat? _repeat;
+
+  /// How it's paid, once the person picks one; else the wallet's last or default.
+  String? _kind;
+
+  /// A fee the person typed in (fee and tax together), overriding the rules.
+  int? _feeOverride;
 
   @override
   void initState() {
@@ -107,7 +115,12 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     final income = ref.watch(settingsProvider).monthlyIncomeCents;
 
     final amountCents = _amountCents;
-    final tariff = TariffCalculator.calculate(amountCents, account?.account.tariff ?? TariffType.none);
+    final provider = providerFor(account?.account.tariff ?? TariffType.none);
+    final kind = _kindFor(account, provider);
+    final currency = account?.account.currency ?? 'USD';
+    final quote = quoteFee(ref.watch(feeRulesProvider), amountCents, provider, kind, currency);
+    final charge = _chargeFor(account, kind, quote);
+    final tariff = TariffResult(charge, amountCents + charge);
     final hourlyRateCents = income / 160.0;
     final hoursWorked = hourlyRateCents > 0 ? amountCents / hourlyRateCents : 0.0;
     final futureValue5YrCents = (amountCents * 1.4025).round(); // 7% p.a. for 5 years
@@ -143,7 +156,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(DT.gutter, 24, DT.gutter, 16),
               children: [
-                _amountDisplay(isUsd, tariff),
+                _amountDisplay(isUsd, tariff, quote, provider, currency),
                 if (amountCents > 0 && income > 0 && isUsd) ...[
                   const SizedBox(height: 14),
                   Center(
@@ -174,6 +187,21 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                     },
                   ),
                 ),
+                if (kindsFor(provider).length > 1) ...[
+                  const SizedBox(height: 16),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final k in kindsFor(provider))
+                      SelectPill(
+                        key: Key('kind_$k'),
+                        label: kindLabel(k),
+                        selected: k == kind,
+                        onTap: () => setState(() {
+                          _kind = k;
+                          _feeOverride = null;
+                        }),
+                      ),
+                  ]),
+                ],
                 const SizedBox(height: 22),
                 const SectionHeader('Category'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
@@ -227,7 +255,62 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
     );
   }
 
-  Widget _amountDisplay(bool isUsd, TariffResult tariff) => Column(children: [
+  /// The kind in use: picked now, else (editing) the spend's own, else the
+  /// wallet's last-used, else the provider's default.
+  String _kindFor(AccountWithBalance? account, String provider) {
+    final kinds = kindsFor(provider);
+    final editing = widget.editing;
+    for (final k in [
+      _kind,
+      if (editing != null && editing.accountId == account?.account.id) editing.kind,
+      if (account != null) ref.read(sharedPrefsProvider).getString('kind_${account.account.id}'),
+    ]) {
+      if (k != null && kinds.contains(k)) return k;
+    }
+    return kinds.first;
+  }
+
+  /// Fee + tax to store. An edit that keeps amount, wallet and kind keeps the
+  /// spend's own fee (rules may have changed since); a typed fee wins.
+  int _chargeFor(AccountWithBalance? account, String kind, FeeQuote quote) {
+    if (_feeOverride != null) return _feeOverride!;
+    final e = widget.editing;
+    if (e != null &&
+        e.amountCents == _amountCents &&
+        e.accountId == account?.account.id &&
+        (_kind == null || _kind == e.kind)) {
+      return e.feeCents;
+    }
+    return quote.chargeCents;
+  }
+
+  String _breakdown(FeeQuote q, String provider, String currency, TariffResult charged) {
+    if (_feeOverride != null) return 'Fee set by you: ${formatMoney(_feeOverride!, currency)}';
+    if (charged.feeCents != q.chargeCents) return 'Fee kept from before: ${formatMoney(charged.feeCents, currency)}';
+    if (!q.ruleFound) return 'Fee unknown. Tap to enter it';
+    if (q.chargeCents == 0) return 'No fees';
+    final parts = <String>[
+      if (q.feeCents > 0)
+        q.percentBp > 0
+            ? '${providerLabel(provider)} ${_pctLabel(q.percentBp)}% ${formatMoney(q.feeCents, currency)}'
+            : '${providerLabel(provider)} fee ${formatMoney(q.feeCents, currency)}',
+      if (q.taxCents > 0) 'IMTT ${formatMoney(q.taxCents, currency)}',
+    ];
+    return parts.join(' + ');
+  }
+
+  static String _pctLabel(int bp) {
+    final s = (bp / 100).toStringAsFixed(2);
+    return s.replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
+  Future<void> _editFee(String currency, int current) async {
+    final cents = await showFormSheet<int>(context, _FeeSheet(currency: currency, initialCents: current));
+    if (cents != null && mounted) setState(() => _feeOverride = cents);
+  }
+
+  Widget _amountDisplay(bool isUsd, TariffResult tariff, FeeQuote quote, String provider, String currency) =>
+      Column(children: [
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
@@ -249,8 +332,26 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         if (tariff.feeCents > 0)
           DChip('+${formatCents(tariff.feeCents)} fee · ${formatCents(tariff.totalCents)} total',
               icon: Iconsax.receipt_item_copy, color: DT.amber)
-        else
+        else if (_amountCents == 0)
           Text('No fee from this wallet', style: DT.caption),
+        if (_amountCents > 0) ...[
+          const SizedBox(height: 6),
+          GestureDetector(
+            key: const Key('fee_breakdown'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _editFee(currency, tariff.feeCents),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(_breakdown(quote, provider, currency, tariff),
+                  textAlign: TextAlign.center, style: DT.caption.copyWith(decoration: TextDecoration.underline)),
+            ),
+          ),
+        ],
+        if (quote.overLimit && quote.limitCents != null) ...[
+          const SizedBox(height: 6),
+          DChip("Over ${providerLabel(provider)}'s ${formatMoney(quote.limitCents!, currency)} limit",
+              key: const Key('over_limit'), icon: Iconsax.warning_2_copy, color: DT.danger),
+        ],
       ]);
 
   Widget _beforeYouBuyCard(double hoursWorked, int futureValue5YrCents) => DCard(
@@ -420,6 +521,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         isImpulse: editing.isImpulse,
         note: note,
         emergencyReason: editing.emergencyReason,
+        kind: _kindFor(account, providerFor(account.account.tariff)),
       ));
     } else {
       await actions.add(Txn(
@@ -433,8 +535,12 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         isImpulse: emergencyReason != null,
         note: note,
         emergencyReason: emergencyReason,
+        kind: _kindFor(account, providerFor(account.account.tariff)),
       ));
     }
+    await ref
+        .read(sharedPrefsProvider)
+        .setString('kind_${account.account.id}', _kindFor(account, providerFor(account.account.tariff)));
     final repeat = _repeat;
     if (editing == null && repeat != null) {
       await ref.read(recurringRepositoryProvider).create(_draftRule(repeat, _amountCents, account.account.id));
@@ -463,6 +569,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
       _selectedCategory = expenseCategories.first;
       _showBeforeYouBuy = false;
       _repeat = null;
+      _kind = null;
+      _feeOverride = null;
       _saving = false;
     });
   }
@@ -553,6 +661,57 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
             ),
           ),
         ]),
+      ],
+    );
+  }
+}
+
+
+/// Type the fee yourself (fee and tax together).
+class _FeeSheet extends StatefulWidget {
+  const _FeeSheet({required this.currency, required this.initialCents});
+  final String currency;
+  final int initialCents;
+
+  @override
+  State<_FeeSheet> createState() => _FeeSheetState();
+}
+
+class _FeeSheetState extends State<_FeeSheet> {
+  late final _c = TextEditingController(
+      text: '${widget.initialCents ~/ 100}.${(widget.initialCents % 100).toString().padLeft(2, '0')}');
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cents = parseToCents(_c.text.trim());
+    return FormSheet(
+      title: 'Fee for this spend',
+      icon: Iconsax.receipt_item_copy,
+      submitKey: const Key('fee_save'),
+      submitLabel: 'Use this fee',
+      // Read the box when tapped, not when last drawn.
+      onSubmit: cents == null
+          ? null
+          : () {
+              final now = parseToCents(_c.text.trim());
+              if (now != null) Navigator.pop(context, now);
+            },
+      children: [
+        Text('If the fee on your receipt or SMS is different, type it here. It includes any tax.',
+            style: DT.caption.copyWith(height: 1.4)),
+        DTextField(
+          key: const Key('fee_field'),
+          controller: _c,
+          label: 'Fee (${widget.currency == 'ZWG' ? 'ZiG' : widget.currency})',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+        ),
       ],
     );
   }

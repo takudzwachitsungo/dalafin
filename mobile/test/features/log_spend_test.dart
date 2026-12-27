@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/core/ui/kit.dart';
 import 'package:dalafin/core/utils/tariff_calculator.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
@@ -45,10 +46,10 @@ void main() {
     final h = await setup(tester);
     await h.pumpScreen(tester, const LogSpendScreen());
     await typeAmount(tester, '10');
-    expect(find.textContaining(r'$10.25'), findsOneWidget, reason: 'fee banner total');
+    expect(find.textContaining(r'$10.40'), findsOneWidget, reason: 'fee banner total: 2% + IMTT 2%');
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
-    expect(await balance(h), 8975);
+    expect(await balance(h), 8960);
     expect(find.textContaining('Logged'), findsOneWidget);
     expect(find.text('10'), findsNothing, reason: 'form reset on the tab');
   });
@@ -103,7 +104,7 @@ void main() {
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
     expect(find.text('Emergency pause'), findsNothing);
-    expect(await balance(h), 10000 - 6000 - 185);
+    expect(await balance(h), 10000 - 6000 - 240);
   });
 
   testWidgets('edit_mode_updates_existing', (tester) async {
@@ -121,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     final back = await TransactionRepository(h.db).byId('t1');
     expect(back!.amountCents, 100);
-    expect(back.feeCents, 5);
+    expect(back.feeCents, 2, reason: r'amount changed: recomputed, $1 is under the IMTT threshold');
     expect(back.occurredAt, DateTime(2026, 11, 10, 9), reason: 'edit keeps the original time');
   });
 
@@ -134,7 +135,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Emergency pause'), findsNothing, reason: 'the icebox already made them wait');
     expect((await WishlistRepository(h.db).list()).single.status, 'purchased');
-    expect(await balance(h), 10000 - 6000 - 185);
+    expect(await balance(h), 10000 - 6000 - 240);
   });
 
   testWidgets('zig_wallet_shows_zig_and_skips_pause', (tester) async {
@@ -174,5 +175,111 @@ void main() {
     await h.pumpScreen(tester, const LogSpendScreen());
     expect(find.text('My ETF'), findsNothing);
     expect(find.text('cash'), findsOneWidget);
+  });
+
+  String breakdown(WidgetTester tester) =>
+      tester.widget<Text>(find.descendant(of: find.byKey(const Key('fee_breakdown')), matching: find.byType(Text)).first).data!;
+
+  Future<Txn> onlyTxn(TestHarness h) async =>
+      (await TransactionRepository(h.db).inRange(DateTime(2026, 1, 1), DateTime(2027, 1, 1))).single;
+
+  testWidgets('ecocash_merchant_default_and_breakdown', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const LogSpendScreen());
+    await typeAmount(tester, '10');
+    final pill = tester.widget<SelectPill>(find.byKey(const Key('kind_merchant')));
+    expect(pill.selected, isTrue);
+    expect(breakdown(tester), r'EcoCash 2% $0.20 + IMTT $0.20');
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    final t = await onlyTxn(h);
+    expect(t.feeCents, 40);
+    expect(t.kind, 'merchant');
+  });
+
+  testWidgets('switching_to_send_recomputes', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const LogSpendScreen());
+    await typeAmount(tester, '10');
+    await tester.tap(find.byKey(const Key('kind_send')));
+    await tester.pump();
+    expect(breakdown(tester), r'EcoCash 1.3% $0.13 + IMTT $0.20');
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    expect((await onlyTxn(h)).feeCents, 33);
+    expect((await onlyTxn(h)).kind, 'send');
+  });
+
+  testWidgets('kind_remembered_per_wallet', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const LogSpendScreen());
+    await typeAmount(tester, '3');
+    await tester.tap(find.byKey(const Key('kind_send')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    expect(h.prefs.getString('kind_eco'), 'send');
+    await h.pumpScreen(tester, const LogSpendScreen());
+    expect(tester.widget<SelectPill>(find.byKey(const Key('kind_send'))).selected, isTrue);
+  });
+
+  testWidgets('over_limit_warns_but_saves', (tester) async {
+    final h = await setup(tester);
+    await AccountRepository(h.db).create(testAccount('big', opening: 100000, tariff: TariffType.ecocashUsd));
+    await h.pumpScreen(tester, const LogSpendScreen());
+    await tester.tap(find.text('big'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('kind_send')));
+    await tester.pump();
+    await typeAmount(tester, '600');
+    expect(find.byKey(const Key('over_limit')), findsOneWidget);
+    expect(find.text(r"Over EcoCash's $500.00 limit"), findsOneWidget);
+    expect(tester.widget<ElevatedButton>(find.byKey(const Key('save_expense'))).onPressed, isNotNull);
+  });
+
+  testWidgets('manual_fee_override', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const LogSpendScreen());
+    await typeAmount(tester, '10');
+    await tester.tap(find.byKey(const Key('fee_breakdown')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('fee_field')), '0.50');
+    await tester.tap(find.byKey(const Key('fee_save')));
+    await tester.pumpAndSettle();
+    expect(breakdown(tester), r'Fee set by you: $0.50');
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    expect((await onlyTxn(h)).feeCents, 50);
+  });
+
+  testWidgets('edit_keeps_frozen_fee', (tester) async {
+    final h = await setup(tester);
+    final txn = Txn(id: 't1', type: TxnType.expense, accountId: 'eco', amountCents: 1000, feeCents: 99,
+        category: 'Food & Dining', kind: 'merchant', occurredAt: DateTime(2026, 11, 10, 9));
+    await TransactionRepository(h.db).add(txn);
+    await h.pumpScreen(tester, LogSpendScreen(editing: txn));
+    await tester.enterText(find.byType(TextField).last, 'Lunch');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    final back = await TransactionRepository(h.db).byId('t1');
+    expect(back!.feeCents, 99, reason: 'fee frozen when amount, wallet and kind are unchanged');
+    expect(back.note, 'Lunch');
+  });
+
+  testWidgets('zig_wallet_uses_zwg_rule', (tester) async {
+    final h = await setup(tester);
+    await AccountRepository(h.db).create(Account(
+        id: 'zig', name: 'EcoCash ZiG', accountType: 'mobile_money', currency: 'ZWG', tariff: TariffType.ecocashZig,
+        openingBalanceCents: 100000, createdAt: DateTime(2026, 1, 3)));
+    await h.pumpScreen(tester, const LogSpendScreen());
+    await tester.tap(find.text('EcoCash ZiG'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('kind_send')));
+    await tester.pump();
+    await typeAmount(tester, '100');
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    expect((await onlyTxn(h)).feeCents, 450, reason: 'ZiG send 2.5% + IMTT 2%');
   });
 }

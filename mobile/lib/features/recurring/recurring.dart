@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/providers.dart';
-import '../../core/utils/tariff_calculator.dart';
+import '../../core/fees/fee_engine.dart';
+import '../../core/fees/fee_rules_provider.dart';
 import '../../data/recurring_repository.dart';
 import '../../domain/models.dart';
 import '../../domain/recurring.dart';
@@ -44,7 +45,9 @@ class RecurringRunner {
         final wallet = accounts.where((a) => a.account.id == rule.accountId).firstOrNull?.account;
         // A deleted or investment wallet can't pay: skip the days rather than pile them up.
         if (wallet != null && wallet.accountType != 'investment') {
-          final fee = TariffCalculator.calculate(rule.amountCents, wallet.tariff).feeCents;
+          final provider = providerFor(wallet.tariff);
+          final kind = kindsFor(provider).first;
+          final fee = quoteFee(_ref.read(feeRulesProvider), rule.amountCents, provider, kind, wallet.currency).chargeCents;
           final ids = <String>[];
           for (final d in days) {
             final id = const Uuid().v4();
@@ -57,6 +60,7 @@ class RecurringRunner {
               feeCents: fee,
               category: rule.category,
               note: rule.note,
+              kind: kind,
               occurredAt: d == today ? now : DateTime(d.year, d.month, d.day, 8),
             ));
           }

@@ -6,6 +6,8 @@ import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
+import '../../core/fees/fee_engine.dart';
+import '../../core/fees/fee_rules_provider.dart';
 import '../../domain/budget_engine.dart';
 import '../../domain/models.dart';
 import '../log_spend/presentation/screens/log_spend_screen.dart' show expenseCategories;
@@ -131,7 +133,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             type: TxnType.expense,
             accountId: firstWallet.id,
             amountCents: spent,
-            feeCents: TariffCalculator.calculate(spent, firstWallet.tariff).feeCents,
+            feeCents: quoteFee(ref.read(feeRulesProvider), spent, providerFor(firstWallet.tariff),
+                    kindsFor(providerFor(firstWallet.tariff)).first, firstWallet.currency)
+                .chargeCents,
+            kind: kindsFor(providerFor(firstWallet.tariff)).first,
             category: _spendCategory,
             occurredAt: now,
           ));

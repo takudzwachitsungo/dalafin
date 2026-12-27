@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dalafin/core/utils/tariff_calculator.dart';
+import 'package:dalafin/core/utils/tariff_calculator.dart' show TariffType;
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/recurring_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
@@ -85,7 +85,8 @@ void main() {
     expect(txns.map((t) => DateTime(t.occurredAt.year, t.occurredAt.month, t.occurredAt.day)).toSet(),
         {DateTime(2026, 11, 8), DateTime(2026, 11, 9), DateTime(2026, 11, 10)});
     expect(txns.every((t) => t.category == 'Transport' && t.note == 'Kombi' && t.amountCents == 200), isTrue);
-    expect(txns.first.feeCents, TariffCalculator.calculate(200, TariffType.ecocashUsd).feeCents);
+    expect(txns.first.feeCents, 4, reason: r'EcoCash merchant 2% of $2, under the IMTT threshold');
+    expect(txns.first.kind, 'merchant');
     expect((await RecurringRepository(h.db).list()).single.lastRunDay, DateTime(2026, 11, 10));
     expect(find.textContaining('Logged Kombi'), findsOneWidget);
     expect(find.textContaining('×3'), findsOneWidget);
