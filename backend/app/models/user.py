@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Numeric, DateTime
+from sqlalchemy import Integer, Column, String, Numeric, DateTime
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 import uuid
@@ -11,6 +11,9 @@ class User(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email = Column(String, unique=True, nullable=False, index=True)
     hashed_password = Column(String, nullable=False)
+
+    # Bumped when the password changes or is reset: every older token stops working.
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
     name = Column(String, nullable=False)
     
     # Financial settings

@@ -1,0 +1,262 @@
+{
+ "version": 2026122702,
+ "as_of": "2026-12-27",
+ "source": "EcoCash regulated tariffs, ecocash.co.zw/tarriff-calculator (read 27 Dec 2026). Bank IMTT: 2% above $5 (not from EcoCash).",
+ "rules": [
+  {
+   "provider": "ecocash",
+   "kind": "send",
+   "currency": "USD",
+   "fee": {
+    "bands": [
+     [
+      500,
+      0
+     ],
+     [
+      50000,
+      130
+     ]
+    ]
+   },
+   "tax": {
+    "bands": [
+     [
+      500,
+      0
+     ],
+     [
+      100000,
+      200
+     ]
+    ]
+   },
+   "limit_cents": 50000
+  },
+  {
+   "provider": "ecocash",
+   "kind": "merchant",
+   "currency": "USD",
+   "fee": {
+    "bands": [
+     [
+      500,
+      0
+     ],
+     [
+      20000,
+      200
+     ],
+     [
+      100000,
+      210
+     ]
+    ]
+   },
+   "tax": {
+    "bands": [
+     [
+      500,
+      0
+     ],
+     [
+      100000,
+      200
+     ]
+    ]
+   },
+   "limit_cents": 100000
+  },
+  {
+   "provider": "ecocash",
+   "kind": "bill",
+   "currency": "USD",
+   "fee": {
+    "bands": [
+     [
+      500,
+      0
+     ],
+     [
+      20000,
+      200
+     ],
+     [
+      100000,
+      210
+     ]
+    ]
+   },
+   "tax": {
+    "bands": [
+     [
+      500,
+      0
+     ],
+     [
+      100000,
+      200
+     ]
+    ]
+   },
+   "limit_cents": 100000
+  },
+  {
+   "provider": "ecocash",
+   "kind": "cash_out",
+   "currency": "USD",
+   "fee": {
+    "percent_bp": 170
+   },
+   "limit_cents": 50000
+  },
+  {
+   "provider": "ecocash",
+   "kind": "to_bank",
+   "currency": "USD",
+   "fee": {
+    "percent_bp": 150,
+    "max_cents": 2000
+   },
+   "limit_cents": 100000
+  },
+  {
+   "provider": "ecocash",
+   "kind": "send",
+   "currency": "ZWG",
+   "fee": {
+    "bands": [
+     [
+      12795,
+      0
+     ],
+     [
+      100000,
+      130
+     ],
+     [
+      800000,
+      140
+     ]
+    ]
+   },
+   "tax": {
+    "bands": [
+     [
+      12795,
+      0
+     ],
+     [
+      800000,
+      150
+     ]
+    ]
+   },
+   "limit_cents": 800000
+  },
+  {
+   "provider": "ecocash",
+   "kind": "merchant",
+   "currency": "ZWG",
+   "fee": {
+    "bands": [
+     [
+      12795,
+      0
+     ],
+     [
+      100000,
+      200
+     ],
+     [
+      800000,
+      250
+     ]
+    ]
+   },
+   "tax": {
+    "bands": [
+     [
+      12795,
+      0
+     ],
+     [
+      800000,
+      150
+     ]
+    ]
+   },
+   "limit_cents": 800000
+  },
+  {
+   "provider": "ecocash",
+   "kind": "bill",
+   "currency": "ZWG",
+   "fee": {
+    "bands": [
+     [
+      12795,
+      0
+     ],
+     [
+      100000,
+      200
+     ],
+     [
+      800000,
+      250
+     ]
+    ]
+   },
+   "tax": {
+    "bands": [
+     [
+      12795,
+      0
+     ],
+     [
+      800000,
+      150
+     ]
+    ]
+   },
+   "limit_cents": 800000
+  },
+  {
+   "provider": "ecocash",
+   "kind": "to_bank",
+   "currency": "ZWG",
+   "fee": {
+    "percent_bp": 150,
+    "max_cents": 51200
+   },
+   "limit_cents": 1500000
+  },
+  {
+   "provider": "bank",
+   "kind": "transfer",
+   "currency": "*",
+   "fee": {},
+   "tax": {
+    "imtt_bp": 200,
+    "exempt_below_cents": 500
+   }
+  },
+  {
+   "provider": "bank",
+   "kind": "swipe",
+   "currency": "*",
+   "fee": {},
+   "tax": {
+    "imtt_bp": 200,
+    "exempt_below_cents": 500
+   }
+  },
+  {
+   "provider": "cash",
+   "kind": "cash",
+   "currency": "*",
+   "fee": {}
+  }
+ ]
+}

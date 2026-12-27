@@ -21,10 +21,15 @@ from app.models.streak import UserStreak
 from app.models.wishlist import WishlistItem
 from app.models.rollover import BudgetRollover
 from app.models.celebration import Celebration
+from app.models.account_data import PasswordResetCode, UserSnapshot
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
+
+# Use the same database as the app (DATABASE_URL), not the address in alembic.ini.
+if os.environ.get("DATABASE_URL"):
+    config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"].replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

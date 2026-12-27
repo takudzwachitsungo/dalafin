@@ -1,0 +1,211 @@
+[
+ {
+  "amount_cents": 1000,
+  "provider": "ecocash",
+  "kind": "send",
+  "currency": "USD",
+  "fee_cents": 13,
+  "tax_cents": 20,
+  "total_cents": 1033,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 499,
+  "provider": "ecocash",
+  "kind": "send",
+  "currency": "USD",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 499,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 500,
+  "provider": "ecocash",
+  "kind": "send",
+  "currency": "USD",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 500,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 501,
+  "provider": "ecocash",
+  "kind": "send",
+  "currency": "USD",
+  "fee_cents": 7,
+  "tax_cents": 10,
+  "total_cents": 518,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 2000,
+  "provider": "ecocash",
+  "kind": "cash_out",
+  "currency": "USD",
+  "fee_cents": 34,
+  "tax_cents": 0,
+  "total_cents": 2034,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 1000,
+  "provider": "ecocash",
+  "kind": "merchant",
+  "currency": "USD",
+  "fee_cents": 20,
+  "tax_cents": 20,
+  "total_cents": 1040,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 30000,
+  "provider": "ecocash",
+  "kind": "merchant",
+  "currency": "USD",
+  "fee_cents": 630,
+  "tax_cents": 600,
+  "total_cents": 31230,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 500,
+  "provider": "ecocash",
+  "kind": "bill",
+  "currency": "USD",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 500,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 60000,
+  "provider": "ecocash",
+  "kind": "send",
+  "currency": "USD",
+  "fee_cents": 780,
+  "tax_cents": 1200,
+  "total_cents": 61980,
+  "over_limit": true,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 200000,
+  "provider": "ecocash",
+  "kind": "to_bank",
+  "currency": "USD",
+  "fee_cents": 2000,
+  "tax_cents": 0,
+  "total_cents": 202000,
+  "over_limit": true,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 10000,
+  "provider": "ecocash",
+  "kind": "send",
+  "currency": "ZWG",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 10000,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 50000,
+  "provider": "ecocash",
+  "kind": "send",
+  "currency": "ZWG",
+  "fee_cents": 650,
+  "tax_cents": 750,
+  "total_cents": 51400,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 200000,
+  "provider": "ecocash",
+  "kind": "merchant",
+  "currency": "ZWG",
+  "fee_cents": 5000,
+  "tax_cents": 3000,
+  "total_cents": 208000,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 10000,
+  "provider": "ecocash",
+  "kind": "cash_out",
+  "currency": "ZWG",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 10000,
+  "over_limit": false,
+  "rule_found": false
+ },
+ {
+  "amount_cents": 10000,
+  "provider": "bank",
+  "kind": "transfer",
+  "currency": "USD",
+  "fee_cents": 0,
+  "tax_cents": 200,
+  "total_cents": 10200,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 300,
+  "provider": "bank",
+  "kind": "swipe",
+  "currency": "USD",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 300,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 1000,
+  "provider": "cash",
+  "kind": "cash",
+  "currency": "USD",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 1000,
+  "over_limit": false,
+  "rule_found": true
+ },
+ {
+  "amount_cents": 1000,
+  "provider": "onemoney",
+  "kind": "send",
+  "currency": "USD",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 1000,
+  "over_limit": false,
+  "rule_found": false
+ },
+ {
+  "amount_cents": 0,
+  "provider": "ecocash",
+  "kind": "send",
+  "currency": "USD",
+  "fee_cents": 0,
+  "tax_cents": 0,
+  "total_cents": 0,
+  "over_limit": false,
+  "rule_found": true
+ }
+]

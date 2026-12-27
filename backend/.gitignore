@@ -48,3 +48,6 @@ htmlcov/
 
 # Alembic
 alembic/versions/*.pyc
+
+# Production secrets (never commit)
+.env.*
