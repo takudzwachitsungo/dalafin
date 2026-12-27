@@ -82,7 +82,7 @@ class TestHarness {
     final prefs = await SharedPreferences.getInstance();
     final db = await openTestDb();
     final raw = await db.db;
-    for (final t in ['recurring', 'transactions', 'day_closes', 'wishlist_items', 'category_limits', 'reflections', 'accounts']) {
+    for (final t in ['share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events', 'recurring', 'transactions', 'day_closes', 'wishlist_items', 'category_limits', 'reflections', 'accounts']) {
       await raw.delete(t);
     }
     final h = TestHarness(db, prefs, now ?? DateTime(2026, 11, 10, 12))..signedIn = signedIn;

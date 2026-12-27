@@ -91,6 +91,9 @@ class Txn {
   /// How it was paid (fee engine kind: merchant, send, swipe, …); null for old spends.
   final String? kind;
 
+  /// Round contributions move money to the group, they aren't daily spending.
+  bool get countsAsSpending => type == TxnType.expense && kind != 'round';
+
   const Txn({
     required this.id,
     required this.type,

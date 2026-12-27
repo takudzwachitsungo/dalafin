@@ -9,7 +9,7 @@ class AppDatabase {
       : _factory = factory,
         _path = path;
 
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   final DatabaseFactory _factory;
   final String _path;
@@ -33,6 +33,7 @@ class AppDatabase {
             await _upgradeTo3(db);
             await _upgradeTo4(db);
             await _upgradeTo5(db);
+            await _upgradeTo6(db);
           },
           onUpgrade: _onUpgrade,
         ),
@@ -49,6 +50,7 @@ class AppDatabase {
     if (oldVersion < 3) await _upgradeTo3(db);
     if (oldVersion < 4) await _upgradeTo4(db);
     if (oldVersion < 5) await _upgradeTo5(db);
+    if (oldVersion < 6) await _upgradeTo6(db);
     // Future versions: add additive migrations here, guarded by oldVersion.
   }
 
@@ -76,6 +78,37 @@ class AppDatabase {
     final cols = (await db.rawQuery('PRAGMA table_info(transactions)')).map((c) => c['name']).toList();
     if (cols.isEmpty || cols.contains('kind')) return; // no table yet, or already there
     await db.execute('ALTER TABLE transactions ADD COLUMN kind TEXT');
+  }
+
+  /// v6: optional add-ons: ZSE/VFEX shares and rounds.
+  static Future<void> _upgradeTo6(Database db) async {
+    final batch = db.batch()
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS share_lots (
+          id TEXT PRIMARY KEY, exchange TEXT NOT NULL, symbol TEXT NOT NULL, date TEXT NOT NULL,
+          shares INTEGER NOT NULL, price_cents INTEGER NOT NULL, fees_cents INTEGER NOT NULL DEFAULT 0)''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS share_sales (
+          id TEXT PRIMARY KEY, exchange TEXT NOT NULL, symbol TEXT NOT NULL, date TEXT NOT NULL,
+          shares INTEGER NOT NULL, price_cents INTEGER NOT NULL, fees_cents INTEGER NOT NULL DEFAULT 0)''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS dividends (
+          id TEXT PRIMARY KEY, exchange TEXT NOT NULL, symbol TEXT NOT NULL, date TEXT NOT NULL,
+          amount_cents INTEGER NOT NULL)''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS typed_prices (
+          exchange TEXT NOT NULL, symbol TEXT NOT NULL, date TEXT NOT NULL, price_cents INTEGER NOT NULL,
+          PRIMARY KEY (exchange, symbol))''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS rounds (
+          id TEXT PRIMARY KEY, name TEXT NOT NULL, members_json TEXT NOT NULL, my_index INTEGER NOT NULL,
+          contribution_cents INTEGER NOT NULL, currency TEXT NOT NULL, frequency TEXT NOT NULL,
+          start_date TEXT NOT NULL, keep_going INTEGER NOT NULL DEFAULT 0)''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS round_events (
+          id TEXT PRIMARY KEY, round_id TEXT NOT NULL, period_index INTEGER NOT NULL, type TEXT NOT NULL,
+          member_index INTEGER NOT NULL, amount_cents INTEGER NOT NULL, date TEXT NOT NULL, txn_id TEXT)''');
+    await batch.commit(noResult: true);
   }
 
   static Future<void> _createV2(Database db) async {

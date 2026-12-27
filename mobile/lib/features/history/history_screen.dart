@@ -64,7 +64,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
     final sections = <Widget>[];
     for (final group in days.values) {
-      final spent = group.where((t) => t.type == TxnType.expense).fold<int>(0, (s, t) => s + t.totalCents);
+      final spent = group.where((t) => t.countsAsSpending).fold<int>(0, (s, t) => s + t.totalCents);
       sections.add(Padding(
         padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
         child: Row(children: [

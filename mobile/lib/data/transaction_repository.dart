@@ -9,8 +9,8 @@ class TransactionRepository {
   final AppDatabase _app;
   final Rates _rates;
 
-  /// Spending rows grouped by currency, as USD cents. Investment wallets never
-  /// count as spending; currencies without a rate are left out.
+  /// Spending rows grouped by currency, as USD cents. Investment wallets and
+  /// round contributions never count as spending; currencies without a rate are left out.
   int _usdTotal(List<Map<String, Object?>> rows) {
     var total = 0;
     for (final r in rows) {
@@ -20,7 +20,8 @@ class TransactionRepository {
   }
 
   static const _spendFilter =
-      "WHERE t.type = 'expense' AND a.account_type != 'investment' AND t.occurred_at >= ? AND t.occurred_at < ?";
+      "WHERE t.type = 'expense' AND COALESCE(t.kind, '') != 'round' AND a.account_type != 'investment' "
+      "AND t.occurred_at >= ? AND t.occurred_at < ?";
 
   Future<void> add(Txn txn) async {
     final db = await _app.db;

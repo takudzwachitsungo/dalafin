@@ -8,6 +8,9 @@ String currencyForExchange(String exchange) => exchange == 'VFEX' ? 'USD' : 'ZWG
 
 String holdingKey(String exchange, String symbol) => '$exchange:$symbol';
 
+String _day(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
 class ShareLot {
   const ShareLot({
     required this.id,
@@ -25,6 +28,21 @@ class ShareLot {
   final int shares;
   final int priceCents;
   final int feesCents;
+
+  Map<String, Object?> toMap() => {
+        'id': id, 'exchange': exchange, 'symbol': symbol, 'date': _day(date),
+        'shares': shares, 'price_cents': priceCents, 'fees_cents': feesCents,
+      };
+
+  factory ShareLot.fromMap(Map<String, Object?> m) => ShareLot(
+        id: m['id'] as String,
+        exchange: m['exchange'] as String,
+        symbol: m['symbol'] as String,
+        date: DateTime.parse(m['date'] as String),
+        shares: m['shares'] as int,
+        priceCents: m['price_cents'] as int,
+        feesCents: m['fees_cents'] as int? ?? 0,
+      );
 }
 
 class ShareSale {
@@ -44,6 +62,21 @@ class ShareSale {
   final int shares;
   final int priceCents;
   final int feesCents;
+
+  Map<String, Object?> toMap() => {
+        'id': id, 'exchange': exchange, 'symbol': symbol, 'date': _day(date),
+        'shares': shares, 'price_cents': priceCents, 'fees_cents': feesCents,
+      };
+
+  factory ShareSale.fromMap(Map<String, Object?> m) => ShareSale(
+        id: m['id'] as String,
+        exchange: m['exchange'] as String,
+        symbol: m['symbol'] as String,
+        date: DateTime.parse(m['date'] as String),
+        shares: m['shares'] as int,
+        priceCents: m['price_cents'] as int,
+        feesCents: m['fees_cents'] as int? ?? 0,
+      );
 }
 
 class Dividend {
@@ -59,6 +92,18 @@ class Dividend {
   final String symbol;
   final DateTime date;
   final int amountCents;
+
+  Map<String, Object?> toMap() => {
+        'id': id, 'exchange': exchange, 'symbol': symbol, 'date': _day(date), 'amount_cents': amountCents,
+      };
+
+  factory Dividend.fromMap(Map<String, Object?> m) => Dividend(
+        id: m['id'] as String,
+        exchange: m['exchange'] as String,
+        symbol: m['symbol'] as String,
+        date: DateTime.parse(m['date'] as String),
+        amountCents: m['amount_cents'] as int,
+      );
 }
 
 /// A price you typed yourself, e.g. from your broker's statement.
@@ -68,6 +113,16 @@ class TypedPrice {
   final String symbol;
   final DateTime date;
   final int priceCents;
+
+  Map<String, Object?> toMap() =>
+      {'exchange': exchange, 'symbol': symbol, 'date': _day(date), 'price_cents': priceCents};
+
+  factory TypedPrice.fromMap(Map<String, Object?> m) => TypedPrice(
+        exchange: m['exchange'] as String,
+        symbol: m['symbol'] as String,
+        date: DateTime.parse(m['date'] as String),
+        priceCents: m['price_cents'] as int,
+      );
 }
 
 class SharePriceQuote {

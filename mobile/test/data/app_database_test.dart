@@ -108,4 +108,23 @@ void main() {
     await app.close();
     await dir.delete(recursive: true);
   });
+
+  test('upgrades_v5_to_v6_adds_addon_tables', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v5.db');
+    final v5 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+            version: 5,
+            onCreate: (db, _) => db.execute('CREATE TABLE transactions (id TEXT PRIMARY KEY, kind TEXT)')));
+    await v5.insert('transactions', {'id': 't', 'kind': 'send'});
+    await v5.close();
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final names = (await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r['name']).toSet();
+    expect(names, containsAll(['share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events']));
+    expect((await db.query('transactions')).single['kind'], 'send');
+    await app.close();
+    await dir.delete(recursive: true);
+  });
 }

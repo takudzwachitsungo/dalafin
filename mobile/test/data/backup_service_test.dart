@@ -10,6 +10,10 @@ import 'package:dalafin/data/settings_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/data/wishlist_repository.dart';
 import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/data/portfolio_repository.dart';
+import 'package:dalafin/data/rounds_repository.dart';
+import 'package:dalafin/domain/portfolio.dart';
+import 'package:dalafin/domain/rounds.dart';
 import '../helpers/test_db.dart';
 
 const tables = ['accounts', 'transactions', 'wishlist_items', 'day_closes', 'category_limits', 'reflections'];
@@ -129,6 +133,34 @@ void main() {
         .firstWhere((t) => t.id == 'e');
     expect(t.feeCents, 45);
     expect(t.kind, isNull);
+  });
+
+  test('round_trip_includes_shares_and_rounds', () async {
+    await PortfolioRepository(app).addLot(ShareLot(
+        id: 'l1', exchange: 'VFEX', symbol: 'CMC', date: DateTime(2026, 12, 1), shares: 10, priceCents: 2400, feesCents: 50));
+    await RoundsRepository(app).save(Round(
+        id: 'r1', name: 'Family', members: const ['A', 'Me'], myIndex: 1, contributionCents: 10000,
+        currency: 'USD', frequency: RoundFrequency.monthly, startDate: DateTime(2027, 1, 5)));
+    final json = await backup.exportJson();
+    final db = await app.db;
+    await db.delete('share_lots');
+    await db.delete('rounds');
+    await backup.restoreJson(json);
+    expect((await PortfolioRepository(app).lots()).single.feesCents, 50);
+    expect((await RoundsRepository(app).list()).single.members, ['A', 'Me']);
+  });
+
+  test('restores_backup_without_addon_tables', () async {
+    await PortfolioRepository(app).addLot(ShareLot(
+        id: 'keep', exchange: 'ZSE', symbol: 'DLTA', date: DateTime(2026, 12, 1), shares: 1, priceCents: 1));
+    final good = jsonDecode(await backup.exportJson()) as Map<String, dynamic>;
+    final tablesMap = {...(good['tables'] as Map<String, dynamic>)};
+    for (final t in BackupService.optionalTables) {
+      tablesMap.remove(t);
+    }
+    await backup.restoreJson(jsonEncode({...good, 'tables': tablesMap}));
+    expect(await counts(), isNotEmpty);
+    expect((await PortfolioRepository(app).lots()).single.id, 'keep', reason: 'an older backup leaves shares alone');
   });
 
   test('csv_escapes_commas_and_quotes', () async {

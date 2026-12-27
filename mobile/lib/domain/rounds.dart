@@ -126,3 +126,52 @@ RoundPeriod? nextPeriod(Round r, DateTime today) => _firstFrom(r, today, (_) => 
 RoundPeriod? myPayout(Round r, DateTime today) => _firstFrom(r, today, (p) => p.recipientIndex == r.myIndex);
 
 int payoutCents(Round r) => r.contributionCents * r.members.length;
+
+enum RoundEventType { paid, received, memberPaid }
+
+/// Something that happened in a round: you paid in, you received the pot,
+/// or you ticked off another member's payment.
+class RoundEvent {
+  const RoundEvent({
+    required this.id,
+    required this.roundId,
+    required this.periodIndex,
+    required this.type,
+    required this.memberIndex,
+    required this.amountCents,
+    required this.date,
+    this.txnId,
+  });
+  final String id;
+  final String roundId;
+  final int periodIndex;
+  final RoundEventType type;
+  final int memberIndex;
+  final int amountCents;
+  final DateTime date;
+
+  /// The wallet transaction this event logged, if any (so it can be undone).
+  final String? txnId;
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'round_id': roundId,
+        'period_index': periodIndex,
+        'type': type.name,
+        'member_index': memberIndex,
+        'amount_cents': amountCents,
+        'date': _day(date),
+        'txn_id': txnId,
+      };
+
+  factory RoundEvent.fromMap(Map<String, Object?> m) => RoundEvent(
+        id: m['id'] as String,
+        roundId: m['round_id'] as String,
+        periodIndex: m['period_index'] as int,
+        type: RoundEventType.values.byName(m['type'] as String),
+        memberIndex: m['member_index'] as int,
+        amountCents: m['amount_cents'] as int,
+        date: DateTime.parse(m['date'] as String),
+        txnId: m['txn_id'] as String?,
+      );
+}

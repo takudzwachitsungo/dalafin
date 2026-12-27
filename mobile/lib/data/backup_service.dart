@@ -1,6 +1,8 @@
 import 'dart:convert';
 import '../core/storage/app_database.dart';
 import '../domain/models.dart';
+import '../domain/portfolio.dart';
+import '../domain/rounds.dart';
 import 'day_close_service.dart';
 import 'settings_repository.dart';
 
@@ -26,6 +28,10 @@ class BackupService {
   /// Insert order respects foreign keys; delete in reverse.
   static const tables = ['accounts', 'transactions', 'wishlist_items', 'day_closes', 'category_limits', 'reflections'];
 
+  /// Add-on data. Always exported; a backup made before these existed leaves
+  /// the phone's own add-on data as it is.
+  static const optionalTables = ['share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events'];
+
   Future<String> exportJson() async {
     final db = await _app.db;
     return jsonEncode({
@@ -33,7 +39,7 @@ class BackupService {
       'version': version,
       'exported_at': DateTime.now().toIso8601String(),
       'settings': _settings.load().toMap(),
-      'tables': {for (final t in tables) t: await db.query(t)},
+      'tables': {for (final t in [...tables, ...optionalTables]) t: await db.query(t)},
     });
   }
 
@@ -49,6 +55,14 @@ class BackupService {
         }
         for (final table in tables) {
           for (final row in data[table]!) {
+            await t.insert(table, row);
+          }
+        }
+        for (final table in optionalTables) {
+          final rows = data[table];
+          if (rows == null) continue;
+          await t.delete(table);
+          for (final row in rows) {
             await t.insert(table, row);
           }
         }
@@ -75,6 +89,12 @@ class BackupService {
       r['monthly_limit_cents'] as int;
     },
     'reflections': Reflection.fromMap,
+    'share_lots': ShareLot.fromMap,
+    'share_sales': ShareSale.fromMap,
+    'dividends': Dividend.fromMap,
+    'typed_prices': TypedPrice.fromMap,
+    'rounds': Round.fromMap,
+    'round_events': RoundEvent.fromMap,
   };
 
   (BudgetSettings, Map<String, List<Map<String, Object?>>>) _validate(String json) {
@@ -102,6 +122,21 @@ class BackupService {
       final rows = rawTables[t];
       if (rows is! List || rows.any((r) => r is! Map<String, dynamic>)) {
         throw BackupFormatException('This backup is incomplete (missing $t).');
+      }
+      data[t] = rows.cast<Map<String, dynamic>>();
+      for (final row in data[t]!) {
+        try {
+          _rowParsers[t]!(row);
+        } catch (_) {
+          throw BackupFormatException('This backup has a damaged $t entry.');
+        }
+      }
+    }
+    for (final t in optionalTables) {
+      final rows = rawTables[t];
+      if (rows == null) continue;
+      if (rows is! List || rows.any((r) => r is! Map<String, dynamic>)) {
+        throw BackupFormatException('This backup has a damaged $t entry.');
       }
       data[t] = rows.cast<Map<String, dynamic>>();
       for (final row in data[t]!) {
