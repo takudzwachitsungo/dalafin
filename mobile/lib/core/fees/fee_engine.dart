@@ -75,6 +75,21 @@ Map<String, dynamic>? _find(FeeRules rules, String provider, String kind, String
   return exact ?? wild;
 }
 
+/// The rate of the first band whose upper bound covers [amount]; above the
+/// last band, the last rate. Bands are [[upper_cents, bp], ...].
+int _bandBp(int amount, Object? bands, int fallback) {
+  if (bands is! List || bands.isEmpty) return fallback;
+  int? last;
+  for (final b in bands) {
+    if (b is! List || b.length != 2) continue;
+    last = _int(b[1]);
+    if (amount <= _int(b[0])) return last;
+  }
+  return last ?? fallback;
+}
+
+int _feeBp(int amount, Map<String, dynamic> fee) => _bandBp(amount, fee['bands'], _int(fee['percent_bp']));
+
 int _fee(int amount, Map<String, dynamic> fee) {
   final tiers = fee['tiers'];
   if (tiers is List) {
@@ -82,14 +97,14 @@ int _fee(int amount, Map<String, dynamic> fee) {
       if (t is List && t.length == 2 && amount <= _int(t[0])) return _int(t[1]);
     }
   }
-  var value = _pct(amount, _int(fee['percent_bp'])) + _int(fee['flat_cents']);
+  var value = _pct(amount, _feeBp(amount, fee)) + _int(fee['flat_cents']);
   if (fee['min_cents'] is int && value < (fee['min_cents'] as int)) value = fee['min_cents'] as int;
   if (fee['max_cents'] is int && value > (fee['max_cents'] as int)) value = fee['max_cents'] as int;
   return value;
 }
 
 int _tax(int amount, Map<String, dynamic> tax) {
-  final bp = _int(tax['imtt_bp']);
+  final bp = _bandBp(amount, tax['bands'], _int(tax['imtt_bp']));
   if (bp == 0 || amount < _int(tax['exempt_below_cents'])) return 0;
   final value = _pct(amount, bp);
   final cap = tax['cap_cents'];
@@ -114,7 +129,7 @@ FeeQuote quoteFee(FeeRules rules, int amountCents, String provider, String kind,
     totalCents: amountCents + fee + tax,
     overLimit: limit != null && amountCents > limit,
     ruleFound: true,
-    percentBp: _int(feeSpec['percent_bp']),
+    percentBp: _feeBp(amountCents, feeSpec),
     limitCents: limit,
   );
 }
@@ -128,7 +143,7 @@ String providerFor(TariffType t) => switch (t) {
 
 /// Ways to pay from a provider; the first is the default.
 List<String> kindsFor(String provider) => switch (provider) {
-      'ecocash' => const ['merchant', 'send', 'bill', 'cash_out'],
+      'ecocash' => const ['merchant', 'send', 'bill', 'cash_out', 'to_bank'],
       'bank' => const ['swipe', 'transfer'],
       _ => const ['cash'],
     };
@@ -138,6 +153,7 @@ String kindLabel(String kind) => switch (kind) {
       'send' => 'Send money',
       'bill' => 'Pay bill',
       'cash_out' => 'Cash out',
+      'to_bank' => 'To bank',
       'swipe' => 'Card swipe',
       'transfer' => 'Bank transfer',
       'cash' => 'Cash',

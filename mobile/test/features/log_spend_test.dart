@@ -122,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     final back = await TransactionRepository(h.db).byId('t1');
     expect(back!.amountCents, 100);
-    expect(back.feeCents, 2, reason: r'amount changed: recomputed, $1 is under the IMTT threshold');
+    expect(back.feeCents, 0, reason: r'amount changed: recomputed; EcoCash charges nothing up to $5');
     expect(back.occurredAt, DateTime(2026, 11, 10, 9), reason: 'edit keeps the original time');
   });
 
@@ -277,9 +277,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('kind_send')));
     await tester.pump();
-    await typeAmount(tester, '100');
+    await typeAmount(tester, '500');
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
-    expect((await onlyTxn(h)).feeCents, 450, reason: 'ZiG send 2.5% + IMTT 2%');
+    expect((await onlyTxn(h)).feeCents, 1400, reason: 'ZiG 500 send: 1.3% (6.50) + IMTT 1.5% (7.50)');
   });
 }

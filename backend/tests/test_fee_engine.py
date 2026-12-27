@@ -45,6 +45,18 @@ class FeeEngineTest(unittest.TestCase):
         cap = table({"provider": "p", "kind": "k", "currency": "*", "fee": {}, "tax": {"imtt_bp": 200, "cap_cents": 100}})
         self.assertEqual(quote(10000, "p", "k", "USD", cap)["tax_cents"], 100)
 
+    def test_percent_bands_and_cap(self):
+        banded = table({"provider": "p", "kind": "k", "currency": "*",
+                        "fee": {"bands": [[500, 0], [20000, 200], [100000, 210]], "max_cents": 1500},
+                        "tax": {"bands": [[500, 0], [100000, 200]]}})
+        q = lambda a: quote(a, "p", "k", "USD", banded)
+        self.assertEqual((q(500)["fee_cents"], q(500)["tax_cents"]), (0, 0))
+        self.assertEqual((q(501)["fee_cents"], q(501)["tax_cents"]), (10, 10))
+        self.assertEqual(q(20000)["fee_cents"], 400)
+        self.assertEqual(q(20001)["fee_cents"], 420)
+        self.assertEqual(q(100000)["fee_cents"], 1500, "capped")
+        self.assertEqual(q(150000)["tax_cents"], 3000, "above the last band, the last rate applies")
+
     def test_exact_currency_beats_wildcard(self):
         t = table({"provider": "bank", "kind": "transfer", "currency": "*", "fee": {}, "tax": {"imtt_bp": 0}},
                   {"provider": "bank", "kind": "transfer", "currency": "ZWG", "fee": {}, "tax": {"imtt_bp": 300}})
@@ -57,9 +69,9 @@ class FeeEngineTest(unittest.TestCase):
         client = TestClient(app)
         r = client.get("/api/v1/tariffs")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["version"], 2026122701)
-        self.assertEqual(r.headers["etag"], '"2026122701"')
-        r2 = client.get("/api/v1/tariffs", headers={"If-None-Match": '"2026122701"'})
+        self.assertEqual(r.json()["version"], 2026122702)
+        self.assertEqual(r.headers["etag"], '"2026122702"')
+        r2 = client.get("/api/v1/tariffs", headers={"If-None-Match": '"2026122702"'})
         self.assertEqual(r2.status_code, 304)
 
     def test_phone_copies_match(self):
@@ -73,7 +85,7 @@ class FeeEngineTest(unittest.TestCase):
                 self.assertEqual(a.read().replace(b"\r\n", b"\n"), b.read().replace(b"\r\n", b"\n"), name)
 
     def test_loaded_table_has_version(self):
-        self.assertEqual(load_rules()["version"], 2026122701)
+        self.assertEqual(load_rules()["version"], 2026122702)
 
 
 if __name__ == "__main__":

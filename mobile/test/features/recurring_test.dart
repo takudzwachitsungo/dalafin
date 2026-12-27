@@ -85,7 +85,7 @@ void main() {
     expect(txns.map((t) => DateTime(t.occurredAt.year, t.occurredAt.month, t.occurredAt.day)).toSet(),
         {DateTime(2026, 11, 8), DateTime(2026, 11, 9), DateTime(2026, 11, 10)});
     expect(txns.every((t) => t.category == 'Transport' && t.note == 'Kombi' && t.amountCents == 200), isTrue);
-    expect(txns.first.feeCents, 4, reason: r'EcoCash merchant 2% of $2, under the IMTT threshold');
+    expect(txns.first.feeCents, 0, reason: r'EcoCash charges nothing on $5 or less');
     expect(txns.first.kind, 'merchant');
     expect((await RecurringRepository(h.db).list()).single.lastRunDay, DateTime(2026, 11, 10));
     expect(find.textContaining('Logged Kombi'), findsOneWidget);

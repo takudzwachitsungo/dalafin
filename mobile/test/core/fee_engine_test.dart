@@ -12,7 +12,7 @@ void main() {
   test('golden_cases_match_server', () {
     final cases = (jsonDecode(File('test/fixtures/fee_cases.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
     expect(cases.length, greaterThanOrEqualTo(12));
-    expect(rules.version, 2026122701);
+    expect(rules.version, 2026122702);
     for (final c in cases) {
       final q = quoteFee(rules, c['amount_cents'] as int, c['provider'] as String, c['kind'] as String, c['currency'] as String);
       expect(
@@ -39,6 +39,24 @@ void main() {
     expect(quoteFee(cap, 10000, 'p', 'k', 'USD').taxCents, 100);
   });
 
+  test('percent_bands_and_cap', () {
+    final banded = table([
+      {
+        'provider': 'p', 'kind': 'k', 'currency': '*',
+        'fee': {'bands': [[500, 0], [20000, 200], [100000, 210]], 'max_cents': 1500},
+        'tax': {'bands': [[500, 0], [100000, 200]]},
+      }
+    ]);
+    FeeQuote q(int a) => quoteFee(banded, a, 'p', 'k', 'USD');
+    expect((q(500).feeCents, q(500).taxCents), (0, 0));
+    expect((q(501).feeCents, q(501).taxCents), (10, 10));
+    expect(q(20000).feeCents, 400);
+    expect(q(20001).feeCents, 420);
+    expect(q(20001).percentBp, 210, reason: 'the breakdown shows the band used');
+    expect(q(100000).feeCents, 1500, reason: 'capped');
+    expect(q(150000).taxCents, 3000, reason: 'above the last band, the last rate applies');
+  });
+
   test('rule_limit_is_exposed', () {
     expect(quoteFee(rules, 60000, 'ecocash', 'send', 'USD').limitCents, 50000);
   });
@@ -48,10 +66,11 @@ void main() {
     expect(providerFor(TariffType.ecocashUsd), 'ecocash');
     expect(providerFor(TariffType.ecocashZig), 'ecocash');
     expect(providerFor(TariffType.none), 'cash');
-    expect(kindsFor('ecocash'), ['merchant', 'send', 'bill', 'cash_out']);
+    expect(kindsFor('ecocash'), ['merchant', 'send', 'bill', 'cash_out', 'to_bank']);
     expect(kindsFor('bank'), ['swipe', 'transfer']);
     expect(kindsFor('nope'), ['cash']);
     expect(kindLabel('cash_out'), 'Cash out');
+    expect(kindLabel('to_bank'), 'To bank');
   });
 
   test('bad_json_throws', () {

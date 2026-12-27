@@ -41,7 +41,7 @@ void main() {
     api.offline = true;
     final n = make();
     expect(await n.refreshIfStale(), isFalse);
-    expect(n.state.version, 2026122701);
+    expect(n.state.version, 2026122702);
   });
 
   test('takes_newer_server_table', () async {
@@ -59,7 +59,7 @@ void main() {
     expect(await n.refreshIfStale(force: true), isFalse);
     api.body = newer(2026010101);
     expect(await n.refreshIfStale(force: true), isFalse);
-    expect(n.state.version, 2026122701);
+    expect(n.state.version, 2026122702);
     expect(prefs.getString('fee_rules_json'), isNull);
   });
 
@@ -87,6 +87,6 @@ void main() {
   test('older_cached_copy_loses_to_newer_bundle', () async {
     SharedPreferences.setMockInitialValues({'fee_rules_json': jsonEncode(newer(2025010101))});
     prefs = await SharedPreferences.getInstance();
-    expect(make().state.version, 2026122701);
+    expect(make().state.version, 2026122702);
   });
 }

@@ -136,6 +136,8 @@ void main() {
     expect(find.text('tk@example.com'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const Key('sign_out')), 200,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byKey(const Key('sign_out')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign_out')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('dialog_confirm')));

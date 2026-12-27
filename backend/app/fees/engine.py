@@ -33,12 +33,24 @@ def _find(rules: dict, provider: str, kind: str, currency: str):
     return exact or wild
 
 
+def _band_bp(amount: int, bands: list, default: int) -> int:
+    """The rate of the first band whose upper bound covers the amount; above
+    the last band, the last rate. Bands are [[upper_cents, bp], ...]."""
+    if not bands:
+        return default
+    for bound, bp in bands:
+        if amount <= bound:
+            return bp
+    return bands[-1][1]
+
+
 def _fee(amount: int, fee: dict) -> int:
     tiers = fee.get("tiers") or []
     for bound, cents in tiers:
         if amount <= bound:
             return cents
-    value = _pct(amount, fee.get("percent_bp", 0)) + fee.get("flat_cents", 0)
+    bp = _band_bp(amount, fee.get("bands") or [], fee.get("percent_bp", 0))
+    value = _pct(amount, bp) + fee.get("flat_cents", 0)
     if "min_cents" in fee:
         value = max(value, fee["min_cents"])
     if "max_cents" in fee:
@@ -47,7 +59,7 @@ def _fee(amount: int, fee: dict) -> int:
 
 
 def _tax(amount: int, tax: dict) -> int:
-    bp = tax.get("imtt_bp")
+    bp = _band_bp(amount, tax.get("bands") or [], tax.get("imtt_bp") or 0)
     if not bp or amount < tax.get("exempt_below_cents", 0):
         return 0
     value = _pct(amount, bp)
