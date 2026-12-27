@@ -165,7 +165,7 @@ class PreferencesCard extends ConsumerWidget {
         title: 'Fingerprint lock',
         subtitle: canLock == false
             ? 'Not available on this phone'
-            : (lockOn ? 'Asks for your fingerprint when Dura opens' : 'Off'),
+            : (lockOn ? 'Asks for your fingerprint when Dalafin opens' : 'Off'),
         onTap: canLock == true ? toggleLock : null,
         trailing: Switch(
           value: lockOn,

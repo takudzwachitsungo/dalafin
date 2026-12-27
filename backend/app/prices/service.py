@@ -13,7 +13,7 @@ MIN_GAP = timedelta(hours=6)
 
 
 def http_fetch() -> str:
-    r = httpx.get(SOURCE_URL, headers={"User-Agent": "DuraPriceReader/1.0"}, timeout=20, follow_redirects=True)
+    r = httpx.get(SOURCE_URL, headers={"User-Agent": "DalafinPriceReader/1.0"}, timeout=20, follow_redirects=True)
     r.raise_for_status()
     return r.text
 

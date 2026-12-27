@@ -15,12 +15,12 @@ void main() {
     expect(find.byKey(const Key('onboarding')), findsNothing);
   });
 
-  testWidgets('app_is_called_dura', (tester) async {
+  testWidgets('app_is_called_dalafin', (tester) async {
     final h = await TestHarness.create(tester, signedIn: false);
     await h.pumpApp(tester);
-    expect(find.text('Dura'), findsOneWidget, reason: 'the Welcome wordmark');
-    expect(find.textContaining('Dalafin'), findsNothing);
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).title, 'Dura');
+    expect(find.text('Dalafin'), findsOneWidget, reason: 'the Welcome wordmark');
+    expect(find.textContaining('Dura'), findsNothing);
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).title, 'Dalafin');
   });
 
   testWidgets('sign_in_then_onboarding', (tester) async {

@@ -33,7 +33,7 @@ class RoundsScreen extends ConsumerWidget {
           if (rounds.isEmpty)
             EmptyState(
               icon: Iconsax.people_copy,
-              message: 'Add a round you\'re part of. Dura reminds you before each payment and shows when it\'s your turn.',
+              message: 'Add a round you\'re part of. Dalafin reminds you before each payment and shows when it\'s your turn.',
               actionKey: const Key('empty_add_round'),
               actionLabel: 'Add a round',
               onAction: add,

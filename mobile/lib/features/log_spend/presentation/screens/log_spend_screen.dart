@@ -489,7 +489,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Repeat this spend', style: DT.label.copyWith(fontSize: 16)),
           const SizedBox(height: 4),
-          Text('Dura logs it for you when it comes round.', style: DT.caption),
+          Text('Dalafin logs it for you when it comes round.', style: DT.caption),
           const SizedBox(height: 14),
           GroupCard(children: [
             option('repeat_none', "Doesn't repeat", null),

@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from app.api.v1.endpoints import auth, health, sync, tariffs, prices
 
-# Only what the Dura app uses. The older web-era endpoints (transactions, goals,
+# Only what the Dalafin app uses. The older web-era endpoints (transactions, goals,
 # uploads, reports, ...) stay in the codebase but are not served.
 api_router = APIRouter()
 

@@ -53,7 +53,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> {
             if (holdings.isEmpty)
               EmptyState(
                 icon: Iconsax.chart_success_copy,
-                message: 'Add the shares you hold. Dura values them each day at the ZSE and VFEX closing prices.',
+                message: 'Add the shares you hold. Dalafin values them each day at the ZSE and VFEX closing prices.',
                 actionKey: const Key('empty_add_buy'),
                 actionLabel: 'Add shares',
                 onAction: buy,
@@ -68,7 +68,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> {
             const SizedBox(height: 18),
             Text(
               'Prices are each exchange\'s closing board, read daily from EFE Securities\' public price sheet. '
-              'Dura shows what your shares are worth; it doesn\'t give advice on buying or selling.',
+              'Dalafin shows what your shares are worth; it doesn\'t give advice on buying or selling.',
               style: DT.caption,
             ),
           ]),

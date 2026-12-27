@@ -4,7 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers.dart';
 
-/// The Dura server, unless the user enters another one. For a local server,
+/// The Dalafin server, unless the user enters another one. For a local server,
 /// build with `--dart-define=DALAFIN_API=http://192.168.1.20:8000`.
 const defaultServerUrl = String.fromEnvironment('DALAFIN_API', defaultValue: 'https://dura-api-bdf591.azurewebsites.net');
 

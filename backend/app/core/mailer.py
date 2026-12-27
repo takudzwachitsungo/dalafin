@@ -20,11 +20,11 @@ def send_reset_code(email: str, code: str) -> None:
             log.error("Password reset requested but SMTP_HOST is not set; no email sent")
         return
     msg = EmailMessage()
-    msg["Subject"] = "Your Dura reset code"
+    msg["Subject"] = "Your Dalafin reset code"
     msg["From"] = settings.SMTP_FROM or settings.SMTP_USER or "no-reply@dalafin.app"
     msg["To"] = email
     msg.set_content(
-        f"Your Dura password reset code is {code}.\n\n"
+        f"Your Dalafin password reset code is {code}.\n\n"
         f"It expires in {settings.RESET_CODE_MINUTES} minutes. If you didn't ask for this, ignore this email."
     )
     try:

@@ -356,7 +356,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
       children: [
-        _title('When should Dura remind you?', 'One nudge a day to log what you spent. Change it any time in Profile.'),
+        _title('When should Dalafin remind you?', 'One nudge a day to log what you spent. Change it any time in Profile.'),
         option('08:00', 'Morning', Iconsax.sun_1_copy),
         option('13:00', 'Lunchtime', Iconsax.coffee_copy),
         option('19:30', 'Evening', Iconsax.moon_copy),

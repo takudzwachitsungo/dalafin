@@ -48,7 +48,7 @@ class RecurringScreen extends ConsumerWidget {
             EmptyState(
               key: const Key('rec_empty'),
               icon: Iconsax.repeat_copy,
-              message: 'Nothing repeats yet. When you log a spend, tap Repeat to have Dura log it every day, '
+              message: 'Nothing repeats yet. When you log a spend, tap Repeat to have Dalafin log it every day, '
                   'week or month.',
               actionLabel: 'Log a spend',
               actionKey: const Key('rec_log_spend'),

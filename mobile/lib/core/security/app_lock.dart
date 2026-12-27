@@ -39,7 +39,7 @@ final biometricsProvider = Provider<Biometrics>((ref) => LocalBiometrics());
 /// Whether the device can lock the app at all.
 final biometricsAvailableProvider = FutureProvider<bool>((ref) => ref.watch(biometricsProvider).available());
 
-/// The person's choice to lock Dura with their fingerprint. Prefs `app_lock`.
+/// The person's choice to lock Dalafin with their fingerprint. Prefs `app_lock`.
 class AppLockNotifier extends StateNotifier<bool> {
   AppLockNotifier(this._prefs) : super(_prefs.getBool('app_lock') ?? false);
   final SharedPreferences _prefs;
@@ -88,7 +88,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
 
   Future<void> _unlock() async {
     _asking = true;
-    final ok = await ref.read(biometricsProvider).authenticate('Unlock Dura');
+    final ok = await ref.read(biometricsProvider).authenticate('Unlock Dalafin');
     _asking = false;
     if (ok && mounted) setState(() => _locked = false);
   }
@@ -106,7 +106,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
             const Spacer(),
             IconTile(icon: Iconsax.finger_scan_copy, color: DT.limeInk, size: 72),
             const SizedBox(height: 20),
-            Text('Dura is locked', style: DT.title),
+            Text('Dalafin is locked', style: DT.title),
             const SizedBox(height: 8),
             Text('Use your fingerprint to open it.', style: DT.body.copyWith(color: DT.text2)),
             const Spacer(),

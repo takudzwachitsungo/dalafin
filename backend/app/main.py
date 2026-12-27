@@ -6,8 +6,8 @@ from app.api.v1.router import api_router
 _public_docs = settings.ENVIRONMENT != "production"
 
 app = FastAPI(
-    title="Dura API",
-    description="Accounts, backup sync, fee rules and share prices for the Dura app",
+    title="Dalafin API",
+    description="Accounts, backup sync, fee rules and share prices for the Dalafin app",
     version="1.0.0",
     docs_url="/api/docs" if _public_docs else None,
     redoc_url="/api/redoc" if _public_docs else None,
@@ -39,6 +39,6 @@ async def health_check():
 @app.get("/")
 async def root():
     return {
-        "message": "Dura API",
+        "message": "Dalafin API",
         "health": "/health"
     }
