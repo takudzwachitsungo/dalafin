@@ -1,4 +1,4 @@
-"""The privacy policy page Google Play links to: GET /privacy (public)."""
+"""Public pages Google Play links to: GET /privacy and GET /delete-account."""
 from html import escape
 
 from fastapi import APIRouter
@@ -43,14 +43,39 @@ Uninstalling the app deletes the data on your phone.</p>
 """
 
 
+def _page(title: str, body: str) -> HTMLResponse:
+    return HTMLResponse(f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+                        f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+                        f'<title>{title}</title><style>{_STYLE}</style></head><body>{body}</body></html>')
+
+
+def _contact_email() -> str:
+    return escape(settings.PRIVACY_CONTACT_EMAIL, quote=True) if settings.PRIVACY_CONTACT_EMAIL else ""
+
+
 @router.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
 def privacy() -> HTMLResponse:
-    contact = ""
-    if settings.PRIVACY_CONTACT_EMAIL:
-        e = escape(settings.PRIVACY_CONTACT_EMAIL, quote=True)
-        contact = f'<h2>Contact</h2>\n<p><a href="mailto:{e}">{e}</a></p>\n'
-    page = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>Dalafin privacy policy</title><style>{_STYLE}</style></head>'
-            f'<body>{_BODY}{contact}</body></html>')
-    return HTMLResponse(page)
+    e = _contact_email()
+    contact = f'<h2>Contact</h2>\n<p><a href="mailto:{e}">{e}</a></p>\n' if e else ""
+    return _page("Dalafin privacy policy", _BODY + contact)
+
+
+@router.get("/delete-account", response_class=HTMLResponse, include_in_schema=False)
+def delete_account_page() -> HTMLResponse:
+    e = _contact_email()
+    by_email = ""
+    if e:
+        by_email = (f'<h2>Without the app</h2>\n<p>Email <a href="mailto:{e}?subject=Delete%20my%20Dalafin%20account">{e}</a> '
+                    f'from the email address you signed up with, asking to delete your account. '
+                    f'It is deleted within 7 days and we reply to confirm.</p>\n')
+    body = f"""
+<h1>Delete your Dalafin account</h1>
+<h2>In the app</h2>
+<p>Open Dalafin, go to <b>Profile</b>, then tap <b>Delete account</b> and enter your password.
+Your account is deleted straight away.</p>
+{by_email}
+<h2>What is deleted</h2>
+<p>Your account (name, email and password hash) and the backup of your Dalafin data stored on the server.
+Nothing is kept afterwards. Data on your phone stays until you uninstall the app.</p>
+"""
+    return _page("Delete your Dalafin account", body)

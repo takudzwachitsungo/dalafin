@@ -45,5 +45,26 @@ class PrivacyPageTest(unittest.TestCase):
         self.assertNotIn("mailto:", self.client.get("/privacy").text)
 
 
+class DeleteAccountPageTest(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(app)
+        self._contact = settings.PRIVACY_CONTACT_EMAIL
+
+    def tearDown(self):
+        settings.PRIVACY_CONTACT_EMAIL = self._contact
+
+    def test_public_page_explains_both_ways_to_delete(self):
+        settings.PRIVACY_CONTACT_EMAIL = "help@example.com"
+        r = self.client.get("/delete-account")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("text/html", r.headers["content-type"])
+        self.assertIn("<title>Delete your Dalafin account</title>", r.text)
+        self.assertIn("Profile", r.text)
+        self.assertIn("Delete account", r.text)
+        self.assertIn('href="mailto:help@example.com', r.text)
+        self.assertIn("7 days", r.text)
+        self.assertIn("backup", r.text)
+
+
 if __name__ == "__main__":
     unittest.main()
