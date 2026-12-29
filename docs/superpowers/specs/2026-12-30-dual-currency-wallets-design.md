@@ -211,3 +211,126 @@ Steps 4–6 are unchanged.
 - Whether the "USD | ZiG" toggle is a `ChoiceChips` row or a small segmented control.
 - Builder's calls, marked: the remembered currency key `cur_<wallet id>`; income rules use category
   `'Income'`.
+
+---
+
+# Part 2 — bills with plans, quick spends, categories
+
+Added on 2026-12-29, after the owner approved part 1. They asked for these:
+- Ready-made bills and subscriptions (Netflix, Spotify, packages, and so on) with prices looked up
+  online.
+- A choice of plan per service (for example Spotify Individual, Duo, Family or Student), with the
+  price filled in.
+- Kombi and other everyday spends set up once and recorded quickly, so Dalafin is a practical
+  everyday tool.
+- A birthday gifts category.
+
+## Goals
+
+- In Recurring, "Add a bill" opens a list of services. You pick one, then a plan, and the price is
+  filled in. Then you set the wallet, the currency and the day of the month. You can change the
+  amount, since prices and taxes vary.
+- Bills logged by a bill rule are **fixed**. They don't count against the daily number, because the
+  plan has already taken them off. Today that same money comes off twice.
+- Quick spends are one-tap buttons such as "Kombi $1.00" on Home and on the Spend screen. A tap
+  logs the spend now, from that button's balance, with Undo.
+- New categories: Groceries, Airtime & Data, Rent, School fees, Family support, Gifts & Birthdays.
+
+## Non-goals
+
+- Scraping providers' websites live. Prices depend on the visitor's country, the server sits in
+  South Africa and would see South African prices, and the pages change without warning. Instead
+  the catalog is a list kept by hand, with a "checked on" date. The phone fetches it from the
+  server, so prices can be updated without a new app release.
+- Repeating each school term, or once a year.
+- Paying any bill. Dalafin only records.
+
+## The bill catalog
+
+- The server file is `backend/app/bills/catalog.json`, served at `GET /api/v1/bills`. It is
+  public, uses an ETag and `Cache-Control: public, max-age=3600`, and works exactly like
+  `/api/v1/tariffs`.
+- The phone ships a copy in `mobile/assets/bills/catalog.json` and keeps whichever has the higher
+  `version`, the same way it does for fee rules.
+- Shape:
+  `{version:int, checked_on:"YYYY-MM-DD", services:[{id, name, group, category, currency, source, plans:[{id, name, price_cents|null}]}]}`.
+  A `price_cents` of `null` means "type your price". It is used where no current Zimbabwe price
+  could be confirmed.
+- Groups and contents, version 1, checked on 2026-12-29. All prices are in USD.
+  - **Streaming:**
+    - Netflix: Mobile 2.99, Basic 3.99, Standard 7.99, Premium 9.99.
+    - YouTube Premium: Individual, Family, Student, each with no price yet.
+  - **Music:**
+    - Spotify: Student 1.69, Individual 3.29, Duo 4.49, Family 5.79.
+    - Apple Music: Individual and Family, with no price yet.
+  - **TV:**
+    - DStv, using the packages from 5 Nov 2026: Starter 9, Select 20, Sports 30,
+      Movies & Series 32, Ultimate 60.
+  - **Internet:**
+    - Starlink: Residential Lite 30, Residential 50.
+    - ZOL Fibre, TelOne, Econet data bundle and NetOne data bundle: one plan each, "My plan", with
+      no price.
+  - **Apps & storage:**
+    - iCloud+: 50 GB 0.99, 200 GB 3.49, 2 TB 11.99.
+    - Google One: no price.
+    - ChatGPT: Go and Plus, with no price, since the Zimbabwe figures could not be confirmed from
+      OpenAI.
+  - **Home:**
+    - Rent: "My rent", no price, category Rent.
+    - ZESA tokens: no price, category Bills & Utilities.
+    - Water and rates: no price, category Bills & Utilities.
+- Categories:
+  - TV, streaming, music and apps use Entertainment.
+  - Internet and bundles use Airtime & Data.
+  - Home items use the categories shown above.
+- "Something else" sets up a custom bill: you type the name, the amount and the category.
+
+## Fixed bills and the plan
+
+- `recurring` gains `fixed INTEGER NOT NULL DEFAULT 0` and `plan_cents INTEGER NOT NULL DEFAULT 0`.
+- `transactions` gains `fixed INTEGER NOT NULL DEFAULT 0`.
+- Logging:
+  - The runner copies `fixed` from the rule to each transaction it logs.
+  - Spending totals (`_spendFilter`) leave out `fixed = 1`, so neither daily spending nor day closes
+    count them.
+  - Reports by category still include them, under "Bills".
+- Adding a bill rule:
+  - Its monthly equivalent in USD is added to `settings.fixedExpensesCents` and stored on the rule as
+    `plan_cents`. The monthly equivalent is: monthly ×1, weekly ×52/12, at today's rate for ZiG.
+  - A toast says "Added $5.79 a month to your fixed bills".
+  - Deleting the rule takes `plan_cents` back off, never below 0. So do pausing it and editing its
+    amount; resuming adds it back.
+  - This keeps the budget engine and the Plan sheet unchanged.
+
+## Quick spends
+
+- New table `quick_spends(id TEXT PK, label TEXT, amount_cents INT, category TEXT, account_id TEXT,
+  position INT)`, added to the backup's optional tables.
+- Home shows a row of chips under the quick actions, for example `Kombi $1.00` and `Lunch $3.00`,
+  ending with `+`.
+- The Spend screen shows the same chips above the keypad.
+- A tap logs an expense now:
+  - Fee from the balance's tariff, using its default kind.
+  - Toast "Logged Kombi $1.00 · Undo". Undo deletes the transaction.
+  - At or above the Emergency Pause threshold, it opens the Spend screen filled in instead.
+- A long press edits or deletes the chip. Editing covers the label, amount, category and balance.
+
+## Get started (updated order)
+
+1. Your money now
+2. Your income
+3. **Your bills and everyday spends**
+4. Your plan
+5. A reminder
+6. Your daily number
+
+- **The "first spend" step is removed.** Quick spends replace it, and the tour stays at six steps.
+  This is a call I made.
+- Step 3 has two parts:
+  - **Bills:** "Add a bill" opens the same service and plan picker.
+  - **Everyday spends:** suggested chips the person turns on and prices: Kombi 1.00 (Transport),
+    Lunch 3.00 (Food & Dining), Airtime 1.00 (Airtime & Data), Bread 1.00 (Groceries). These
+    amounts are my guesses and can be edited.
+- Bills added here start the next time they fall due, using the same rule as income.
+- Step 4: income is filled in from step 2. "Fixed bills" is filled in from step 3's bills, and the
+  person can add to it.
