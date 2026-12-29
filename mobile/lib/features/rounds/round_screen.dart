@@ -15,15 +15,15 @@ class RoundScreen extends ConsumerWidget {
 
   Future<Account?> _pickWallet(BuildContext context, WidgetRef ref, String title, String currency) async {
     final wallets = (await ref.read(accountsProvider.future))
-        .where((w) => w.account.isActive && w.account.accountType != 'investment')
-        .toList()
-      ..sort((a, b) => (a.account.currency == currency ? 0 : 1).compareTo(b.account.currency == currency ? 0 : 1));
+        .where((w) => w.account.isActive && w.account.accountType != 'investment' && w.account.currency == currency)
+        .toList();
     if (!context.mounted) return null;
     return showDSheet<Account>(
       context,
       ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), children: [
         Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), child: Text(title, style: DT.title.copyWith(fontSize: 18))),
-        if (wallets.isEmpty) Text('Add a wallet first.', style: DT.body),
+        if (wallets.isEmpty)
+          Text('No wallet holds ${currency == 'ZWG' ? 'ZiG' : currency} yet. Add that balance in Wallets.', style: DT.body),
         GroupCard(children: [
           for (final w in wallets)
             GroupRow(

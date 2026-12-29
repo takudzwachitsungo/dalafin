@@ -7,6 +7,9 @@ import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/data/wishlist_repository.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/features/log_spend/presentation/screens/log_spend_screen.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:dalafin/core/fees/fee_engine.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_db.dart';
 
@@ -281,5 +284,52 @@ void main() {
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
     expect((await onlyTxn(h)).feeCents, 1400, reason: 'ZiG 500 send: 1.3% (6.50) + IMTT 1.5% (7.50)');
+  });
+
+  group('two balances', () {
+    Future<(TestHarness, List<Account>)> dual(WidgetTester tester) async {
+      final h = await TestHarness.create(tester);
+      final rows = await AccountRepository(h.db).createWallet(
+          name: 'EcoCash', accountType: 'mobile_money', openingByCurrency: {'USD': 10000, 'ZWG': 100000}, now: DateTime(2026, 1, 1));
+      return (h, rows);
+    }
+
+    FeeRules rules() => FeeRules.fromJson(jsonDecode(File('assets/fees/tariffs.json').readAsStringSync()) as Map<String, dynamic>);
+
+    testWidgets('dual_wallet_shows_currency_toggle_and_logs_to_zig_balance', (tester) async {
+      final (h, rows) = await dual(tester);
+      await h.pumpScreen(tester, const LogSpendScreen());
+      expect(find.text('EcoCash'), findsOneWidget, reason: 'one pill for the wallet');
+      expect(find.byKey(const Key('bp_cur_ZWG')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('bp_cur_ZWG')));
+      await tester.pump();
+      await typeAmount(tester, '100');
+      await tester.tap(find.byKey(const Key('save_expense')));
+      await tester.pumpAndSettle();
+      final t = (await TransactionRepository(h.db).inRange(DateTime(2000), DateTime(2100))).single;
+      expect(t.accountId, rows[1].id);
+      expect(t.feeCents, quoteFee(rules(), 10000, 'ecocash', t.kind!, 'ZWG').chargeCents);
+    });
+
+    testWidgets('remembers_last_currency_per_wallet', (tester) async {
+      final (h, rows) = await dual(tester);
+      await h.pumpScreen(tester, const LogSpendScreen());
+      await tester.tap(find.byKey(const Key('bp_cur_ZWG')));
+      await tester.pump();
+      expect(h.prefs.getString('cur_${rows[0].walletId}'), 'ZWG');
+      await h.pumpScreen(tester, const LogSpendScreen());
+      await typeAmount(tester, '5');
+      await tester.tap(find.byKey(const Key('save_expense')));
+      await tester.pumpAndSettle();
+      final t = (await TransactionRepository(h.db).inRange(DateTime(2000), DateTime(2100))).single;
+      expect(t.accountId, rows[1].id, reason: 'ZiG still picked after reopening');
+    });
+
+    testWidgets('single_currency_wallet_has_no_toggle', (tester) async {
+      final h = await setup(tester);
+      await h.pumpScreen(tester, const LogSpendScreen());
+      expect(find.byKey(const Key('bp_cur_USD')), findsNothing);
+      expect(find.byKey(const Key('bp_cur_ZWG')), findsNothing);
+    });
   });
 }

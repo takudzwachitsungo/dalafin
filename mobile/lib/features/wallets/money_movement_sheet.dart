@@ -9,6 +9,8 @@ import '../../core/utils/tariff_calculator.dart';
 import '../../core/fees/fee_engine.dart';
 import '../../core/fees/fee_rules_provider.dart';
 import '../../domain/models.dart';
+import '../../domain/wallets.dart';
+import 'balance_picker.dart';
 
 /// Form for logging income or moving money between wallets.
 class MoneyMovementSheet extends ConsumerStatefulWidget {
@@ -66,8 +68,12 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
 
   void _ensureDefaults(List<AccountWithBalance> accounts) {
     if (accounts.isEmpty) return;
-    _fromId ??= accounts.first.account.id;
-    _toId ??= _isTransfer && accounts.length > 1 ? accounts[1].account.id : accounts.first.account.id;
+    final wallets = groupWallets(accounts);
+    final prefs = ref.read(sharedPrefsProvider);
+    _fromId ??= rememberedBalance(wallets.first, prefs).account.id;
+    _toId ??= _isTransfer && wallets.length > 1
+        ? rememberedBalance(wallets[1], prefs).account.id
+        : rememberedBalance(wallets.first, prefs).account.id;
   }
 
   void _refreshFee(List<AccountWithBalance> accounts) {
@@ -99,7 +105,7 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
     final error = _isTransfer && _fromId != null && _fromId == _toId
         ? 'Choose two different wallets.'
         : crossCurrency
-            ? 'Transfers need two wallets in the same currency (USD↔ZiG arrives with exchange rates in v2).'
+            ? 'Transfers stay in one currency for now.'
             : null;
     return FormSheet(
       title: _isTransfer
@@ -130,7 +136,13 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
           ValueChanged<String> onPick) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         FieldLabel(label),
-        _walletChips(prefix, accounts, selected, onPick),
+        BalancePicker(
+          keyPrefix: prefix,
+          wallets: groupWallets(accounts),
+          selectedAccountId: selected,
+          color: _isTransfer && prefix == 'from' ? DT.coral : DT.limeInk,
+          onPick: (a) => onPick(a.account.id),
+        ),
       ]);
 
   Widget _field(String key, TextEditingController c, String label, {bool money = true, ValueChanged<String>? onChanged}) =>
@@ -142,23 +154,6 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
         prefix: money ? r'$ ' : null,
         onChanged: onChanged,
         keyboardType: money ? const TextInputType.numberWithOptions(decimal: true) : null,
-      );
-
-  Widget _walletChips(String prefix, List<AccountWithBalance> accounts, String? selected, ValueChanged<String> onPick) =>
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final a in accounts)
-            SelectPill(
-              key: Key('${prefix}_${a.account.id}'),
-              label: a.account.name,
-              icon: Iconsax.wallet_2_copy,
-              selected: a.account.id == selected,
-              color: _isTransfer && prefix == 'from' ? DT.coral : DT.limeInk,
-              onTap: () => onPick(a.account.id),
-            ),
-        ],
       );
 
   Future<void> _save(int amount, int fee) async {

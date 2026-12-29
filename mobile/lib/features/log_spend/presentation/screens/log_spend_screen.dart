@@ -11,6 +11,8 @@ import '../../../../core/utils/tariff_calculator.dart';
 import '../../../../core/fees/fee_engine.dart';
 import '../../../../core/fees/fee_rules_provider.dart';
 import '../../../../domain/models.dart';
+import '../../../../domain/wallets.dart';
+import '../../../../features/wallets/balance_picker.dart';
 import '../../../../domain/wishlist_rules.dart';
 
 const List<String> expenseCategories = [
@@ -102,7 +104,8 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
 
   AccountWithBalance? _selectedAccount(List<AccountWithBalance> accounts) {
     if (accounts.isEmpty) return null;
-    return accounts.firstWhere((a) => a.account.id == _selectedAccountId, orElse: () => accounts.first);
+    final picked = accounts.where((a) => a.account.id == _selectedAccountId).firstOrNull;
+    return picked ?? rememberedBalance(groupWallets(accounts).first, ref.read(sharedPrefsProvider));
   }
 
   @override
@@ -170,22 +173,11 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                 ],
                 const SizedBox(height: 28),
                 const SectionHeader('From'),
-                SizedBox(
-                  height: 44,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: accounts.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (_, i) {
-                      final a = accounts[i];
-                      return SelectPill(
-                        label: a.account.name,
-                        icon: Iconsax.wallet_2_copy,
-                        selected: a.account.id == account?.account.id,
-                        onTap: () => setState(() => _selectedAccountId = a.account.id),
-                      );
-                    },
-                  ),
+                BalancePicker(
+                  wallets: groupWallets(accounts),
+                  selectedAccountId: account?.account.id,
+                  horizontal: true,
+                  onPick: (a) => setState(() => _selectedAccountId = a.account.id),
                 ),
                 if (kindsFor(provider).length > 1) ...[
                   const SizedBox(height: 16),

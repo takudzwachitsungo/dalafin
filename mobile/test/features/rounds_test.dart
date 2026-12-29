@@ -116,4 +116,16 @@ void main() {
     expect(at, isNot(contains(DateTime(2027, 2, 5, 9))));
     expect(h.reminders.once.any((o) => o.$3.contains('Family round')), isTrue);
   });
+
+  testWidgets('wallet_list_shows_only_the_rounds_currency', (tester) async {
+    final h = await setup(tester);
+    await AccountRepository(h.db).create(Account(
+        id: 'zig', name: 'EcoCash', accountType: 'mobile_money', currency: 'ZWG', openingBalanceCents: 0, createdAt: DateTime(2026, 1, 5)));
+    await RoundsRepository(h.db).save(family());
+    await h.pumpScreen(tester, const RoundsScreen());
+    await tap(tester, 'round_r1');
+    await tap(tester, 'round_pay');
+    expect(find.byKey(const Key('round_wallet_cash')), findsOneWidget);
+    expect(find.byKey(const Key('round_wallet_zig')), findsNothing);
+  });
 }

@@ -71,18 +71,22 @@ void main() {
     expect(tester.widget<ElevatedButton>(find.byKey(const Key('mm_save'))).onPressed, isNull);
   });
 
-  testWidgets('cross_currency_transfer_blocked', (tester) async {
+  testWidgets('transfer_between_currencies_is_refused', (tester) async {
     final h = await setup(tester);
-    await AccountRepository(h.db).create(Account(
-        id: 'zig', name: 'zig', accountType: 'mobile_money', currency: 'ZWG', openingBalanceCents: 0, createdAt: DateTime(2026, 1, 3)));
+    final rows = await AccountRepository(h.db).createWallet(
+        name: 'EcoCash', accountType: 'mobile_money', openingByCurrency: {'USD': 0, 'ZWG': 0}, now: DateTime(2026, 1, 3));
     await h.pumpScreen(tester, const WalletsScreen());
     await tester.tap(find.byKey(const Key('transfer')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('from_eco')));
-    await tester.tap(find.byKey(const Key('to_zig')));
+    await tester.tap(find.byKey(Key('from_${rows[0].walletId}')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('from_cur_USD')));
+    await tester.tap(find.byKey(Key('to_${rows[0].walletId}')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('to_cur_ZWG')));
     await fill(tester, 'mm_amount', '20');
     expect(tester.widget<ElevatedButton>(find.byKey(const Key('mm_save'))).onPressed, isNull);
-    expect(find.textContaining('same currency'), findsOneWidget);
+    expect(find.text('Transfers stay in one currency for now.'), findsOneWidget);
   });
 
   testWidgets('income_credits_wallet', (tester) async {
