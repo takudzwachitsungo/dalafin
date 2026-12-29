@@ -16,6 +16,7 @@ import 'package:dalafin/data/recurring_repository.dart';
 import 'package:dalafin/domain/recurring.dart';
 import 'package:dalafin/domain/portfolio.dart';
 import 'package:dalafin/domain/rounds.dart';
+import 'package:dalafin/domain/quick_spend.dart';
 import '../helpers/test_db.dart';
 
 const tables = ['accounts', 'transactions', 'wishlist_items', 'day_closes', 'category_limits', 'reflections'];
@@ -182,5 +183,41 @@ void main() {
     expect(lines, contains('2026-11-16 13:05,expense,eco,,Food & Dining,12.50,0.45,12.95,"Lunch, ""big"""'));
     expect(lines, contains('2026-11-17 09:00,transfer,eco,cash,,20.00,0.45,20.45,'));
     expect(lines.length, 3);
+  });
+
+  test('restores_a_v6_backup_without_new_columns', () async {
+    await RecurringRepository(app).create(RecurringRule(
+        id: 'rr', amountCents: 200, category: 'Transport', accountId: 'cash', repeat: Repeat.daily, startDay: DateTime(2026, 11, 1)));
+    final before = await AccountRepository(app).listWithBalances();
+    final good = jsonDecode(await backup.exportJson()) as Map<String, dynamic>;
+    final tablesMap = {...(good['tables'] as Map<String, dynamic>)};
+    tablesMap['accounts'] = [
+      for (final r in (tablesMap['accounts'] as List).cast<Map<String, dynamic>>()) {...r}..remove('wallet_id')
+    ];
+    tablesMap['transactions'] = [
+      for (final r in (tablesMap['transactions'] as List).cast<Map<String, dynamic>>()) {...r}..remove('fixed')
+    ];
+    tablesMap['recurring'] = [
+      for (final r in (tablesMap['recurring'] as List).cast<Map<String, dynamic>>())
+        {...r}..remove('type')..remove('fixed')..remove('plan_cents')
+    ];
+    tablesMap.remove('quick_spends');
+    await backup.restoreJson(jsonEncode({...good, 'tables': tablesMap}));
+    final after = await AccountRepository(app).listWithBalances();
+    expect([for (final a in after) a.balanceCents], [for (final a in before) a.balanceCents]);
+    expect(after.every((a) => a.account.walletId == null), isTrue);
+    final rule = (await RecurringRepository(app).list()).single;
+    expect(rule.type, RecurringType.expense);
+    expect(rule.fixed, isFalse);
+  });
+
+  test('backup_round_trips_quick_spends', () async {
+    final db = await app.db;
+    await db.insert('quick_spends',
+        const QuickSpend(id: 'q', label: 'Kombi', amountCents: 100, category: 'Transport', accountId: 'cash', position: 0).toMap());
+    final json = await backup.exportJson();
+    await db.delete('quick_spends');
+    await backup.restoreJson(json);
+    expect(QuickSpend.fromMap((await db.query('quick_spends')).single).label, 'Kombi');
   });
 }

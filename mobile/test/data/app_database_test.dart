@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:dalafin/core/storage/app_database.dart';
+import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/domain/recurring.dart';
 import '../helpers/test_db.dart';
 
 void main() {
@@ -124,6 +126,48 @@ void main() {
     final names = (await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r['name']).toSet();
     expect(names, containsAll(['share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events']));
     expect((await db.query('transactions')).single['kind'], 'send');
+    await app.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('upgrades_v6_to_v7_keeps_rows_and_adds_columns', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v6.db');
+    final v6 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+          version: 6,
+          onCreate: (db, _) async {
+            await db.execute('CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, account_type TEXT NOT NULL, '
+                "currency TEXT NOT NULL DEFAULT 'USD', opening_balance_cents INTEGER NOT NULL DEFAULT 0, "
+                "tariff TEXT NOT NULL DEFAULT 'none', is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)");
+            await db.execute('CREATE TABLE transactions (id TEXT PRIMARY KEY, type TEXT NOT NULL, account_id TEXT NOT NULL, '
+                'to_account_id TEXT, amount_cents INTEGER NOT NULL, fee_cents INTEGER NOT NULL DEFAULT 0, category TEXT, '
+                'occurred_at TEXT NOT NULL, is_impulse INTEGER NOT NULL DEFAULT 0, note TEXT, emergency_reason TEXT, '
+                'is_synced INTEGER NOT NULL DEFAULT 0, kind TEXT)');
+            await db.execute('CREATE TABLE recurring (id TEXT PRIMARY KEY, amount_cents INTEGER NOT NULL, category TEXT NOT NULL, '
+                'note TEXT, account_id TEXT NOT NULL, repeat TEXT NOT NULL, weekday INTEGER NOT NULL DEFAULT 1, '
+                'month_day INTEGER NOT NULL DEFAULT 1, start_day TEXT NOT NULL, last_run_day TEXT, paused INTEGER NOT NULL DEFAULT 0)');
+            await db.insert('accounts', {'id': 'eco', 'name': 'EcoCash', 'account_type': 'mobile_money', 'opening_balance_cents': 4000, 'created_at': '2026-11-01T00:00:00.000'});
+            await db.insert('transactions', {'id': 't', 'type': 'expense', 'account_id': 'eco', 'amount_cents': 100, 'occurred_at': '2026-11-02T10:00:00.000'});
+            await db.insert('recurring', {'id': 'r', 'amount_cents': 100, 'category': 'Transport', 'account_id': 'eco', 'repeat': 'daily', 'start_day': '2026-11-01T00:00:00.000'});
+          },
+        ));
+    await v6.close();
+
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    expect((await db.rawQuery('PRAGMA user_version')).first.values.first, 7);
+    final acc = Account.fromMap((await db.query('accounts')).single);
+    expect(acc.walletId, isNull);
+    expect(acc.openingBalanceCents, 4000);
+    expect(Txn.fromMap((await db.query('transactions')).single).fixed, isFalse);
+    final rule = RecurringRule.fromMap((await db.query('recurring')).single);
+    expect(rule.type, RecurringType.expense);
+    expect(rule.fixed, isFalse);
+    expect(rule.planCents, 0);
+    final names = (await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r['name']).toSet();
+    expect(names, contains('quick_spends'));
     await app.close();
     await dir.delete(recursive: true);
   });

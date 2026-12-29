@@ -21,6 +21,9 @@ class Account {
   final bool isActive;
   final DateTime createdAt;
 
+  /// Rows sharing this id are one wallet (one row per currency); null: the row is its own wallet.
+  final String? walletId;
+
   const Account({
     required this.id,
     required this.name,
@@ -30,9 +33,11 @@ class Account {
     this.tariff = TariffType.none,
     this.isActive = true,
     required this.createdAt,
+    this.walletId,
   });
 
-  Account copyWith({String? name, int? openingBalanceCents, TariffType? tariff, bool? isActive, String? currency}) =>
+  Account copyWith(
+          {String? name, int? openingBalanceCents, TariffType? tariff, bool? isActive, String? currency, String? walletId}) =>
       Account(
         id: id,
         name: name ?? this.name,
@@ -42,6 +47,7 @@ class Account {
         tariff: tariff ?? this.tariff,
         isActive: isActive ?? this.isActive,
         createdAt: createdAt,
+        walletId: walletId ?? this.walletId,
       );
 
   Map<String, Object?> toMap() => {
@@ -53,6 +59,7 @@ class Account {
         'tariff': tariff.key,
         'is_active': isActive ? 1 : 0,
         'created_at': _iso(createdAt),
+        'wallet_id': walletId,
       };
 
   factory Account.fromMap(Map<String, Object?> m) => Account(
@@ -64,6 +71,7 @@ class Account {
         tariff: TariffType.fromKey(m['tariff'] as String),
         isActive: _bool(m['is_active']),
         createdAt: _parse(m['created_at']),
+        walletId: m['wallet_id'] as String?,
       );
 }
 
@@ -91,6 +99,9 @@ class Txn {
   /// How it was paid (fee engine kind: merchant, send, swipe, …); null for old spends.
   final String? kind;
 
+  /// Logged by a fixed-bill rule: the plan already took it off, so it isn't daily spending.
+  final bool fixed;
+
   /// Round contributions move money to the group, they aren't daily spending.
   bool get countsAsSpending => type == TxnType.expense && kind != 'round';
 
@@ -107,6 +118,7 @@ class Txn {
     this.note,
     this.emergencyReason,
     this.kind,
+    this.fixed = false,
   });
 
   int get totalCents => amountCents + feeCents;
@@ -122,6 +134,7 @@ class Txn {
     String? note,
     String? emergencyReason,
     String? kind,
+    bool? fixed,
   }) =>
       Txn(
         id: id,
@@ -136,6 +149,7 @@ class Txn {
         note: note ?? this.note,
         emergencyReason: emergencyReason ?? this.emergencyReason,
         kind: kind ?? this.kind,
+        fixed: fixed ?? this.fixed,
       );
 
   Map<String, Object?> toMap() => {
@@ -151,6 +165,7 @@ class Txn {
         'note': note,
         'emergency_reason': emergencyReason,
         'kind': kind,
+        'fixed': fixed ? 1 : 0,
       };
 
   factory Txn.fromMap(Map<String, Object?> m) => Txn(
@@ -166,6 +181,7 @@ class Txn {
         note: m['note'] as String?,
         emergencyReason: m['emergency_reason'] as String?,
         kind: m['kind'] as String?,
+        fixed: _bool(m['fixed']),
       );
 }
 

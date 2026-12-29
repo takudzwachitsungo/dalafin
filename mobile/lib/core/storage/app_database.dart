@@ -9,7 +9,7 @@ class AppDatabase {
       : _factory = factory,
         _path = path;
 
-  static const int schemaVersion = 6;
+  static const int schemaVersion = 7;
 
   final DatabaseFactory _factory;
   final String _path;
@@ -34,6 +34,7 @@ class AppDatabase {
             await _upgradeTo4(db);
             await _upgradeTo5(db);
             await _upgradeTo6(db);
+            await _upgradeTo7(db);
           },
           onUpgrade: _onUpgrade,
         ),
@@ -51,6 +52,7 @@ class AppDatabase {
     if (oldVersion < 4) await _upgradeTo4(db);
     if (oldVersion < 5) await _upgradeTo5(db);
     if (oldVersion < 6) await _upgradeTo6(db);
+    if (oldVersion < 7) await _upgradeTo7(db);
     // Future versions: add additive migrations here, guarded by oldVersion.
   }
 
@@ -109,6 +111,25 @@ class AppDatabase {
           id TEXT PRIMARY KEY, round_id TEXT NOT NULL, period_index INTEGER NOT NULL, type TEXT NOT NULL,
           member_index INTEGER NOT NULL, amount_cents INTEGER NOT NULL, date TEXT NOT NULL, txn_id TEXT)''');
     await batch.commit(noResult: true);
+  }
+
+  /// v7: wallets with two balances (rows sharing wallet_id), recurring income and fixed bills, quick spends.
+  static Future<void> _upgradeTo7(Database db) async {
+    Future<void> add(String table, String column, String type) async {
+      final cols = (await db.rawQuery('PRAGMA table_info($table)')).map((c) => c['name']).toList();
+      if (cols.isEmpty || cols.contains(column)) return; // no table yet, or already there
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $type');
+    }
+
+    await add('accounts', 'wallet_id', 'TEXT');
+    await add('recurring', 'type', "TEXT NOT NULL DEFAULT 'expense'");
+    await add('recurring', 'fixed', 'INTEGER NOT NULL DEFAULT 0');
+    await add('recurring', 'plan_cents', 'INTEGER NOT NULL DEFAULT 0');
+    await add('transactions', 'fixed', 'INTEGER NOT NULL DEFAULT 0');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS quick_spends (
+        id TEXT PRIMARY KEY, label TEXT NOT NULL, amount_cents INTEGER NOT NULL, category TEXT NOT NULL,
+        account_id TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0)''');
   }
 
   static Future<void> _createV2(Database db) async {

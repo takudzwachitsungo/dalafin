@@ -1,6 +1,9 @@
 /// Spending that repeats (transport, lunch, rent) and is logged by itself.
 enum Repeat { daily, weekdays, weekly, monthly }
 
+/// Money going out (a spend or bill) or coming in (salary).
+enum RecurringType { expense, income }
+
 class RecurringRule {
   const RecurringRule({
     required this.id,
@@ -14,7 +17,18 @@ class RecurringRule {
     this.monthDay = 1,
     this.lastRunDay,
     this.paused = false,
+    this.type = RecurringType.expense,
+    this.fixed = false,
+    this.planCents = 0,
   });
+
+  final RecurringType type;
+
+  /// A bill the plan already counts: what it logs isn't daily spending.
+  final bool fixed;
+
+  /// USD cents a month this rule added to the plan's fixed bills (taken back off when it stops).
+  final int planCents;
 
   final String id;
   final int amountCents;
@@ -37,9 +51,9 @@ class RecurringRule {
   /// What shows in lists: the note, else the category.
   String get title => (note == null || note!.isEmpty) ? category : note!;
 
-  RecurringRule copyWith({bool? paused, DateTime? lastRunDay}) => RecurringRule(
+  RecurringRule copyWith({bool? paused, DateTime? lastRunDay, int? amountCents, int? planCents}) => RecurringRule(
         id: id,
-        amountCents: amountCents,
+        amountCents: amountCents ?? this.amountCents,
         category: category,
         note: note,
         accountId: accountId,
@@ -49,6 +63,9 @@ class RecurringRule {
         startDay: startDay,
         lastRunDay: lastRunDay ?? this.lastRunDay,
         paused: paused ?? this.paused,
+        type: type,
+        fixed: fixed,
+        planCents: planCents ?? this.planCents,
       );
 
   Map<String, Object?> toMap() => {
@@ -63,6 +80,9 @@ class RecurringRule {
         'start_day': _day(startDay).toIso8601String(),
         'last_run_day': lastRunDay == null ? null : _day(lastRunDay!).toIso8601String(),
         'paused': paused ? 1 : 0,
+        'type': type.name,
+        'fixed': fixed ? 1 : 0,
+        'plan_cents': planCents,
       };
 
   factory RecurringRule.fromMap(Map<String, Object?> m) => RecurringRule(
@@ -77,6 +97,9 @@ class RecurringRule {
         startDay: DateTime.parse(m['start_day'] as String),
         lastRunDay: m['last_run_day'] == null ? null : DateTime.parse(m['last_run_day'] as String),
         paused: (m['paused'] as int) == 1,
+        type: m['type'] == null ? RecurringType.expense : RecurringType.values.byName(m['type'] as String),
+        fixed: (m['fixed'] as int? ?? 0) == 1,
+        planCents: m['plan_cents'] as int? ?? 0,
       );
 }
 
