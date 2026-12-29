@@ -17,7 +17,7 @@ Dalafin tells you how much you can spend today and keeps you on track, in USD an
   - Rounds: keep track of a round with friends: who pays, whose turn it is, and reminders before each payment.
   - Shares: follow what you hold on the ZSE and VFEX, with daily prices.
 
-Your data stays on your phone. If you create an account, Dalafin keeps a backup so you can move to a new phone. Dalafin never sends money or messages for you, and it does not give investment advice.
+Your data lives on your phone, with a backup on your Dalafin account so you can move to a new phone. You can delete your account and its backup at any time. Dalafin never sends money or messages for you, and it does not give investment advice.
 
 **Category:** Finance
 **Contains ads:** No
