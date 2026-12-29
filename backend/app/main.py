@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.v1.router import api_router
+from app import privacy
 
 _public_docs = settings.ENVIRONMENT != "production"
 
@@ -25,6 +26,7 @@ app.add_middleware(
 
 # Include API routes
 app.include_router(api_router, prefix="/api/v1")
+app.include_router(privacy.router)
 
 
 @app.get("/health")

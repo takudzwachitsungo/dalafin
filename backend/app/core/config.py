@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     
     # Application
     ENVIRONMENT: str = "development"
+    PRIVACY_CONTACT_EMAIL: Optional[str] = None  # shown on /privacy
     FRONTEND_URL: str = "http://localhost:5173"
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
     
