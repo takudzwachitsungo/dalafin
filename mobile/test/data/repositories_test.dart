@@ -6,6 +6,7 @@ import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/data/wishlist_repository.dart';
 import 'package:dalafin/data/settings_repository.dart';
 import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/core/utils/tariff_calculator.dart';
 import '../helpers/test_db.dart';
 
 void main() {
@@ -119,5 +120,62 @@ void main() {
     await txns.setCategoryLimit('Shopping', 9000);
     await txns.setCategoryLimit('Food & Dining', 0);
     expect(await txns.getCategoryLimits(), {'Shopping': 9000});
+  });
+
+  group('wallets', () {
+    final now = DateTime(2026, 12, 29, 9);
+
+    test('create_wallet_with_two_currencies_groups_them', () async {
+      final rows = await accounts.createWallet(
+          name: 'EcoCash', accountType: 'mobile_money', openingByCurrency: {'ZWG': 35000, 'USD': 4000}, now: now);
+      expect([for (final r in rows) r.currency], ['USD', 'ZWG']);
+      expect([for (final r in rows) r.tariff], [TariffType.ecocashUsd, TariffType.ecocashZig]);
+      expect(rows[0].walletId, rows[0].id);
+      expect(rows[1].walletId, rows[0].id);
+      expect(await balanceOf(rows[0].id), 4000);
+      expect(await balanceOf(rows[1].id), 35000);
+      expect(rows[1].createdAt.isAfter(rows[0].createdAt), isTrue);
+    });
+
+    test('create_wallet_with_one_currency_has_no_wallet_id', () async {
+      final rows = await accounts.createWallet(name: 'Cash', accountType: 'cash', openingByCurrency: {'USD': 2500}, now: now);
+      expect(rows.single.walletId, isNull);
+      expect(rows.single.tariff, TariffType.none);
+    });
+
+    test('set_balance_now_keeps_transactions', () async {
+      await accounts.create(testAccount('C', opening: 1000));
+      await txns.add(testTxn('e', TxnType.expense, 'C', amount: 300));
+      await txns.add(testTxn('i', TxnType.income, 'C', amount: 200));
+      expect(await balanceOf('C'), 900);
+      await accounts.setBalanceNow('C', 2500);
+      expect(await balanceOf('C'), 2500);
+      final c = (await accounts.listWithBalances()).firstWhere((a) => a.account.id == 'C').account;
+      expect(c.openingBalanceCents, 2600);
+      final kept = await txns.inRange(DateTime(2026, 1, 1), DateTime(2027, 1, 1));
+      expect({for (final t in kept) t.id: t.amountCents}, {'e': 300, 'i': 200});
+    });
+
+    test('add_balance_to_old_wallet_groups_both', () async {
+      final old = testAccount('eco', type: 'mobile_money');
+      await accounts.create(old);
+      final zig = await accounts.addBalance(old, currency: 'ZWG', openingCents: 10000, now: now);
+      final rows = await accounts.listWithBalances();
+      expect(rows.firstWhere((a) => a.account.id == 'eco').account.walletId, 'eco');
+      expect(zig.walletId, 'eco');
+      expect(zig.tariff, TariffType.ecocashZig);
+      expect(zig.name, 'eco');
+      expect(await balanceOf(zig.id), 10000);
+    });
+
+    test('rename_wallet_renames_every_balance', () async {
+      final rows = await accounts.createWallet(
+          name: 'EcoCash', accountType: 'mobile_money', openingByCurrency: {'USD': 0, 'ZWG': 0}, now: now);
+      await accounts.renameWallet(rows.first.walletId!, 'My EcoCash');
+      final names = {for (final a in await accounts.listWithBalances()) a.account.id: a.account.name};
+      expect(names[rows[0].id], 'My EcoCash');
+      expect(names[rows[1].id], 'My EcoCash');
+      expect(names['A'], 'A');
+    });
   });
 }

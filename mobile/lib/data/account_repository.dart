@@ -1,5 +1,8 @@
+import 'package:uuid/uuid.dart';
 import '../core/storage/app_database.dart';
+import '../core/utils/tariff_calculator.dart';
 import '../domain/models.dart';
+import '../domain/wallets.dart';
 
 class AccountRepository {
   AccountRepository(this._app);
@@ -40,5 +43,83 @@ class AccountRepository {
   Future<void> archive(String id) async {
     final db = await _app.db;
     await db.update('accounts', {'is_active': 0}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Creates a wallet with one balance per currency (USD, then ZiG, then the rest). With
+  /// more than one, every row shares the first row's id as `walletId`.
+  Future<List<Account>> createWallet({
+    required String name,
+    required String accountType,
+    required Map<String, int> openingByCurrency,
+    Map<String, TariffType>? tariffByCurrency,
+    required DateTime now,
+  }) async {
+    final currencies = openingByCurrency.keys.toList()
+      ..sort((a, b) {
+        int rank(String c) => c == 'USD' ? 0 : (c == 'ZWG' ? 1 : 2);
+        final r = rank(a).compareTo(rank(b));
+        return r != 0 ? r : a.compareTo(b);
+      });
+    final ids = [for (final _ in currencies) const Uuid().v4()];
+    final walletId = currencies.length > 1 ? ids.first : null;
+    final rows = [
+      for (var i = 0; i < currencies.length; i++)
+        Account(
+          id: ids[i],
+          name: name,
+          accountType: accountType,
+          currency: currencies[i],
+          openingBalanceCents: openingByCurrency[currencies[i]]!,
+          tariff: accountType == 'investment'
+              ? TariffType.none
+              : (tariffByCurrency?[currencies[i]] ?? defaultTariff(accountType, currencies[i])),
+          // Stagger creation times so balances (and wallets) keep their order.
+          createdAt: now.add(Duration(milliseconds: i)),
+          walletId: walletId,
+        ),
+    ];
+    final db = await _app.db;
+    final batch = db.batch();
+    for (final r in rows) {
+      batch.insert('accounts', r.toMap());
+    }
+    await batch.commit(noResult: true);
+    return rows;
+  }
+
+  /// Makes the balance read [targetCents] by moving its opening balance; transactions stay as they are.
+  Future<void> setBalanceNow(String accountId, int targetCents) async {
+    final current = (await listWithBalances()).where((a) => a.account.id == accountId).firstOrNull;
+    if (current == null) return;
+    final opening = current.account.openingBalanceCents + targetCents - current.balanceCents;
+    final db = await _app.db;
+    await db.update('accounts', {'opening_balance_cents': opening}, where: 'id = ?', whereArgs: [accountId]);
+  }
+
+  /// Adds a balance in [currency] to [existing]'s wallet, grouping a lone row under its own id.
+  Future<Account> addBalance(Account existing, {required String currency, int openingCents = 0, required DateTime now}) async {
+    final walletId = existing.walletId ?? existing.id;
+    final db = await _app.db;
+    if (existing.walletId == null) {
+      await db.update('accounts', {'wallet_id': walletId}, where: 'id = ?', whereArgs: [existing.id]);
+    }
+    final row = Account(
+      id: const Uuid().v4(),
+      name: existing.name,
+      accountType: existing.accountType,
+      currency: currency,
+      openingBalanceCents: openingCents,
+      tariff: defaultTariff(existing.accountType, currency),
+      createdAt: now,
+      walletId: walletId,
+    );
+    await db.insert('accounts', row.toMap());
+    return row;
+  }
+
+  /// Renames every balance of a wallet.
+  Future<void> renameWallet(String walletId, String name) async {
+    final db = await _app.db;
+    await db.update('accounts', {'name': name}, where: 'wallet_id = ? OR id = ?', whereArgs: [walletId, walletId]);
   }
 }
