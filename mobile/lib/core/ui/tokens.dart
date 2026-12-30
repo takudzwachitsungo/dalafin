@@ -116,20 +116,35 @@ abstract final class DT {
   /// Side padding of every screen.
   static const gutter = 16.0;
 
+  /// One colour per category: the budget ring and bars tell them apart by it.
   static Color categoryColor(String category) => switch (category) {
         'Food & Dining' => coral,
+        'Groceries' => _either(0xFF5BD07A, 0xFF2E8B47),
         'Transport' => sky,
+        'Airtime & Data' => _either(0xFF7AA2FF, 0xFF3B6FD8),
         'Bills & Utilities' => purple,
+        'Rent' => _either(0xFFC9996B, 0xFF97683A),
+        'School fees' => _either(0xFFE0D25C, 0xFF857A10),
+        'Family support' => _either(0xFFD58CFF, 0xFFA74BD6),
+        'Gifts & Birthdays' => _either(0xFFFF8FA0, 0xFFC93D5E),
         'Shopping' => amber,
         'Entertainment' => pink,
         'Health & Fitness' || 'Health' => teal,
         _ => text2,
       };
 
+  static Color _either(int dark, int light) => Color(isDark ? dark : light);
+
   static IconData categoryIcon(String category) => switch (category) {
         'Food & Dining' => Iconsax.coffee_copy,
+        'Groceries' => Iconsax.shopping_cart_copy,
         'Transport' => Iconsax.bus_copy,
+        'Airtime & Data' => Iconsax.simcard_copy,
         'Bills & Utilities' => Iconsax.receipt_item_copy,
+        'Rent' => Iconsax.house_2_copy,
+        'School fees' => Iconsax.teacher_copy,
+        'Family support' => Iconsax.people_copy,
+        'Gifts & Birthdays' => Iconsax.gift_copy,
         'Shopping' => Iconsax.shopping_bag_copy,
         'Entertainment' => Iconsax.video_play_copy,
         'Health & Fitness' || 'Health' => Iconsax.heart_copy,

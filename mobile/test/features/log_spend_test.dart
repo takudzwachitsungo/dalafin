@@ -110,6 +110,21 @@ void main() {
     expect(await balance(h), 10000 - 6000 - 240);
   });
 
+  for (final category in ['Rent', 'School fees']) {
+    testWidgets('planned_costs_skip_pause_$category', (tester) async {
+      final h = await setup(tester);
+      await h.pumpScreen(tester, const LogSpendScreen());
+      await typeAmount(tester, '60');
+      await tester.tap(find.text(category));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('save_expense')));
+      await tester.pumpAndSettle();
+      expect(find.text('Emergency pause'), findsNothing);
+      final t = (await TransactionRepository(h.db).inRange(DateTime(2000), DateTime(2100))).single;
+      expect(t.category, category);
+    });
+  }
+
   testWidgets('edit_mode_updates_existing', (tester) async {
     final h = await setup(tester);
     final txn = testTxn('t1', TxnType.expense, 'eco', amount: 1000, fee: 25, at: DateTime(2026, 11, 10, 9));

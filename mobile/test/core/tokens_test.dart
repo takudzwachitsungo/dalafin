@@ -49,4 +49,36 @@ void main() {
       expect(DT.categoryIcon(c), isNot(Icons.more_horiz_rounded), reason: c);
     }
   });
+
+  test('categories_in_everyday_order', () {
+    expect(expenseCategories, [
+      'Food & Dining',
+      'Groceries',
+      'Transport',
+      'Airtime & Data',
+      'Bills & Utilities',
+      'Rent',
+      'School fees',
+      'Family support',
+      'Gifts & Birthdays',
+      'Entertainment',
+      'Shopping',
+      'Health & Fitness',
+      'Other',
+    ]);
+  });
+
+  test('every_category_has_its_own_icon', () {
+    final icons = [for (final c in expenseCategories) DT.categoryIcon(c)];
+    expect(icons.toSet(), hasLength(expenseCategories.length));
+  });
+
+  for (final (name, p) in [('dark', DTPalette.dark), ('light', DTPalette.light)]) {
+    test('every_category_has_its_own_colour_$name', () {
+      DT.palette = p;
+      final colours = [for (final c in expenseCategories) DT.categoryColor(c)];
+      expect(colours.toSet(), hasLength(expenseCategories.length), reason: 'the budget ring tells them apart by colour');
+      DT.palette = DTPalette.light;
+    });
+  }
 }

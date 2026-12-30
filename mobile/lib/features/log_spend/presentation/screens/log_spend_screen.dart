@@ -17,15 +17,24 @@ import '../../../../domain/wishlist_rules.dart';
 
 const List<String> expenseCategories = [
   'Food & Dining',
+  'Groceries',
+  'Transport',
+  'Airtime & Data',
+  'Bills & Utilities',
+  'Rent',
+  'School fees',
+  'Family support',
+  'Gifts & Birthdays',
   'Entertainment',
   'Shopping',
-  'Transport',
-  'Bills & Utilities',
   'Health & Fitness',
   'Other',
 ];
 
-/// Expenses at or above this (outside Bills) trigger the Emergency Pause.
+/// Costs people plan for, so a big one isn't an impulse to pause on.
+const Set<String> plannedCategories = {'Bills & Utilities', 'Rent', 'School fees'};
+
+/// Expenses at or above this (outside [plannedCategories]) trigger the Emergency Pause.
 const int emergencyPauseThresholdCents = 5000;
 const int minJustificationChars = 20;
 
@@ -408,7 +417,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         widget.fromWishlistId == null &&
         account.account.currency == 'USD' &&
         _amountCents >= emergencyPauseThresholdCents &&
-        _selectedCategory != 'Bills & Utilities';
+        !plannedCategories.contains(_selectedCategory);
     if (needsPause) {
       _showEmergencyPauseDialog(account, tariff);
     } else {
