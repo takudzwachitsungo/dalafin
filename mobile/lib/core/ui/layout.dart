@@ -17,8 +17,8 @@ class PageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canPop = onBack != null || Navigator.of(context).canPop();
-    return SizedBox(
-      height: 52,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52), // taller with a large system font
       child: Row(children: [
         if (canPop) ...[
           RoundIconButton(
@@ -30,7 +30,7 @@ class PageHeader extends StatelessWidget {
           const SizedBox(width: 12),
         ],
         Expanded(
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: DT.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             if (subtitle != null) ...[
               const SizedBox(height: 1),

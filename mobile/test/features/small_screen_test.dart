@@ -6,6 +6,7 @@ import 'package:dalafin/core/utils/tariff_calculator.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/features/dashboard/presentation/screens/today_dashboard_screen.dart';
 import 'package:dalafin/features/log_spend/presentation/screens/log_spend_screen.dart';
+import 'package:dalafin/features/recurring/recurring_screen.dart';
 import 'package:dalafin/features/wallets/wallets_screen.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_db.dart';
@@ -86,5 +87,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const Key('ob_inc_wallet_0_bank')), 120, scrollable: page);
     expect(tester.takeException(), isNull, reason: 'income card');
+  });
+
+  testWidgets('add_a_bill_fits_small_screen_big_text', (tester) async {
+    final h = await TestHarness.create(tester);
+    await AccountRepository(h.db).create(testAccount('cash', opening: 1000));
+    bigText(tester, 1.3);
+    await h.pumpScreen(tester, const RecurringScreen(), size: small);
+    expect(tester.takeException(), isNull, reason: 'recurring');
+    await tester.tap(find.byKey(const Key('rec_add_bill')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'services');
+    await tester.scrollUntilVisible(find.byKey(const Key('bill_svc_dstv')), 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.byKey(const Key('bill_svc_dstv')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'plans');
   });
 }

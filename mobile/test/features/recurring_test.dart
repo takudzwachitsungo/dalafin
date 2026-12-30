@@ -11,6 +11,7 @@ import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/domain/recurring.dart';
 import 'package:dalafin/features/log_spend/presentation/screens/log_spend_screen.dart';
+import 'package:dalafin/features/recurring/add_bill_screen.dart';
 import 'package:dalafin/features/recurring/recurring.dart';
 import 'package:dalafin/features/recurring/recurring_actions.dart';
 import 'package:dalafin/features/recurring/recurring_screen.dart';
@@ -460,6 +461,200 @@ void main() {
       expect((await only(h)).amountCents, 699);
       expect(SettingsRepository(h.prefs).load().fixedExpensesCents, 1699);
       expect(find.textContaining(r'$6.99'), findsOneWidget);
+    });
+  });
+
+  group('add a bill', () {
+    Future<TestHarness> open(WidgetTester tester, {int fixed = 0, bool zig = false, Map<String, double> rates = const {}}) async {
+      final h = await TestHarness.create(tester,
+          now: DateTime(2026, 12, 29, 12),
+          settings: BudgetSettings(
+              monthlyIncomeCents: 60000, fixedExpensesCents: fixed, onboarded: true, startDate: DateTime(2026, 12, 1)));
+      final accounts = AccountRepository(h.db);
+      await accounts.create(testAccount('cash', opening: 50000));
+      if (zig) {
+        await accounts.addBalance(testAccount('cash'), currency: 'ZWG', openingCents: 100000, now: DateTime(2026, 1, 2));
+      }
+      if (rates.isNotEmpty) {
+        h.rates.perUsd = rates;
+        final c = ProviderContainer(overrides: h.overrides);
+        await c.read(ratesProvider.notifier).refreshIfStale();
+        c.dispose();
+      }
+      await h.pumpScreen(tester, const RecurringScreen());
+      await tester.tap(find.byKey(const Key('rec_add_bill')));
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    Future<void> tap(WidgetTester tester, String key) async {
+      final f = find.byKey(Key(key));
+      if (f.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).last);
+      }
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> type(WidgetTester tester, String key, String text) async {
+      await tester.enterText(find.byKey(Key(key)), text);
+      await tester.pumpAndSettle();
+    }
+
+    String amount(WidgetTester tester) => tester
+        .widget<TextField>(find.descendant(of: find.byKey(const Key('bill_amount')), matching: find.byType(TextField)))
+        .controller!
+        .text;
+    bool canSave(WidgetTester tester) =>
+        tester.widget<ElevatedButton>(find.byKey(const Key('bill_save'))).onPressed != null;
+    int planFixed(TestHarness h) => SettingsRepository(h.prefs).load().fixedExpensesCents;
+    Future<RecurringRule> only(TestHarness h) async => (await RecurringRepository(h.db).list()).single;
+
+    testWidgets('add_bill_picks_spotify_family_and_saves_fixed_rule', (tester) async {
+      final h = await open(tester, fixed: 1000);
+      await tap(tester, 'bill_svc_spotify');
+      expect(canSave(tester), isFalse, reason: 'no plan picked yet');
+      expect(find.text(r'Student · $1.69'), findsOneWidget);
+      await tap(tester, 'bill_plan_family');
+      expect(amount(tester), '5.79');
+      await tap(tester, 'bill_save');
+
+      final r = await only(h);
+      expect((r.note, r.amountCents, r.fixed, r.category), ('Spotify Family', 579, true, 'Entertainment'));
+      expect((r.type, r.repeat, r.monthDay, r.startDay), (RecurringType.expense, Repeat.monthly, 29, DateTime(2026, 12, 30)));
+      expect(r.accountId, 'cash');
+      expect(planFixed(h), 1579);
+      expect(find.text(r'Added $5.79 a month to your fixed bills'), findsOneWidget);
+      expect(find.text('Spotify Family'), findsOneWidget, reason: 'back on Recurring');
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('plan_without_price_needs_typed_amount', (tester) async {
+      final h = await open(tester);
+      await tap(tester, 'bill_svc_chatgpt');
+      await tap(tester, 'bill_plan_plus');
+      expect(amount(tester), isEmpty);
+      expect(canSave(tester), isFalse);
+      await type(tester, 'bill_amount', '23.00');
+      expect(canSave(tester), isTrue);
+      await tap(tester, 'bill_save');
+      expect(((await only(h)).note, (await only(h)).amountCents), ('ChatGPT Plus', 2300));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('one_plan_service_uses_just_its_name', (tester) async {
+      final h = await open(tester);
+      await tap(tester, 'bill_svc_rent');
+      expect(find.byKey(const Key('bill_plan_my_rent')), findsNothing, reason: 'nothing to choose');
+      await type(tester, 'bill_amount', '150');
+      await type(tester, 'bill_day', '1');
+      await tap(tester, 'bill_save');
+      final r = await only(h);
+      expect((r.note, r.category, r.monthDay, r.planCents), ('Rent', 'Rent', 1, 15000));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('custom_bill_takes_name_amount_category', (tester) async {
+      final h = await open(tester);
+      await tap(tester, 'bill_custom');
+      await type(tester, 'bill_amount', '40');
+      expect(canSave(tester), isFalse, reason: 'it needs a name');
+      await type(tester, 'bill_name', 'Nursery');
+      await tap(tester, 'bill_cat_School fees');
+      await tap(tester, 'bill_save');
+      final r = await only(h);
+      expect((r.note, r.category, r.amountCents, r.fixed), ('Nursery', 'School fees', 4000, true));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('shows_when_prices_were_checked', (tester) async {
+      await open(tester);
+      expect(tester.widget<Text>(find.byKey(const Key('bill_checked'))).data, contains('Prices checked 29 Dec 2026'));
+    });
+
+    testWidgets('typed_amount_beats_the_list_price', (tester) async {
+      final h = await open(tester);
+      await tap(tester, 'bill_svc_netflix');
+      await tap(tester, 'bill_plan_standard');
+      await type(tester, 'bill_amount', '9.19');
+      await tap(tester, 'bill_save');
+      expect((await only(h)).amountCents, 919, reason: 'taxes and card fees vary');
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('back_from_the_details_returns_to_the_list', (tester) async {
+      await open(tester);
+      await tap(tester, 'bill_svc_spotify');
+      await tester.tap(find.byKey(const Key('page_back')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bill_plan_family')), findsNothing);
+      expect(find.byKey(const Key('bill_svc_spotify')), findsOneWidget);
+      await tester.binding.handlePopRoute(); // the phone's back button
+      await tester.pumpAndSettle();
+      expect(find.byType(RecurringScreen), findsOneWidget);
+      expect(find.byType(AddBillScreen), findsNothing);
+    });
+
+    testWidgets('zig_balance_converts_the_list_price', (tester) async {
+      final h = await open(tester, zig: true, rates: {'ZWG': 25});
+      await tap(tester, 'bill_svc_netflix');
+      await tap(tester, 'bill_plan_standard');
+      await tap(tester, 'bill_cur_ZWG');
+      expect(amount(tester), '199.75');
+      await tap(tester, 'bill_save');
+      final r = await only(h);
+      expect((r.amountCents, r.planCents), (19975, 799));
+      expect(planFixed(h), 799);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('zig_bill_without_rate_adds_nothing_and_says_so', (tester) async {
+      final h = await open(tester, zig: true, fixed: 1000);
+      await tap(tester, 'bill_svc_zesa');
+      await tap(tester, 'bill_cur_ZWG');
+      await type(tester, 'bill_amount', '500');
+      await tap(tester, 'bill_save');
+      expect(planFixed(h), 1000);
+      expect((await only(h)).planCents, 0);
+      expect(find.text('No ZiG rate yet; add it to your fixed bills in Plan'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('warns_when_the_plan_already_has_fixed_bills', (tester) async {
+      await open(tester, fixed: 15000);
+      await tap(tester, 'bill_svc_netflix');
+      expect(tester.widget<Text>(find.byKey(const Key('bill_plan_note'))).data, contains(r'$150.00'));
+    });
+
+    testWidgets('pick_only_returns_the_choice', (tester) async {
+      final h = await TestHarness.create(tester, now: DateTime(2026, 12, 29, 12));
+      BillChoice? got;
+      await h.pumpScreen(
+          tester,
+          Builder(
+              builder: (context) => TextButton(
+                  onPressed: () async => got = await Navigator.push<BillChoice>(
+                      context, MaterialPageRoute(builder: (_) => const AddBillScreen(pickOnly: true))),
+                  child: const Text('go'))));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'bill_svc_zesa');
+      await tap(tester, 'bill_cur_ZWG');
+      await type(tester, 'bill_amount', '500');
+      await type(tester, 'bill_day', '5');
+      await tap(tester, 'bill_save');
+      expect((got!.name, got!.category, got!.amountCents, got!.currency, got!.monthDay),
+          ('ZESA tokens', 'Bills & Utilities', 50000, 'ZWG', 5));
+      expect(await RecurringRepository(h.db).list(), isEmpty, reason: 'the caller saves it');
     });
   });
 }

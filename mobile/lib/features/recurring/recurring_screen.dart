@@ -8,6 +8,7 @@ import '../../domain/models.dart';
 import '../../domain/recurring.dart';
 import '../log_spend/presentation/screens/log_spend_screen.dart';
 import '../wallets/balance_picker.dart' show currencyLabel;
+import 'add_bill_screen.dart';
 import 'income_rule_sheet.dart';
 import 'recurring.dart';
 import 'recurring_actions.dart';
@@ -91,12 +92,26 @@ class RecurringScreen extends ConsumerWidget {
         child: ListView(padding: pagePadding(), children: [
           const PageHeader(title: 'Recurring', subtitle: 'Logged for you on the day they come round'),
           const SizedBox(height: 16),
-          GhostButton(
-            buttonKey: const Key('rec_add_income'),
-            label: 'Add income',
-            icon: Iconsax.money_recive_copy,
-            onPressed: () => showFormSheet<void>(context, const IncomeRuleSheet()),
-          ),
+          Row(children: [
+            Expanded(
+              child: GhostButton(
+                buttonKey: const Key('rec_add_bill'),
+                label: 'Add a bill',
+                icon: Iconsax.receipt_item_copy,
+                onPressed: () =>
+                    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AddBillScreen())),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: GhostButton(
+                buttonKey: const Key('rec_add_income'),
+                label: 'Add income',
+                icon: Iconsax.money_recive_copy,
+                onPressed: () => showFormSheet<void>(context, const IncomeRuleSheet()),
+              ),
+            ),
+          ]),
           const SizedBox(height: 20),
           if (rules.isEmpty)
             EmptyState(
