@@ -17,6 +17,7 @@ void showToast(
   String message, {
   ToastKind kind = ToastKind.info,
   String? actionLabel,
+  Key? actionKey,
   VoidCallback? onAction,
   Duration duration = const Duration(seconds: 3),
 }) {
@@ -31,6 +32,7 @@ void showToast(
       message: message,
       kind: kind,
       actionLabel: actionLabel,
+      actionKey: actionKey,
       onAction: onAction,
       duration: duration,
       onGone: () {
@@ -58,11 +60,13 @@ class _GooeyToast extends StatefulWidget {
     required this.duration,
     required this.onGone,
     this.actionLabel,
+    this.actionKey,
     this.onAction,
   });
   final String message;
   final ToastKind kind;
   final String? actionLabel;
+  final Key? actionKey;
   final VoidCallback? onAction;
   final Duration duration;
   final VoidCallback onGone;
@@ -177,6 +181,7 @@ class _GooeyToastState extends State<_GooeyToast> with SingleTickerProviderState
                                 ),
                                 if (widget.actionLabel != null)
                                   TextButton(
+                                    key: widget.actionKey,
                                     onPressed: () {
                                       widget.onAction?.call();
                                       dismiss();

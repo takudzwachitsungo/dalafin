@@ -15,6 +15,7 @@ import '../../../reflections/presentation/screens/nightly_reflection_dialog.dart
 import '../../../settings/settings_screen.dart';
 import '../../../insights/insights_screen.dart';
 import '../../../wallets/money_movement_sheet.dart';
+import '../../../quick_spends/quick_spends_row.dart';
 import '../../../wishlist/presentation/screens/wishlist_screen.dart';
 
 /// Today's expenses, newest first.
@@ -95,7 +96,9 @@ class TodayDashboardScreen extends ConsumerWidget {
       if (warning != null) ...[const SizedBox(height: 12), _PaceWarning(warning)],
       const SizedBox(height: 24),
       _quickActions(context, ref),
-      const SizedBox(height: 24),
+      const SizedBox(height: 18),
+      const QuickSpendsRow(),
+      const SizedBox(height: 22),
       _spendingCard(week, now),
       const SizedBox(height: 24),
       SectionHeader(
@@ -123,7 +126,7 @@ class TodayDashboardScreen extends ConsumerWidget {
         child: LayoutBuilder(builder: (context, box) {
           // Tall enough: the top stays put and only Recent scrolls, like the reference.
           // Short screens or big text: the whole page scrolls so nothing gets squeezed.
-          final roomy = box.maxHeight >= 720 && MediaQuery.textScalerOf(context).scale(10) <= 11.5;
+          final roomy = box.maxHeight >= 840 && MediaQuery.textScalerOf(context).scale(10) <= 11.5;
           if (!roomy) {
             return RefreshIndicator(
               color: DT.limeInk,

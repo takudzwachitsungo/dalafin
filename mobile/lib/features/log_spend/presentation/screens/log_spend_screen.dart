@@ -11,7 +11,9 @@ import '../../../../core/utils/tariff_calculator.dart';
 import '../../../../core/fees/fee_engine.dart';
 import '../../../../core/fees/fee_rules_provider.dart';
 import '../../../../domain/models.dart';
+import '../../../../domain/quick_spend.dart';
 import '../../../../domain/wallets.dart';
+import '../../../../features/quick_spends/quick_spends_row.dart';
 import '../../../../features/wallets/balance_picker.dart';
 import '../../../../domain/wishlist_rules.dart';
 
@@ -38,11 +40,20 @@ const Set<String> plannedCategories = {'Bills & Utilities', 'Rent', 'School fees
 const int emergencyPauseThresholdCents = 5000;
 const int minJustificationChars = 20;
 
+/// Whether a spend is big enough, and unplanned enough, to pause and think about.
+/// The threshold is a USD amount, so ZiG spends never pause.
+bool needsPause({required int amountCents, required String currency, required String category}) =>
+    currency == 'USD' && amountCents >= emergencyPauseThresholdCents && !plannedCategories.contains(category);
+
 class LogSpendScreen extends ConsumerStatefulWidget {
-  const LogSpendScreen({super.key, this.editing, this.prefillName, this.prefillCents, this.fromWishlistId});
+  const LogSpendScreen(
+      {super.key, this.editing, this.prefill, this.prefillName, this.prefillCents, this.fromWishlistId});
 
   /// When set, the screen edits this expense instead of creating one.
   final Txn? editing;
+
+  /// A quick spend too big to log without a pause: starts filled in with it.
+  final QuickSpend? prefill;
   final String? prefillName;
   final int? prefillCents;
 
@@ -79,6 +90,11 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
       _noteController.text = e.note ?? '';
       _selectedCategory = e.category ?? expenseCategories.last;
       _selectedAccountId = e.accountId;
+    } else if (widget.prefill case final q?) {
+      _amountStr = _centsToInput(q.amountCents);
+      _noteController.text = q.label;
+      _selectedCategory = q.category;
+      _selectedAccountId = q.accountId;
     } else {
       if (widget.prefillCents != null) _amountStr = _centsToInput(widget.prefillCents!);
       if (widget.prefillName != null) _noteController.text = widget.prefillName!;
@@ -94,6 +110,10 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
   static String _centsToInput(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
 
   int get _amountCents => parseToCents(_amountStr) ?? 0;
+
+  /// A blank new expense: the only time one-tap spends make sense here.
+  bool get _fresh =>
+      widget.editing == null && widget.prefill == null && widget.prefillCents == null && widget.fromWishlistId == null;
 
   void _handleKeyPress(String key) {
     var next = _amountStr;
@@ -242,7 +262,17 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               // While the system keyboard is up (typing the note) the keypad steps aside.
-              if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[_keypad(), const SizedBox(height: 12)],
+              if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+                if (_fresh) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: QuickSpendsRow(onLogged: () => Navigator.of(context).maybePop()),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                _keypad(),
+                const SizedBox(height: 12),
+              ],
               PrimaryButton(
                 buttonKey: const Key('save_expense'),
                 label: widget.editing == null ? 'Save expense' : 'Save changes',
@@ -413,12 +443,10 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
 
   void _onSavePressed(AccountWithBalance account, TariffResult tariff) {
     // Edits and icebox purchases have already been thought through.
-    final needsPause = widget.editing == null &&
+    final pause = widget.editing == null &&
         widget.fromWishlistId == null &&
-        account.account.currency == 'USD' &&
-        _amountCents >= emergencyPauseThresholdCents &&
-        !plannedCategories.contains(_selectedCategory);
-    if (needsPause) {
+        needsPause(amountCents: _amountCents, currency: account.account.currency, category: _selectedCategory);
+    if (pause) {
       _showEmergencyPauseDialog(account, tariff);
     } else {
       _save(account, tariff, null);

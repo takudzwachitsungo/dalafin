@@ -2,10 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dalafin/core/storage/app_database.dart';
 import 'package:dalafin/data/account_repository.dart';
+import 'package:dalafin/data/quick_spend_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/data/wishlist_repository.dart';
 import 'package:dalafin/data/settings_repository.dart';
 import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/domain/quick_spend.dart';
 import 'package:dalafin/core/utils/tariff_calculator.dart';
 import '../helpers/test_db.dart';
 
@@ -61,6 +63,19 @@ void main() {
     expect(await txns.expenseByCategory(from, to, bills: false), {'Transport': 100});
     expect((await txns.byId('bill'))!.countsAsSpending, isFalse);
     expect(await balanceOf('A'), 9321, reason: 'it still leaves the wallet');
+  });
+
+  test('quick_spends_keep_their_order', () async {
+    final repo = QuickSpendRepository(app);
+    QuickSpend q(String id, int position) =>
+        QuickSpend(id: id, label: id, amountCents: 100, category: 'Transport', accountId: 'A', position: position);
+    await repo.create(q('lunch', 1));
+    await repo.create(q('bread', 2));
+    await repo.create(q('kombi', 0));
+    expect((await repo.list()).map((q) => q.id), ['kombi', 'lunch', 'bread']);
+    await repo.update(q('lunch', 1).copyWith(amountCents: 350));
+    await repo.delete('kombi');
+    expect((await repo.list()).map((q) => (q.id, q.amountCents)), [('lunch', 350), ('bread', 100)]);
   });
 
   test('negative_balance_allowed', () async {
