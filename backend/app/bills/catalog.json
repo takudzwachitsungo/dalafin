@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "checked_on": "2026-12-29",
+  "services": [
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "group": "Streaming",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": "netflixindex.com/country/zimbabwe",
+      "plans": [
+        {
+          "id": "mobile",
+          "name": "Mobile",
+          "price_cents": 299
+        },
+        {
+          "id": "basic",
+          "name": "Basic",
+          "price_cents": 399
+        },
+        {
+          "id": "standard",
+          "name": "Standard",
+          "price_cents": 799
+        },
+        {
+          "id": "premium",
+          "name": "Premium",
+          "price_cents": 999
+        }
+      ]
+    },
+    {
+      "id": "youtube_premium",
+      "name": "YouTube Premium",
+      "group": "Streaming",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "individual",
+          "name": "Individual",
+          "price_cents": null
+        },
+        {
+          "id": "family",
+          "name": "Family",
+          "price_cents": null
+        },
+        {
+          "id": "student",
+          "name": "Student",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "group": "Music",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": "spotify.com/zw/premium",
+      "plans": [
+        {
+          "id": "student",
+          "name": "Student",
+          "price_cents": 169
+        },
+        {
+          "id": "individual",
+          "name": "Individual",
+          "price_cents": 329
+        },
+        {
+          "id": "duo",
+          "name": "Duo",
+          "price_cents": 449
+        },
+        {
+          "id": "family",
+          "name": "Family",
+          "price_cents": 579
+        }
+      ]
+    },
+    {
+      "id": "apple_music",
+      "name": "Apple Music",
+      "group": "Music",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "individual",
+          "name": "Individual",
+          "price_cents": null
+        },
+        {
+          "id": "family",
+          "name": "Family",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "dstv",
+      "name": "DStv",
+      "group": "TV",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": "dstv.com/en-zw/news/151904",
+      "plans": [
+        {
+          "id": "starter",
+          "name": "Starter",
+          "price_cents": 900
+        },
+        {
+          "id": "select",
+          "name": "Select",
+          "price_cents": 2000
+        },
+        {
+          "id": "sports",
+          "name": "Sports",
+          "price_cents": 3000
+        },
+        {
+          "id": "movies_series",
+          "name": "Movies & Series",
+          "price_cents": 3200
+        },
+        {
+          "id": "ultimate",
+          "name": "Ultimate",
+          "price_cents": 6000
+        }
+      ]
+    },
+    {
+      "id": "starlink",
+      "name": "Starlink",
+      "group": "Internet",
+      "category": "Airtime & Data",
+      "currency": "USD",
+      "source": "starlink-prices.com/country/zw/usd",
+      "plans": [
+        {
+          "id": "residential_lite",
+          "name": "Residential Lite",
+          "price_cents": 3000
+        },
+        {
+          "id": "residential",
+          "name": "Residential",
+          "price_cents": 5000
+        }
+      ]
+    },
+    {
+      "id": "zol_fibre",
+      "name": "ZOL Fibre",
+      "group": "Internet",
+      "category": "Airtime & Data",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "my_plan",
+          "name": "My plan",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "telone",
+      "name": "TelOne",
+      "group": "Internet",
+      "category": "Airtime & Data",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "my_plan",
+          "name": "My plan",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "econet_data",
+      "name": "Econet data bundle",
+      "group": "Internet",
+      "category": "Airtime & Data",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "my_plan",
+          "name": "My plan",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "netone_data",
+      "name": "NetOne data bundle",
+      "group": "Internet",
+      "category": "Airtime & Data",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "my_plan",
+          "name": "My plan",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "icloud",
+      "name": "iCloud+",
+      "group": "Apps & storage",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": "support.apple.com/en-us/108047",
+      "plans": [
+        {
+          "id": "50_gb",
+          "name": "50 GB",
+          "price_cents": 99
+        },
+        {
+          "id": "200_gb",
+          "name": "200 GB",
+          "price_cents": 349
+        },
+        {
+          "id": "2_tb",
+          "name": "2 TB",
+          "price_cents": 1199
+        }
+      ]
+    },
+    {
+      "id": "google_one",
+      "name": "Google One",
+      "group": "Apps & storage",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "my_plan",
+          "name": "My plan",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "group": "Apps & storage",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "go",
+          "name": "Go",
+          "price_cents": null
+        },
+        {
+          "id": "plus",
+          "name": "Plus",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "rent",
+      "name": "Rent",
+      "group": "Home",
+      "category": "Rent",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "my_rent",
+          "name": "My rent",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "zesa",
+      "name": "ZESA tokens",
+      "group": "Home",
+      "category": "Bills & Utilities",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "my_plan",
+          "name": "My plan",
+          "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "water_rates",
+      "name": "Water and rates",
+      "group": "Home",
+      "category": "Bills & Utilities",
+      "currency": "USD",
+      "source": null,
+      "plans": [
+        {
+          "id": "my_plan",
+          "name": "My plan",
+          "price_cents": null
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'core/auth/auth.dart';
+import 'core/bills/bill_catalog.dart';
 import 'core/constants/app_theme.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/money/rates.dart';
@@ -42,6 +43,7 @@ void main() async {
   final prefs = await SharedPreferences.getInstance();
   final dbPath = p.join(await getDatabasesPath(), 'dalafin.db');
   final feeRules = await loadBundledFeeRules();
+  final billCatalog = await loadBundledBillCatalog();
   final tokenStore = SecureTokenStore();
   AuthTokens? tokens;
   try {
@@ -53,6 +55,7 @@ void main() async {
     overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
       bundledFeeRulesProvider.overrideWithValue(feeRules),
+      bundledBillCatalogProvider.overrideWithValue(billCatalog),
       tokenStoreProvider.overrideWithValue(tokenStore),
       initialTokensProvider.overrideWithValue(tokens),
       databaseProvider.overrideWithValue(AppDatabase(factory: databaseFactory, path: dbPath)),
@@ -124,6 +127,7 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
       if (mounted && ref.read(autoSyncProvider)) ref.read(syncProvider.notifier).push();
       if (mounted) ref.read(ratesProvider.notifier).refreshIfStale();
       if (mounted) ref.read(feeRulesProvider.notifier).refreshIfStale();
+      if (mounted) ref.read(billCatalogProvider.notifier).refreshIfStale();
       if (mounted) ref.read(reflectionReminderProvider.notifier).apply();
       if (mounted && ref.read(addonsProvider).rounds) ref.read(roundActionsProvider).syncReminders();
       _logRecurring();

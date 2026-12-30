@@ -46,6 +46,7 @@ flutter:
 
   assets:
     - assets/fees/tariffs.json
+    - assets/bills/catalog.json
 
   # Inter 4.1 (SIL Open Font License, see assets/fonts/Inter-OFL.txt), bundled so it works offline.
   fonts:

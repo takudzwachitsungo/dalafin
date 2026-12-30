@@ -14,6 +14,7 @@ import 'package:dalafin/core/media/photo_picker.dart';
 import 'package:dalafin/core/money/rates.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'package:dalafin/core/bills/bill_catalog.dart';
 import 'package:dalafin/core/fees/fee_engine.dart';
 import 'package:dalafin/core/fees/fee_rules_provider.dart';
 import 'package:dalafin/core/ui/blob_avatar.dart';
@@ -48,6 +49,9 @@ class TestHarness {
   /// The server's fee table never changes in tests unless set.
   final FakeTariffsApi tariffs = FakeTariffsApi();
 
+  /// The server's bill catalog never changes in tests unless set.
+  final FakeBillsApi bills = FakeBillsApi();
+
   /// Share prices the server would give; empty board by default.
   final FakePricesApi prices = FakePricesApi();
 
@@ -72,6 +76,8 @@ class TestHarness {
         tariffsApiProvider.overrideWithValue(tariffs),
         pricesApiProvider.overrideWithValue(prices),
         bundledFeeRulesProvider.overrideWithValue(testFeeRules),
+        billsApiProvider.overrideWithValue(bills),
+        bundledBillCatalogProvider.overrideWithValue(testBillCatalog),
         reminderSchedulerProvider.overrideWithValue(reminders),
         biometricsProvider.overrideWithValue(biometrics),
       ];
@@ -87,7 +93,7 @@ class TestHarness {
     final prefs = await SharedPreferences.getInstance();
     final db = await openTestDb();
     final raw = await db.db;
-    for (final t in ['share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events', 'recurring', 'transactions', 'day_closes', 'wishlist_items', 'category_limits', 'reflections', 'accounts']) {
+    for (final t in ['share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events', 'recurring', 'quick_spends', 'transactions', 'day_closes', 'wishlist_items', 'category_limits', 'reflections', 'accounts']) {
       await raw.delete(t);
     }
     final h = TestHarness(db, prefs, now ?? DateTime(2026, 11, 10, 12))..signedIn = signedIn;
@@ -204,6 +210,20 @@ class FakeBiometrics implements Biometrics {
 /// The bundled fee table, read from disk (tests run from the package root).
 final FeeRules testFeeRules =
     FeeRules.fromJson(jsonDecode(File('assets/fees/tariffs.json').readAsStringSync()) as Map<String, dynamic>);
+
+/// The bundled bill catalog, read from disk.
+final BillCatalog testBillCatalog =
+    BillCatalog.fromJson(jsonDecode(File('assets/bills/catalog.json').readAsStringSync()) as Map<String, dynamic>);
+
+class FakeBillsApi implements BillsApi {
+  int calls = 0;
+
+  @override
+  Future<BillsResponse> fetch(String? etag) async {
+    calls++;
+    return const BillsResponse(304, null, null);
+  }
+}
 
 class FakePricesApi implements PricesApi {
   Map<String, dynamic> board = {'fetched_at': null, 'boards': <String, dynamic>{}, 'prices': <dynamic>[]};
