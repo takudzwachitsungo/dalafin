@@ -31,6 +31,19 @@ void main() {
     expect(find.textContaining('32% more', findRichText: true), findsOneWidget);
   });
 
+  testWidgets('a_monthly_bill_is_not_a_spending_jump', (tester) async {
+    final h = await TestHarness.create(tester, now: now);
+    await h.prefsSave(tester);
+    await AccountRepository(h.db).create(testAccount('A', opening: 100000));
+    final txns = TransactionRepository(h.db);
+    await txns.add(testTxn('l', TxnType.expense, 'A', amount: 1000, category: 'Entertainment', at: DateTime(2026, 12, 3, 9)));
+    await txns.add(testTxn('t', TxnType.expense, 'A', amount: 1000, category: 'Entertainment', at: DateTime(2026, 12, 12, 9)));
+    await txns.add(testTxn('dstv', TxnType.expense, 'A', amount: 6000, category: 'Entertainment', at: DateTime(2026, 12, 12, 10))
+        .copyWith(fixed: true));
+    await h.pumpScreen(tester, const InsightsScreen());
+    expect(find.textContaining('% more', findRichText: true), findsNothing);
+  });
+
   testWidgets('icebox_action_opens_wishlist', (tester) async {
     final h = await TestHarness.create(tester, now: now);
     await h.prefsSave(tester);

@@ -102,8 +102,9 @@ class Txn {
   /// Logged by a fixed-bill rule: the plan already took it off, so it isn't daily spending.
   final bool fixed;
 
-  /// Round contributions move money to the group, they aren't daily spending.
-  bool get countsAsSpending => type == TxnType.expense && kind != 'round';
+  /// Round contributions move money to the group, and the plan already took fixed bills
+  /// off: neither is daily spending.
+  bool get countsAsSpending => type == TxnType.expense && kind != 'round' && !fixed;
 
   const Txn({
     required this.id,

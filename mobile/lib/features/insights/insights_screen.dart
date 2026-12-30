@@ -18,8 +18,9 @@ final insightsProvider = FutureProvider<List<Insight>>((ref) async {
   final txns = ref.watch(transactionRepositoryProvider);
   final budget = await ref.watch(todayBudgetProvider.future);
   return buildInsights(
-    thisWeekByCategory: await txns.expenseByCategory(weekStart, tomorrow),
-    lastWeekByCategory: await txns.expenseByCategory(lastWeekStart, weekStart),
+    // A monthly bill lands in one week only; it isn't a jump in spending.
+    thisWeekByCategory: await txns.expenseByCategory(weekStart, tomorrow, bills: false),
+    lastWeekByCategory: await txns.expenseByCategory(lastWeekStart, weekStart, bills: false),
     recentClosesNewestFirst: await ref.watch(dayCloseServiceProvider).recentCloses(7),
     streak: budget.streak,
     rolloverCents: budget.rolloverCents,

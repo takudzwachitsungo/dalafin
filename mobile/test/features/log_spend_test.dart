@@ -144,6 +144,17 @@ void main() {
     expect(back.occurredAt, DateTime(2026, 11, 10, 9), reason: 'edit keeps the original time');
   });
 
+  testWidgets('editing_a_logged_bill_keeps_it_fixed', (tester) async {
+    final h = await setup(tester);
+    final bill = testTxn('b', TxnType.expense, 'eco', amount: 579, category: 'Entertainment', at: DateTime(2026, 11, 10, 9))
+        .copyWith(fixed: true);
+    await TransactionRepository(h.db).add(bill);
+    await h.pumpScreen(tester, LogSpendScreen(editing: bill));
+    await tester.tap(find.byKey(const Key('save_expense')));
+    await tester.pumpAndSettle();
+    expect((await TransactionRepository(h.db).byId('b'))!.fixed, isTrue);
+  });
+
   testWidgets('wishlist_purchase_skips_pause', (tester) async {
     final h = await setup(tester);
     await WishlistRepository(h.db).add(WishlistItem(

@@ -522,6 +522,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         isImpulse: editing.isImpulse,
         note: note,
         emergencyReason: editing.emergencyReason,
+        fixed: editing.fixed,
         kind: _kindFor(account, providerFor(account.account.tariff)),
       ));
     } else {

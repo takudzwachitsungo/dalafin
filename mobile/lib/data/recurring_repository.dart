@@ -12,6 +12,12 @@ class RecurringRepository {
     return rows.map(RecurringRule.fromMap).toList();
   }
 
+  Future<RecurringRule?> byId(String id) async {
+    final db = await _app.db;
+    final rows = await db.query('recurring', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : RecurringRule.fromMap(rows.first);
+  }
+
   Future<void> create(RecurringRule r) async {
     final db = await _app.db;
     await db.insert('recurring', r.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);

@@ -13,15 +13,22 @@ import '../../../log_spend/presentation/screens/log_spend_screen.dart';
 enum ReportPeriod { week, month, year }
 
 class ReportData {
-  const ReportData(this.wins, this.heat, this.categories, {required this.budgetSoFarCents});
+  const ReportData(this.wins, this.heat, this.categories,
+      {required this.dailyByCategory, required this.budgetSoFarCents});
   final WeeklyWins wins;
   final List<(String, HeatStatus)> heat; // oldest first
+
+  /// Everything spent, fixed bills included.
   final List<CategoryProgress> categories;
+
+  /// The same without fixed bills: what the ring compares with the budget, which has them taken off.
+  final List<(String, int)> dailyByCategory;
 
   /// Daily limit × days in the period so far (the ring's "of $X").
   final int budgetSoFarCents;
 
-  int get spentCents => categories.fold(0, (a, c) => a + c.spentCents);
+  int get spentCents => dailyByCategory.fold(0, (a, c) => a + c.$2);
+  int get billsCents => categories.fold(0, (a, c) => a + c.spentCents) - spentCents;
 }
 
 final reportPeriodProvider = StateProvider<ReportPeriod>((ref) => ReportPeriod.month);
@@ -50,11 +57,13 @@ final reportProvider = FutureProvider.family<ReportData, ReportPeriod>((ref, per
     for (final c in expenseCategories) c: 0,
     ...await txns.expenseByCategory(from, tomorrow),
   };
+  final daily = await txns.expenseByCategory(from, tomorrow, bills: false);
   final limits = period == ReportPeriod.month ? await txns.getCategoryLimits() : const <String, int>{};
   return ReportData(
     weeklyWins(last14NewestFirst: closes.take(14).toList(), items: items, now: now),
     heatMap(closes.reversed.toList()),
     categoryProgress(spent, limits),
+    dailyByCategory: [for (final e in daily.entries) (e.key, e.value)]..sort((a, b) => b.$2.compareTo(a.$2)),
     budgetSoFarCents: dailyLimitCents(ref.watch(settingsProvider), today) * days,
   );
 });
@@ -107,6 +116,11 @@ class TrendsReportsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 28),
                   Center(child: _ring(data)),
+                  if (data.billsCents > 0) ...[
+                    const SizedBox(height: 12),
+                    Text('Plus ${formatCents(data.billsCents)} in fixed bills',
+                        key: const Key('ring_bills'), style: DT.caption, textAlign: TextAlign.center),
+                  ],
                   const SizedBox(height: 28),
                   // Like the reference: only categories with spending (or a limit to watch).
                   for (final c in data.categories.where((c) => c.spentCents > 0 || c.limitCents != null))
@@ -149,7 +163,7 @@ class TrendsReportsScreen extends ConsumerWidget {
       size: 200,
       stroke: 18,
       budgetCents: data.budgetSoFarCents,
-      segments: [for (final c in data.categories) (DT.categoryColor(c.category), c.spentCents)],
+      segments: [for (final (category, cents) in data.dailyByCategory) (DT.categoryColor(category), cents)],
       center: spent == 0
           ? Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(Iconsax.chart_2_copy, color: DT.text3, size: 28),

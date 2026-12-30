@@ -19,9 +19,12 @@ class TransactionRepository {
     return total;
   }
 
-  static const _spendFilter =
+  static const _expenseFilter =
       "WHERE t.type = 'expense' AND COALESCE(t.kind, '') != 'round' AND a.account_type != 'investment' "
       "AND t.occurred_at >= ? AND t.occurred_at < ?";
+
+  /// Daily spending: fixed bills are left out, since the plan already took them off.
+  static const _spendFilter = '$_expenseFilter AND t.fixed = 0';
 
   Future<void> add(Txn txn) async {
     final db = await _app.db;
@@ -74,11 +77,13 @@ class TransactionRepository {
   }
 
   /// Expense totals (`amount + fee`) per category for `from <= t < to`, in USD cents.
-  Future<Map<String, int>> expenseByCategory(DateTime from, DateTime to) async {
+  /// Fixed bills count unless [bills] is false.
+  Future<Map<String, int>> expenseByCategory(DateTime from, DateTime to, {bool bills = true}) async {
     final db = await _app.db;
     final rows = await db.rawQuery(
       "SELECT COALESCE(t.category, 'Other') AS c, a.currency AS cur, SUM(t.amount_cents + t.fee_cents) AS s "
-      "FROM transactions t JOIN accounts a ON a.id = t.account_id $_spendFilter GROUP BY c, a.currency",
+      "FROM transactions t JOIN accounts a ON a.id = t.account_id "
+      "${bills ? _expenseFilter : _spendFilter} GROUP BY c, a.currency",
       [from.toIso8601String(), to.toIso8601String()],
     );
     final out = <String, int>{};

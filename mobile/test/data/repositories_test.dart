@@ -51,6 +51,18 @@ void main() {
     expect(await txns.byId('e'), isNull);
   });
 
+  test('fixed_bill_spend_does_not_count_against_the_day', () async {
+    final at = DateTime(2026, 11, 10, 9);
+    await txns.add(testTxn('bill', TxnType.expense, 'A', amount: 579, category: 'Entertainment', at: at).copyWith(fixed: true));
+    await txns.add(testTxn('kombi', TxnType.expense, 'A', amount: 100, category: 'Transport', at: at));
+    expect(await txns.expenseSpentOn('2026-11-10'), 100, reason: 'the plan already took the bill off');
+    final from = DateTime(2026, 11), to = DateTime(2026, 12);
+    expect(await txns.expenseByCategory(from, to), {'Entertainment': 579, 'Transport': 100});
+    expect(await txns.expenseByCategory(from, to, bills: false), {'Transport': 100});
+    expect((await txns.byId('bill'))!.countsAsSpending, isFalse);
+    expect(await balanceOf('A'), 9321, reason: 'it still leaves the wallet');
+  });
+
   test('negative_balance_allowed', () async {
     await txns.add(testTxn('e', TxnType.expense, 'B', amount: 300));
     expect(await balanceOf('B'), -300);

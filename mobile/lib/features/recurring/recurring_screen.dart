@@ -7,8 +7,10 @@ import '../../core/ui/kit.dart';
 import '../../domain/models.dart';
 import '../../domain/recurring.dart';
 import '../log_spend/presentation/screens/log_spend_screen.dart';
+import '../wallets/balance_picker.dart' show currencyLabel;
 import 'income_rule_sheet.dart';
 import 'recurring.dart';
+import 'recurring_actions.dart';
 
 /// Everything that logs itself, income then spending: what, how often, which wallet; pause or delete.
 class RecurringScreen extends ConsumerWidget {
@@ -20,10 +22,7 @@ class RecurringScreen extends ConsumerWidget {
     final wallets = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
     Account? walletOf(RecurringRule r) => wallets.where((w) => w.account.id == r.accountId).firstOrNull?.account;
 
-    Future<void> save(RecurringRule r) async {
-      await ref.read(recurringRepositoryProvider).save(r);
-      ref.read(dataVersionProvider.notifier).state++;
-    }
+    final actions = ref.read(recurringActionsProvider);
 
     Future<void> delete(RecurringRule r) async {
       final yes = await confirmDialog(
@@ -34,9 +33,7 @@ class RecurringScreen extends ConsumerWidget {
         confirmLabel: 'Delete',
         danger: true,
       );
-      if (!yes) return;
-      await ref.read(recurringRepositoryProvider).delete(r.id);
-      ref.read(dataVersionProvider.notifier).state++;
+      if (yes) await actions.deleteRule(r);
     }
 
     Widget card(RecurringRule r) {
@@ -48,6 +45,7 @@ class RecurringScreen extends ConsumerWidget {
         child: DCard(
           key: Key('recurring_${r.id}'),
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          onTap: () => showFormSheet<void>(context, _AmountSheet(rule: r, currency: wallet?.currency ?? 'USD')),
           child: Row(children: [
             IconTile(
               icon: income ? Iconsax.money_recive_copy : DT.categoryIcon(r.category),
@@ -71,7 +69,7 @@ class RecurringScreen extends ConsumerWidget {
               key: Key('rec_pause_${r.id}'),
               value: !r.paused,
               activeTrackColor: DT.lime,
-              onChanged: (on) => save(r.copyWith(paused: !on)),
+              onChanged: (on) => actions.setPaused(r, !on),
             ),
             IconButton(
               key: Key('rec_delete_${r.id}'),
@@ -121,6 +119,58 @@ class RecurringScreen extends ConsumerWidget {
           ],
         ]),
       ),
+    );
+  }
+}
+
+/// Prices go up and pay changes: a new amount from the next time it's logged.
+class _AmountSheet extends ConsumerStatefulWidget {
+  const _AmountSheet({required this.rule, required this.currency});
+  final RecurringRule rule;
+  final String currency;
+
+  @override
+  ConsumerState<_AmountSheet> createState() => _AmountSheetState();
+}
+
+class _AmountSheetState extends ConsumerState<_AmountSheet> {
+  late final _amount = TextEditingController(
+      text: '${widget.rule.amountCents ~/ 100}.${(widget.rule.amountCents % 100).toString().padLeft(2, '0')}');
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(int cents) async {
+    setState(() => _saving = true);
+    await ref.read(recurringActionsProvider).updateAmount(widget.rule, cents);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cents = parseToCents(_amount.text.trim()) ?? 0;
+    return FormSheet(
+      title: widget.rule.title,
+      icon: Iconsax.edit_2_copy,
+      submitLabel: 'Save',
+      submitKey: const Key('rec_amount_save'),
+      onSubmit: cents > 0 && !_saving ? () => _save(cents) : null,
+      children: [
+        DTextField(
+          key: const Key('rec_amount'),
+          controller: _amount,
+          label: 'Amount',
+          hint: '0.00',
+          prefix: widget.currency == 'USD' ? r'$ ' : '${currencyLabel(widget.currency)} ',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+        ),
+        Text('Used from the next time it is logged. What\'s already in History stays the same.', style: DT.caption),
+      ],
     );
   }
 }

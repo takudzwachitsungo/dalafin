@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/core/money/rates.dart';
+import 'package:dalafin/core/providers.dart';
 import 'package:dalafin/core/utils/tariff_calculator.dart' show TariffType;
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/recurring_repository.dart';
+import 'package:dalafin/data/settings_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/domain/models.dart';
 import 'package:dalafin/domain/recurring.dart';
 import 'package:dalafin/features/log_spend/presentation/screens/log_spend_screen.dart';
+import 'package:dalafin/features/recurring/recurring.dart';
+import 'package:dalafin/features/recurring/recurring_actions.dart';
 import 'package:dalafin/features/recurring/recurring_screen.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_db.dart';
@@ -33,6 +39,23 @@ RecurringRule transport({DateTime? lastRun, String account = 'cash'}) => Recurri
       startDay: DateTime(2026, 11, 1),
       lastRunDay: lastRun,
     );
+
+/// Each read answers later than the one before, so a second tap can read before the
+/// first has finished and act after it.
+class _SlowReads extends RecurringRepository {
+  _SlowReads(super.app);
+  int _reads = 0;
+
+  @override
+  Future<RecurringRule?> byId(String id) async {
+    final wait = 2000 * _reads++;
+    final r = await super.byId(id);
+    for (var i = 0; i < wait; i++) {
+      await null;
+    }
+    return r;
+  }
+}
 
 void main() {
   testWidgets('log_spend_repeat_daily_saves_a_rule', (tester) async {
@@ -247,5 +270,196 @@ void main() {
     final spending = tester.getTopLeft(find.byKey(const Key('rec_spending_header'))).dy;
     final kombi = tester.getTopLeft(find.byKey(const Key('recurring_r1'))).dy;
     expect(income < pay && pay < spending && spending < kombi, isTrue);
+  });
+
+  group('fixed bills', () {
+    RecurringRule bill({String id = 'spotify', int cents = 579, String account = 'cash'}) => RecurringRule(
+          id: id,
+          amountCents: cents,
+          category: 'Entertainment',
+          note: 'Spotify Family',
+          accountId: account,
+          repeat: Repeat.monthly,
+          monthDay: 10,
+          startDay: DateTime(2026, 11, 1),
+          fixed: true,
+        );
+
+    /// Fixed bills in the plan start at [fixed].
+    Future<(TestHarness, ProviderContainer)> open(WidgetTester tester, {int fixed = 0}) async {
+      final h = await TestHarness.create(tester,
+          now: now,
+          settings: BudgetSettings(
+              monthlyIncomeCents: 60000, fixedExpensesCents: fixed, onboarded: true, startDate: DateTime(2026, 11, 1)));
+      await AccountRepository(h.db).create(testAccount('cash', opening: 50000));
+      final c = ProviderContainer(overrides: h.overrides);
+      addTearDown(c.dispose);
+      return (h, c);
+    }
+
+    int planFixed(ProviderContainer c) => c.read(settingsProvider).fixedExpensesCents;
+    Future<RecurringRule> only(TestHarness h) async => (await RecurringRepository(h.db).list()).single;
+
+    testWidgets('adding_a_fixed_bill_adds_its_monthly_cost_to_the_plan', (tester) async {
+      final (h, c) = await open(tester);
+      final before = c.read(dataVersionProvider);
+      expect(await c.read(recurringActionsProvider).addRule(bill()), 579);
+      expect(planFixed(c), 579);
+      expect((await only(h)).planCents, 579);
+      expect(c.read(dataVersionProvider), greaterThan(before));
+    });
+
+    testWidgets('a_rule_that_is_not_fixed_leaves_the_plan_alone', (tester) async {
+      final (h, c) = await open(tester, fixed: 15000);
+      expect(await c.read(recurringActionsProvider).addRule(transport()), 0);
+      await c.read(recurringActionsProvider).setPaused(await only(h), true);
+      await c.read(recurringActionsProvider).deleteRule(await only(h));
+      expect(planFixed(c), 15000);
+    });
+
+    testWidgets('zig_bill_converts_at_todays_rate', (tester) async {
+      final (h, c) = await open(tester);
+      h.rates.perUsd = {'ZWG': 25};
+      await c.read(ratesProvider.notifier).refreshIfStale();
+      await AccountRepository(h.db).create(testAccount('zig').copyWith(currency: 'ZWG'));
+      expect(await c.read(recurringActionsProvider).addRule(bill(cents: 25000, account: 'zig')), 1000);
+      expect(planFixed(c), 1000);
+      expect((await only(h)).planCents, 1000);
+    });
+
+    testWidgets('zig_bill_without_rate_adds_nothing', (tester) async {
+      final (h, c) = await open(tester, fixed: 200);
+      await AccountRepository(h.db).create(testAccount('zig').copyWith(currency: 'ZWG'));
+      expect(await c.read(recurringActionsProvider).addRule(bill(cents: 25000, account: 'zig')), isNull);
+      expect(planFixed(c), 200);
+      expect((await only(h)).planCents, 0, reason: 'the bill is still saved');
+    });
+
+    testWidgets('deleting_and_pausing_take_it_back_off_never_below_zero', (tester) async {
+      final (h, c) = await open(tester, fixed: 1000);
+      final actions = c.read(recurringActionsProvider);
+      await actions.addRule(bill());
+      expect(planFixed(c), 1579);
+      await actions.setPaused(await only(h), true);
+      expect(planFixed(c), 1000);
+      await actions.setPaused(await only(h), false);
+      expect(planFixed(c), 1579);
+      // They typed a lower figure in Plan since.
+      await c.read(settingsProvider.notifier).save(c.read(settingsProvider).copyWith(fixedExpensesCents: 300));
+      await actions.deleteRule(await only(h));
+      expect(planFixed(c), 0);
+      expect(await RecurringRepository(h.db).list(), isEmpty);
+    });
+
+    testWidgets('deleting_a_paused_bill_does_not_take_it_off_again', (tester) async {
+      final (h, c) = await open(tester, fixed: 1000);
+      final actions = c.read(recurringActionsProvider);
+      await actions.addRule(bill());
+      await actions.setPaused(await only(h), true);
+      await actions.deleteRule(await only(h));
+      expect(planFixed(c), 1000);
+    });
+
+    testWidgets('pausing_twice_takes_it_off_once', (tester) async {
+      final (h, c) = await open(tester, fixed: 1000);
+      final actions = c.read(recurringActionsProvider);
+      await actions.addRule(bill());
+      final stale = await only(h); // what a quick double tap passes both times
+      await actions.setPaused(stale, true);
+      await actions.setPaused(stale, true);
+      expect(planFixed(c), 1000);
+      expect((await only(h)).paused, isTrue);
+    });
+
+    testWidgets('two_taps_at_once_take_it_off_once', (tester) async {
+      final (h, _) = await open(tester, fixed: 1000);
+      final c = ProviderContainer(
+          overrides: [...h.overrides, recurringRepositoryProvider.overrideWithValue(_SlowReads(h.db))]);
+      addTearDown(c.dispose);
+      final actions = c.read(recurringActionsProvider);
+      await actions.addRule(bill());
+      final r = await only(h);
+      await Future.wait([actions.setPaused(r, true), actions.setPaused(r, true)]);
+      expect(planFixed(c), 1000);
+    });
+
+    testWidgets('changing_the_amount_moves_the_plan_by_the_difference', (tester) async {
+      final (h, c) = await open(tester, fixed: 1000);
+      final actions = c.read(recurringActionsProvider);
+      await actions.addRule(bill());
+      await actions.updateAmount(await only(h), 699);
+      expect(planFixed(c), 1699);
+      expect(((await only(h)).amountCents, (await only(h)).planCents), (699, 699));
+      await actions.setPaused(await only(h), true);
+      await actions.updateAmount(await only(h), 799);
+      expect(planFixed(c), 1000, reason: 'a paused bill is not in the plan');
+      await actions.setPaused(await only(h), false);
+      expect(planFixed(c), 1799);
+    });
+
+    testWidgets('resuming_does_not_log_the_days_it_was_paused', (tester) async {
+      final (h, c) = await open(tester);
+      final actions = c.read(recurringActionsProvider);
+      await actions.addRule(transport(lastRun: DateTime(2026, 10, 20)).copyWith(paused: true));
+      await actions.setPaused(await only(h), false);
+      await c.read(recurringRunnerProvider).run();
+      final days = [for (final t in await allTxns(h)) DateTime(t.occurredAt.year, t.occurredAt.month, t.occurredAt.day)];
+      expect(days, [DateTime(2026, 11, 10)], reason: 'only today, not three weeks of kombi nobody took');
+    });
+
+    testWidgets('resuming_before_the_start_day_still_waits_for_it', (tester) async {
+      final (h, c) = await open(tester);
+      final actions = c.read(recurringActionsProvider);
+      final r = RecurringRule(
+          id: 'r', amountCents: 200, category: 'Transport', accountId: 'cash', repeat: Repeat.daily, startDay: DateTime(2026, 11, 11));
+      await actions.addRule(r);
+      await actions.setPaused(await only(h), true);
+      await actions.setPaused(await only(h), false);
+      await c.read(recurringRunnerProvider).run();
+      expect(await allTxns(h), isEmpty);
+    });
+
+    testWidgets('runner_marks_bill_spends_fixed', (tester) async {
+      final (h, c) = await open(tester);
+      await c.read(recurringActionsProvider).addRule(bill());
+      await c.read(recurringRunnerProvider).run();
+      final t = (await allTxns(h)).single;
+      expect((t.fixed, t.type, t.note), (true, TxnType.expense, 'Spotify Family'));
+      expect(await TransactionRepository(h.db).expenseSpentOn('2026-11-10'), 0);
+    });
+
+    testWidgets('screen_pause_and_delete_update_the_plan', (tester) async {
+      final (h, c) = await open(tester, fixed: 1000);
+      await c.read(recurringActionsProvider).addRule(bill());
+      await h.pumpScreen(tester, const RecurringScreen());
+      int fixed() => SettingsRepository(h.prefs).load().fixedExpensesCents;
+      expect(fixed(), 1579);
+      await tester.tap(find.byKey(const Key('rec_pause_spotify')));
+      await tester.pumpAndSettle();
+      expect(fixed(), 1000);
+      await tester.tap(find.byKey(const Key('rec_pause_spotify')));
+      await tester.pumpAndSettle();
+      expect(fixed(), 1579);
+      await tester.tap(find.byKey(const Key('rec_delete_spotify')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('dialog_confirm')));
+      await tester.pumpAndSettle();
+      expect(fixed(), 1000);
+    });
+
+    testWidgets('tapping_a_rule_changes_its_amount', (tester) async {
+      final (h, c) = await open(tester, fixed: 1000);
+      await c.read(recurringActionsProvider).addRule(bill());
+      await h.pumpScreen(tester, const RecurringScreen());
+      await tester.tap(find.text('Spotify Family'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('rec_amount')), '6.99');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('rec_amount_save')));
+      await tester.pumpAndSettle();
+      expect((await only(h)).amountCents, 699);
+      expect(SettingsRepository(h.prefs).load().fixedExpensesCents, 1699);
+      expect(find.textContaining(r'$6.99'), findsOneWidget);
+    });
   });
 }

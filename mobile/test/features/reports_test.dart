@@ -97,6 +97,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ring_leaves_out_fixed_bills_and_says_so', (tester) async {
+    final h = await setup(tester); // $77.00 of daily spending
+    await TransactionRepository(h.db).add(
+        testTxn('n', TxnType.expense, 'cash', amount: 799, category: 'Entertainment', at: DateTime(2026, 11, 17, 9))
+            .copyWith(fixed: true));
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    final total = find.descendant(of: find.byKey(const Key('ring_total')), matching: find.byType(Text));
+    expect(tester.widget<Text>(total).data, r'$77.00', reason: 'its budget already has the bills taken off');
+    expect(tester.widget<Text>(find.byKey(const Key('ring_bills'))).data, r'Plus $7.99 in fixed bills');
+    expect(find.widgetWithText(CategoryBar, 'Entertainment'), findsOneWidget, reason: 'the list still shows it');
+  });
+
+  testWidgets('no_bills_line_without_fixed_bills', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const TrendsReportsScreen());
+    expect(find.byKey(const Key('ring_bills')), findsNothing);
+  });
+
   testWidgets('ring_budget_starts_at_onboarding', (tester) async {
     final h = await setup(tester);
     await h.pumpScreen(tester, const TrendsReportsScreen());
