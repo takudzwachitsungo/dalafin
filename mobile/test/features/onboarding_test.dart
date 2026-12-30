@@ -1,134 +1,273 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/core/utils/tariff_calculator.dart';
 import 'package:dalafin/data/account_repository.dart';
+import 'package:dalafin/data/recurring_repository.dart';
 import 'package:dalafin/data/settings_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
+import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/domain/recurring.dart';
 import '../helpers/test_app.dart';
 
-Future<void> enterMoney(WidgetTester tester, String key, String value) async {
+Future<void> enter(WidgetTester tester, String key, String value) async {
+  await tester.ensureVisible(find.byKey(Key(key)));
   await tester.enterText(find.byKey(Key(key)), value);
   await tester.pump();
 }
 
-/// The first spend and reminder steps can be skipped.
-Future<void> skipOptionalSteps(WidgetTester tester) async {
-  for (var i = 0; i < 2; i++) {
-    await tester.tap(find.byKey(const Key('onboarding_skip')));
-    await tester.pumpAndSettle();
-  }
+Future<void> tapKey(WidgetTester tester, String key) async {
+  await tester.ensureVisible(find.byKey(Key(key)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key(key)));
+  await tester.pumpAndSettle();
 }
 
+Future<void> next(WidgetTester tester) => tapKey(tester, 'onboarding_next');
+Future<void> skip(WidgetTester tester) => tapKey(tester, 'onboarding_skip');
+Future<void> finish(WidgetTester tester) => tapKey(tester, 'onboarding_finish');
+
+bool nextEnabled(WidgetTester tester) =>
+    tester.widget<ElevatedButton>(find.byKey(const Key('onboarding_next'))).onPressed != null;
+
+/// What the DTextField keyed [key] holds.
+String fieldText(WidgetTester tester, String key) => tester
+    .widget<TextField>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField)))
+    .controller!
+    .text;
+
+/// From the plan page to Home, skipping the reminder.
+Future<void> planToHome(WidgetTester tester) async {
+  await next(tester);
+  await skip(tester);
+  await finish(tester);
+}
+
+Future<List<AccountWithBalance>> accountsOf(TestHarness h) => AccountRepository(h.db).listWithBalances();
+
 void main() {
+  final today = DateTime(2026, 11, 10, 12); // a Tuesday
+
   testWidgets('fresh_install_shows_onboarding', (tester) async {
     final h = await TestHarness.create(tester);
     await h.pumpApp(tester);
     expect(find.byKey(const Key('onboarding')), findsOneWidget);
+    expect(find.text('How much do you have right now?'), findsOneWidget);
   });
 
-  testWidgets('income_required', (tester) async {
-    final h = await TestHarness.create(tester);
+  testWidgets('plan_income_required', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
     await h.pumpApp(tester);
-    final next = find.byKey(const Key('onboarding_next'));
-    expect(tester.widget<ElevatedButton>(next).onPressed, isNull);
-    await enterMoney(tester, 'income_field', '600');
-    expect(tester.widget<ElevatedButton>(next).onPressed, isNotNull);
+    await next(tester);
+    await skip(tester);
+    expect(nextEnabled(tester), isFalse);
+    await enter(tester, 'income_field', '600');
+    expect(nextEnabled(tester), isTrue);
   });
 
   testWidgets('completing_onboarding_creates_wallets_and_limit', (tester) async {
-    final h = await TestHarness.create(tester, now: DateTime(2026, 11, 10, 12));
+    final h = await TestHarness.create(tester, now: today);
     await h.pumpApp(tester);
-
-    await enterMoney(tester, 'income_field', '600');
-    await enterMoney(tester, 'fixed_field', '150');
-    await enterMoney(tester, 'savings_field', '0');
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
-
-    // Wallet page: defaults kept (Cash, EcoCash USD, Bank Card on; ZiG off).
-    expect(find.text('EcoCash ZiG'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
-    await skipOptionalSteps(tester);
+    await next(tester);
+    await skip(tester);
+    await enter(tester, 'income_field', '600');
+    await enter(tester, 'fixed_field', '150');
+    await enter(tester, 'savings_field', '0');
+    await next(tester);
+    await skip(tester);
 
     expect(find.text(r'$15.00'), findsOneWidget, reason: 'Nov has 30 days: 450/30');
-    await tester.tap(find.byKey(const Key('onboarding_finish')));
-    await tester.pumpAndSettle();
+    await finish(tester);
 
     expect(find.byKey(const Key('onboarding')), findsNothing);
     expect(find.byKey(const Key('nav_home')), findsOneWidget);
-
     final settings = SettingsRepository(h.prefs).load();
     expect(settings.onboarded, isTrue);
     expect(settings.monthlyIncomeCents, 60000);
     expect(settings.fixedExpensesCents, 15000);
     expect(settings.startDate, DateTime(2026, 11, 10));
-    final wallets = await AccountRepository(h.db).listWithBalances();
-    expect(wallets.map((w) => w.account.name), ['USD Cash', 'EcoCash USD', 'Bank Card']);
+    expect((await accountsOf(h)).map((w) => (w.account.name, w.account.currency)),
+        [('Cash', 'USD'), ('EcoCash', 'USD'), ('Bank', 'USD')]);
   });
 
-  testWidgets('wallet_opening_balance_saved', (tester) async {
-    final h = await TestHarness.create(tester);
+  testWidgets('money_now_creates_dual_ecocash_wallet', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
     await h.pumpApp(tester);
-    await enterMoney(tester, 'income_field', '600');
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
-    await enterMoney(tester, 'opening_EcoCash USD', '30.50');
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
-    await skipOptionalSteps(tester);
-    await tester.tap(find.byKey(const Key('onboarding_finish')));
-    await tester.pumpAndSettle();
-    final wallets = await AccountRepository(h.db).listWithBalances();
-    expect(wallets.firstWhere((w) => w.account.name == 'EcoCash USD').balanceCents, 3050);
+    await enter(tester, 'ob_ecocash_USD', '40');
+    await enter(tester, 'ob_ecocash_ZWG', '350');
+    await next(tester);
+    await skip(tester);
+    await enter(tester, 'income_field', '600');
+    await planToHome(tester);
+
+    final eco = [for (final a in await accountsOf(h)) if (a.account.name == 'EcoCash') a];
+    expect(eco.map((a) => (a.account.currency, a.balanceCents, a.account.tariff)), [
+      ('USD', 4000, TariffType.ecocashUsd),
+      ('ZWG', 35000, TariffType.ecocashZig),
+    ]);
+    expect(eco[0].account.walletId, isNotNull);
+    expect(eco[0].account.walletId, eco[1].account.walletId);
   });
 
-  testWidgets('tour_logs_first_spend_and_sets_reminder', (tester) async {
-    final h = await TestHarness.create(tester, now: DateTime(2026, 11, 10, 12));
+  testWidgets('usd_only_wallet_gets_no_zig_balance', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
     await h.pumpApp(tester);
-    await enterMoney(tester, 'income_field', '600');
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
+    await enter(tester, 'ob_cash_USD', '25');
+    await tapKey(tester, 'ob_wallet_bank'); // no bank account
+    await next(tester);
+    await skip(tester);
+    await enter(tester, 'income_field', '600');
+    await planToHome(tester);
+    expect((await accountsOf(h)).map((a) => (a.account.name, a.account.currency, a.balanceCents)),
+        [('Cash', 'USD', 2500), ('EcoCash', 'USD', 0)]);
+  });
 
-    expect(find.text('3 of 5'), findsOneWidget);
-    await enterMoney(tester, 'tour_spend_amount', '3');
-    await tester.tap(find.byKey(const Key('tour_cat_Transport')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
+  testWidgets('money_now_needs_a_wallet_and_readable_amounts', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    await h.pumpApp(tester);
+    await enter(tester, 'ob_cash_USD', '1,200');
+    expect(nextEnabled(tester), isFalse, reason: 'better to ask than to save it as 0');
+    await enter(tester, 'ob_cash_USD', '1200');
+    expect(nextEnabled(tester), isTrue);
+    for (final w in ['cash', 'ecocash', 'bank']) {
+      await tapKey(tester, 'ob_wallet_$w');
+    }
+    expect(nextEnabled(tester), isFalse);
+  });
 
-    expect(find.text('4 of 5'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('tour_rem_1930')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
+  testWidgets('salary_rule_starts_tomorrow_and_prefills_plan', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    await h.pumpApp(tester);
+    await enter(tester, 'ob_bank_USD', '80');
+    await next(tester);
+    await tapKey(tester, 'ob_add_income');
+    expect(nextEnabled(tester), isFalse, reason: 'an income needs an amount');
+    await enter(tester, 'ob_inc_amount_0', '600');
+    await tapKey(tester, 'ob_inc_wallet_0_bank');
+    await next(tester);
+    expect(fieldText(tester, 'income_field'), '600.00');
+    await planToHome(tester);
 
+    final rule = (await RecurringRepository(h.db).list()).single;
+    final bank = (await accountsOf(h)).firstWhere((a) => a.account.name == 'Bank');
+    expect(rule.type, RecurringType.income);
+    expect(rule.title, 'Salary');
+    expect((rule.amountCents, rule.repeat, rule.monthDay), (60000, Repeat.monthly, 10));
+    expect(rule.accountId, bank.account.id);
+    expect(rule.startDay, DateTime(2026, 11, 11));
+    expect(bank.balanceCents, 8000, reason: "today's pay is already in what they typed");
+    expect(await TransactionRepository(h.db).inRange(DateTime(2026, 11, 1), DateTime(2026, 12, 1)), isEmpty);
+    expect(SettingsRepository(h.prefs).load().monthlyIncomeCents, 60000);
+  });
+
+  testWidgets('weekly_income_prefills_monthly_equivalent', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    await h.pumpApp(tester);
+    await next(tester);
+    await tapKey(tester, 'ob_add_income');
+    await enter(tester, 'ob_inc_title_0', 'Market stall');
+    await enter(tester, 'ob_inc_amount_0', '100');
+    await tapKey(tester, 'ob_inc_rep_0_weekly');
+    await tapKey(tester, 'ob_inc_wd_0_5');
+    await next(tester);
+    expect(fieldText(tester, 'income_field'), '433.33');
+    await planToHome(tester);
+    final rule = (await RecurringRepository(h.db).list()).single;
+    expect((rule.title, rule.repeat, rule.weekday), ('Market stall', Repeat.weekly, DateTime.friday));
+  });
+
+  testWidgets('typed_plan_income_is_kept', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    await h.pumpApp(tester);
+    await next(tester);
+    await tapKey(tester, 'ob_add_income');
+    await enter(tester, 'ob_inc_amount_0', '600');
+    await next(tester);
+    await enter(tester, 'income_field', '700');
+    await tapKey(tester, 'onboarding_back');
+    await enter(tester, 'ob_inc_amount_0', '650');
+    await next(tester);
+    expect(fieldText(tester, 'income_field'), '700');
+  });
+
+  testWidgets('removed_or_skipped_income_is_not_saved', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    await h.pumpApp(tester);
+    await next(tester);
+    await tapKey(tester, 'ob_add_income');
+    await enter(tester, 'ob_inc_amount_0', '600');
+    await tapKey(tester, 'ob_add_income');
+    await enter(tester, 'ob_inc_amount_1', '50');
+    await tapKey(tester, 'ob_inc_remove_0');
+    expect(fieldText(tester, 'ob_inc_amount_0'), '50', reason: 'the other one stays');
+    await skip(tester);
+    expect(fieldText(tester, 'income_field'), isEmpty);
+    await enter(tester, 'income_field', '600');
+    await planToHome(tester);
+    expect(await RecurringRepository(h.db).list(), isEmpty);
+  });
+
+  testWidgets('zig_income_uses_the_rate_and_adds_a_zig_balance', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    h.rates.perUsd = {'ZWG': 25};
+    await h.pumpApp(tester);
+    await next(tester);
+    await tapKey(tester, 'ob_add_income');
+    await enter(tester, 'ob_inc_amount_0', '5000');
+    await tapKey(tester, 'ob_inc_cur_0_ZWG');
+    await tapKey(tester, 'ob_inc_wallet_0_bank');
+    await next(tester);
+    expect(fieldText(tester, 'income_field'), '200.00', reason: 'rates are fetched during Get started');
+    expect(find.byKey(const Key('ob_no_zig_rate')), findsNothing);
+    await planToHome(tester);
+
+    final rule = (await RecurringRepository(h.db).list()).single;
+    final bank = [for (final a in await accountsOf(h)) if (a.account.name == 'Bank') a.account];
+    expect(bank.map((a) => a.currency), ['USD', 'ZWG']);
+    expect(rule.accountId, bank[1].id);
+    expect(bank[0].walletId, bank[1].walletId);
+  });
+
+  testWidgets('zig_income_without_rate_is_left_out_and_says_so', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    await h.pumpApp(tester);
+    await next(tester);
+    await tapKey(tester, 'ob_add_income');
+    await enter(tester, 'ob_inc_amount_0', '600');
+    await tapKey(tester, 'ob_add_income');
+    await enter(tester, 'ob_inc_amount_1', '5000');
+    await tapKey(tester, 'ob_inc_cur_1_ZWG');
+    await next(tester);
+    expect(fieldText(tester, 'income_field'), '600.00');
+    expect(tester.widget<Text>(find.byKey(const Key('ob_no_zig_rate'))).data,
+        contains("No ZiG rate yet, so ZiG income isn't included"));
+  });
+
+  testWidgets('onboarding_has_no_first_spend_step', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    await h.pumpApp(tester);
+    expect(find.text('1 of 5'), findsOneWidget);
+    await next(tester);
+    await skip(tester);
+    await enter(tester, 'income_field', '600');
+    await next(tester);
+    expect(find.text('When should Dalafin remind you?'), findsOneWidget);
+    await tapKey(tester, 'tour_rem_1930');
+    await next(tester);
     expect(find.text('5 of 5'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('onboarding_finish')));
-    await tester.pumpAndSettle();
+    await finish(tester);
 
-    final txns = await TransactionRepository(h.db).inRange(DateTime(2026, 11, 10), DateTime(2026, 11, 11));
-    expect(txns, hasLength(1));
-    expect(txns.single.amountCents, 300);
-    expect(txns.single.category, 'Transport');
-    final cash = (await AccountRepository(h.db).listWithBalances()).firstWhere((w) => w.account.name == 'USD Cash');
-    expect(txns.single.accountId, cash.account.id);
+    expect(await TransactionRepository(h.db).inRange(DateTime(2026, 11, 10), DateTime(2026, 11, 11)), isEmpty);
     expect(h.reminders.log, ['daily 19:30']);
     expect(h.prefs.getString('reminder_time'), '19:30');
   });
 
   testWidgets('home_has_no_checklist_after_tour', (tester) async {
-    final h = await TestHarness.create(tester, now: DateTime(2026, 11, 10, 12));
+    final h = await TestHarness.create(tester, now: today);
     await h.pumpApp(tester);
-    await enterMoney(tester, 'income_field', '600');
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('onboarding_next')));
-    await tester.pumpAndSettle();
-    await skipOptionalSteps(tester);
-    await tester.tap(find.byKey(const Key('onboarding_finish')));
-    await tester.pumpAndSettle();
+    await next(tester);
+    await skip(tester);
+    await enter(tester, 'income_field', '600');
+    await planToHome(tester);
     expect(find.byKey(const Key('nav_home')), findsOneWidget);
     expect(find.byKey(const Key('get_started')), findsNothing);
     expect(h.reminders.log, isEmpty);

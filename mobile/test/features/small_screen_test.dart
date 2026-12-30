@@ -70,4 +70,21 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('key_1')), findsNothing, reason: 'system keyboard is up, so the keypad steps aside');
   });
+
+  testWidgets('get_started_fits_small_screen_big_text', (tester) async {
+    final h = await TestHarness.create(tester);
+    bigText(tester, 1.3);
+    await h.pumpApp(tester, size: small);
+    expect(tester.takeException(), isNull, reason: 'money now');
+    final page = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.byKey(const Key('ob_bank_ZWG')), 120, scrollable: page);
+    expect(tester.takeException(), isNull, reason: 'last wallet');
+    await tester.tap(find.byKey(const Key('onboarding_next')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('ob_add_income')), 120, scrollable: page);
+    await tester.tap(find.byKey(const Key('ob_add_income')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('ob_inc_wallet_0_bank')), 120, scrollable: page);
+    expect(tester.takeException(), isNull, reason: 'income card');
+  });
 }

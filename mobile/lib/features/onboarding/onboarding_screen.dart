@@ -4,27 +4,63 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
+import '../../core/money/rates.dart';
 import '../../core/providers.dart';
-import '../../core/utils/tariff_calculator.dart';
-import '../../core/fees/fee_engine.dart';
-import '../../core/fees/fee_rules_provider.dart';
 import '../../domain/budget_engine.dart';
 import '../../domain/models.dart';
-import '../log_spend/presentation/screens/log_spend_screen.dart' show expenseCategories;
+import '../../domain/recurring.dart';
+import '../recurring/income_rule_sheet.dart' show parseMonthDay, weekdayShort;
+import '../recurring/recurring.dart';
 import '../settings/preferences.dart';
+import '../wallets/balance_picker.dart' show currencyLabel;
 
+/// A wallet on "Your money now", with what it holds in USD and ZiG.
 class _WalletDraft {
-  _WalletDraft(this.name, this.accountType, this.tariff, {this.currency = 'USD', this.enabled = true});
+  _WalletDraft(this.slug, this.name, this.accountType, this.caption);
+  final String slug;
   final String name;
   final String accountType;
-  final TariffType tariff;
-  final String currency;
-  bool enabled;
-  final TextEditingController opening = TextEditingController();
+  final String caption;
+  bool enabled = true;
+  final usd = TextEditingController();
+  final zig = TextEditingController();
+
+  void dispose() {
+    usd.dispose();
+    zig.dispose();
+  }
 }
 
-/// The guided tour after sign-up: plan, wallets, a first spend and a reminder
-/// (both skippable), then the daily number. Each step does the real thing.
+/// A regular income being set up.
+class _IncomeDraft {
+  _IncomeDraft(String title, DateTime today)
+      : title = TextEditingController(text: title),
+        day = TextEditingController(text: '${today.day}'),
+        weekday = today.weekday;
+  final TextEditingController title;
+  final amount = TextEditingController();
+  final TextEditingController day;
+  String currency = 'USD';
+  Repeat repeat = Repeat.monthly;
+  int weekday;
+
+  /// The wallet picked; null (or one since turned off) means the first wallet.
+  String? walletSlug;
+
+  int get cents => parseToCents(amount.text.trim()) ?? 0;
+  bool get complete => cents > 0 && (repeat != Repeat.monthly || parseMonthDay(day.text) != null);
+
+  void dispose() {
+    title.dispose();
+    amount.dispose();
+    day.dispose();
+  }
+}
+
+enum _Step { money, income, plan, reminder, summary }
+
+/// Get started: what you have now, what comes in, the plan it makes, a reminder,
+/// then the daily number. Income and the reminder can be skipped.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -37,23 +73,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _page = 0;
   bool _saving = false;
 
+  static const _steps = _Step.values;
+  static const _skippable = {_Step.income, _Step.reminder};
+  _Step get _step => _steps[_page];
+
   final _income = TextEditingController();
   final _fixed = TextEditingController();
   final _savings = TextEditingController();
-  final _spend = TextEditingController();
-  String _spendCategory = expenseCategories.first;
+
+  /// Once the person types their own monthly income, it stops following their income list.
+  bool _incomeTyped = false;
 
   /// "HH:mm" for the daily reminder, or null for none.
   String? _reminder;
 
-  static const _pageCount = 5;
-
   final _wallets = [
-    _WalletDraft('USD Cash', 'cash', TariffType.none),
-    _WalletDraft('EcoCash USD', 'mobile_money', TariffType.ecocashUsd),
-    _WalletDraft('Bank Card', 'bank', TariffType.imtt2Percent),
-    _WalletDraft('EcoCash ZiG', 'mobile_money', TariffType.ecocashZig, currency: 'ZWG', enabled: false),
+    _WalletDraft('cash', 'Cash', 'cash', 'Notes and coins'),
+    _WalletDraft('ecocash', 'EcoCash', 'mobile_money', 'EcoCash fees are worked out for you'),
+    _WalletDraft('bank', 'Bank', 'bank', '2% IMTT is added on card and transfers'),
   ];
+  final _incomes = <_IncomeDraft>[];
+
+  @override
+  void initState() {
+    super.initState();
+    // Rates are needed here to turn ZiG income into the USD plan.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(ratesProvider.notifier).refreshIfStale();
+    });
+  }
 
   @override
   void dispose() {
@@ -61,12 +109,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _income.dispose();
     _fixed.dispose();
     _savings.dispose();
-    _spend.dispose();
     for (final w in _wallets) {
-      w.opening.dispose();
+      w.dispose();
+    }
+    for (final i in _incomes) {
+      i.dispose();
     }
     super.dispose();
   }
+
+  List<_WalletDraft> get _enabled => [for (final w in _wallets) if (w.enabled) w];
+
+  /// The wallet an income goes into: the one picked while it's on, else the first that is.
+  _WalletDraft? _walletFor(String? slug) =>
+      _enabled.where((w) => w.slug == slug).firstOrNull ?? _enabled.firstOrNull;
 
   int? get _incomeCents {
     final v = parseToCents(_income.text.trim());
@@ -74,6 +130,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   int _optionalCents(TextEditingController c) => parseToCents(c.text.trim()) ?? 0;
+
+  /// Empty, or an amount we can read. A typo must not be saved as 0.
+  static bool _readable(TextEditingController c) => c.text.trim().isEmpty || parseToCents(c.text.trim()) != null;
 
   BudgetSettings _draftSettings() {
     final now = ref.read(clockProvider)();
@@ -86,73 +145,113 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  bool get _canContinue => switch (_page) {
-        0 => _incomeCents != null,
-        1 => _wallets.any((w) => w.enabled),
+  bool get _canContinue => switch (_step) {
+        _Step.money => _enabled.isNotEmpty && _enabled.every((w) => _readable(w.usd) && _readable(w.zig)),
+        _Step.income => _incomes.every((i) => i.complete),
+        _Step.plan => _incomeCents != null && _readable(_fixed) && _readable(_savings),
         _ => true,
       };
 
+  /// Fills the plan from the steps before it, until the person types their own figure.
+  void _fillPlan() {
+    if (_incomeTyped) return;
+    final rates = ref.read(ratesProvider);
+    final total = _incomes.fold<int>(
+        0, (sum, i) => sum + (rates.toUsdCents(monthlyEquivalentCents(i.cents, i.repeat), i.currency) ?? 0));
+    _income.text = total == 0 ? '' : _amountText(total);
+  }
+
+  static String _amountText(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+
   void _next() {
     FocusScope.of(context).unfocus();
+    _fillPlan();
     _pages.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
   }
 
   /// Clears the optional step's answer and moves on.
   void _skip() {
-    if (_page == 2) _spend.clear();
-    if (_page == 3) _reminder = null;
+    if (_step == _Step.income) _removeIncomes([..._incomes]);
+    if (_step == _Step.reminder) _reminder = null;
     _next();
+  }
+
+  void _removeIncomes(List<_IncomeDraft> gone) {
+    setState(() => _incomes.removeWhere(gone.contains));
+    // Their fields are still on screen until this frame ends.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final i in gone) {
+        i.dispose();
+      }
+    });
   }
 
   Future<void> _finish() async {
     setState(() => _saving = true);
+    // Saving the settings swaps this screen for Home, so take what's needed after that now.
+    final reminders = ref.read(reminderProvider.notifier);
+    final dataVersion = ref.read(dataVersionProvider.notifier);
     final settings = _draftSettings();
-    final repo = ref.read(accountRepositoryProvider);
+    final accounts = ref.read(accountRepositoryProvider);
+    final rules = ref.read(recurringRepositoryProvider);
     final now = ref.read(clockProvider)();
-    var order = 0;
-    Account? firstWallet;
-    for (final w in _wallets.where((w) => w.enabled)) {
-      final account = Account(
-        id: const Uuid().v4(),
+
+    final created = <String, List<Account>>{};
+    for (final (i, w) in _enabled.indexed) {
+      created[w.slug] = await accounts.createWallet(
         name: w.name,
         accountType: w.accountType,
-        currency: w.currency,
-        openingBalanceCents: _optionalCents(w.opening),
-        tariff: w.tariff,
+        openingByCurrency: {
+          'USD': _optionalCents(w.usd),
+          if (w.zig.text.trim().isNotEmpty) 'ZWG': _optionalCents(w.zig),
+        },
         // Stagger creation times so wallets keep the order shown here.
-        createdAt: now.add(Duration(milliseconds: order++)),
+        now: now.add(Duration(milliseconds: i * 10)),
       );
-      await repo.create(account);
-      firstWallet ??= account;
     }
+
+    /// The balance in [currency] of a wallet made above, added when it has none yet.
+    Future<Account> balanceIn(String slug, String currency) async {
+      final rows = created[slug]!;
+      final existing = rows.where((a) => a.currency == currency).firstOrNull;
+      if (existing != null) return existing;
+      final added = await accounts.addBalance(rows.first, currency: currency, now: now.add(const Duration(seconds: 1)));
+      rows.add(added);
+      return added;
+    }
+
+    // What came in today is already in the balances typed, so income starts tomorrow.
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    for (final i in _incomes) {
+      final title = i.title.text.trim();
+      final into = await balanceIn(_walletFor(i.walletSlug)!.slug, i.currency);
+      await rules.create(RecurringRule(
+        id: const Uuid().v4(),
+        type: RecurringType.income,
+        amountCents: i.cents,
+        category: 'Income',
+        note: title.isEmpty ? 'Salary' : title,
+        accountId: into.id,
+        repeat: i.repeat,
+        weekday: i.weekday,
+        monthDay: parseMonthDay(i.day.text) ?? now.day,
+        startDay: tomorrow,
+      ));
+    }
+
     await ref.read(settingsProvider.notifier).save(settings);
-    final spent = _optionalCents(_spend);
-    if (spent > 0 && firstWallet != null) {
-      await ref.read(transactionActionsProvider).add(Txn(
-            id: const Uuid().v4(),
-            type: TxnType.expense,
-            accountId: firstWallet.id,
-            amountCents: spent,
-            feeCents: quoteFee(ref.read(feeRulesProvider), spent, providerFor(firstWallet.tariff),
-                    kindsFor(providerFor(firstWallet.tariff)).first, firstWallet.currency)
-                .chargeCents,
-            kind: kindsFor(providerFor(firstWallet.tariff)).first,
-            category: _spendCategory,
-            occurredAt: now,
-          ));
-    }
     final reminder = _reminder;
     if (reminder != null) {
       final parts = reminder.split(':');
-      await ref
-          .read(reminderProvider.notifier)
-          .set(TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])));
+      await reminders.set(TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])));
     }
-    ref.read(dataVersionProvider.notifier).state++;
+    dataVersion.state++;
   }
 
   @override
   Widget build(BuildContext context) {
+    // Rates can arrive while the plan is already showing.
+    ref.listen(ratesProvider, (_, __) => setState(_fillPlan));
     return Scaffold(
       key: const Key('onboarding'),
       backgroundColor: DT.bg,
@@ -175,7 +274,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ],
                   Expanded(
                     child: Row(children: [
-                      for (var i = 0; i < _pageCount; i++)
+                      for (var i = 0; i < _steps.length; i++)
                         Expanded(
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 250),
@@ -190,7 +289,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ]),
                   ),
                   const SizedBox(width: 14),
-                  Text('${_page + 1} of $_pageCount', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
+                  Text('${_page + 1} of ${_steps.length}', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
                 ]),
               ),
             ),
@@ -199,12 +298,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _pages,
                 physics: const NeverScrollableScrollPhysics(),
                 onPageChanged: (p) => setState(() => _page = p),
-                children: [_budgetPage(), _walletsPage(), _spendPage(), _reminderPage(), _summaryPage()],
+                children: [
+                  for (final step in _steps)
+                    switch (step) {
+                      _Step.money => _moneyPage(),
+                      _Step.income => _incomePage(),
+                      _Step.plan => _planPage(),
+                      _Step.reminder => _reminderPage(),
+                      _Step.summary => _summaryPage(),
+                    },
+                ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(DT.gutter, 8, DT.gutter, 16),
-              child: _page < _pageCount - 1
+              child: _page < _steps.length - 1
                   ? Column(mainAxisSize: MainAxisSize.min, children: [
                       PrimaryButton(
                         buttonKey: const Key('onboarding_next'),
@@ -212,7 +320,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         icon: Iconsax.arrow_right_3_copy,
                         onPressed: _canContinue ? _next : null,
                       ),
-                      if (_page == 2 || _page == 3) ...[
+                      if (_skippable.contains(_step)) ...[
                         const SizedBox(height: 6),
                         GhostButton(
                           buttonKey: const Key('onboarding_skip'),
@@ -244,33 +352,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ],
       );
 
-  Widget _moneyField(String key, TextEditingController c, String label, {String? hint}) => Padding(
+  Widget _moneyField(String key, TextEditingController c, String label,
+          {String? hint, String currency = 'USD', VoidCallback? onTyped}) =>
+      Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: DTextField(
           key: Key(key),
           controller: c,
           label: label,
           hint: hint,
-          prefix: r'$ ',
+          prefix: currency == 'USD' ? r'$ ' : '${currencyLabel(currency)} ',
+          errorText: _readable(c) ? null : 'Type it like 1200.50',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => onTyped?.call()),
         ),
       );
 
-  Widget _budgetPage() => ListView(
+  Widget _moneyPage() => ListView(
         padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
         children: [
-          _title('Your monthly money', "Let's work out how much you can safely spend each day."),
-          _moneyField('income_field', _income, 'Monthly income (USD)', hint: 'e.g. 600'),
-          _moneyField('fixed_field', _fixed, 'Fixed bills each month', hint: 'Rent, ZESA, school fees, data'),
-          _moneyField('savings_field', _savings, 'Savings target each month', hint: 'Optional'),
-        ],
-      );
-
-  Widget _walletsPage() => ListView(
-        padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
-        children: [
-          _title('Your wallets', 'Turn on where you keep money and enter what is in each right now.'),
+          _title('How much do you have right now?',
+              'Type what is in each one today, in USD, ZiG or both. Turn off any you don\'t use.'),
           for (final w in _wallets) ...[
             DCard(
               padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
@@ -282,10 +384,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(w.name, style: DT.label.copyWith(fontSize: 15)),
                       const SizedBox(height: 2),
-                      Text(_tariffLabel(w.tariff), style: DT.caption),
+                      Text(w.caption, style: DT.caption),
                     ]),
                   ),
                   Switch(
+                    key: Key('ob_wallet_${w.slug}'),
                     value: w.enabled,
                     activeTrackColor: DT.lime,
                     activeThumbColor: DT.onLime,
@@ -295,13 +398,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ]),
                 if (w.enabled) ...[
                   const SizedBox(height: 12),
-                  DTextField(
-                    key: Key('opening_${w.name}'),
-                    controller: w.opening,
-                    label: 'Balance now (${w.currency == 'ZWG' ? 'ZiG' : w.currency})',
-                    hint: '0.00',
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  ),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: _moneyField('ob_${w.slug}_USD', w.usd, 'USD now', hint: '0.00')),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: _moneyField('ob_${w.slug}_ZWG', w.zig, 'ZiG now', hint: 'If any', currency: 'ZWG')),
+                  ]),
                 ],
               ]),
             ),
@@ -310,27 +412,104 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ],
       );
 
-  Widget _spendPage() => ListView(
+  Widget _incomePage() => ListView(
         padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
         children: [
-          _title('Log something you bought today',
-              'A drink, transport, airtime. This is what you\'ll do each day: it takes a few seconds.'),
-          _moneyField('tour_spend_amount', _spend, 'How much? (USD)', hint: 'e.g. 2'),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final cat in expenseCategories)
-              SelectPill(
-                key: Key('tour_cat_$cat'),
-                label: cat,
-                icon: DT.categoryIcon(cat),
-                color: DT.categoryColor(cat),
-                selected: _spendCategory == cat,
-                onTap: () => setState(() => _spendCategory = cat),
-              ),
-          ]),
-          const SizedBox(height: 16),
-          Text('It comes out of your first wallet. You can change that later.', style: DT.caption),
+          _title('Money that comes in regularly',
+              'Salary, rent you collect, a weekly job. Dalafin adds it to the wallet on the day, starting tomorrow.'),
+          for (var i = 0; i < _incomes.length; i++) ...[_incomeCard(i), const SizedBox(height: 12)],
+          GhostButton(
+            buttonKey: const Key('ob_add_income'),
+            label: _incomes.isEmpty ? 'Add income' : 'Add another',
+            icon: Iconsax.add_copy,
+            onPressed: () => setState(() => _incomes
+                .add(_IncomeDraft(_incomes.isEmpty ? 'Salary' : 'Other income', ref.read(clockProvider)()))),
+          ),
         ],
       );
+
+  Widget _incomeCard(int i) {
+    final d = _incomes[i];
+    final monthly = d.repeat == Repeat.monthly;
+    return DCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: DTextField(key: Key('ob_inc_title_$i'), controller: d.title, label: 'What is it?', hint: 'Salary')),
+          IconButton(
+            key: Key('ob_inc_remove_$i'),
+            tooltip: 'Remove',
+            icon: Icon(Iconsax.trash_copy, color: DT.text2, size: 20),
+            onPressed: () => _removeIncomes([d]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        _moneyField('ob_inc_amount_$i', d.amount, 'Amount', hint: '0.00', currency: d.currency),
+        ChoiceChips<String>(
+          label: 'Paid in',
+          keyPrefix: 'ob_inc_cur_$i',
+          options: const [('USD', 'USD', 'USD'), ('ZWG', 'ZiG', 'ZWG')],
+          selected: d.currency,
+          onChanged: (c) => setState(() => d.currency = c),
+        ),
+        const SizedBox(height: 14),
+        ChoiceChips<Repeat>(
+          label: 'How often',
+          keyPrefix: 'ob_inc_rep_$i',
+          options: const [(Repeat.monthly, 'Every month', 'monthly'), (Repeat.weekly, 'Every week', 'weekly')],
+          selected: d.repeat,
+          onChanged: (r) => setState(() => d.repeat = r),
+        ),
+        const SizedBox(height: 14),
+        if (monthly)
+          DTextField(
+            key: Key('ob_inc_day_$i'),
+            controller: d.day,
+            label: 'Day of the month',
+            hint: '25',
+            errorText: d.day.text.trim().isNotEmpty && parseMonthDay(d.day.text) == null ? 'Use a day from 1 to 31' : null,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+          )
+        else
+          ChoiceChips<int>(
+            label: 'Day',
+            keyPrefix: 'ob_inc_wd_$i',
+            options: [for (var w = 1; w <= 7; w++) (w, weekdayShort[w - 1], '$w')],
+            selected: d.weekday,
+            onChanged: (w) => setState(() => d.weekday = w),
+          ),
+        const SizedBox(height: 14),
+        ChoiceChips<String?>(
+          label: 'Goes into',
+          keyPrefix: 'ob_inc_wallet_$i',
+          options: [for (final w in _enabled) (w.slug, w.name, w.slug)],
+          selected: _walletFor(d.walletSlug)?.slug,
+          onChanged: (slug) => setState(() => d.walletSlug = slug),
+        ),
+      ]),
+    );
+  }
+
+  Widget _planPage() {
+    final noZigRate = ref.watch(ratesProvider).rateFor('ZWG') == null && _incomes.any((i) => i.currency == 'ZWG');
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
+      children: [
+        _title('Your monthly plan', "Let's work out how much you can safely spend each day."),
+        _moneyField('income_field', _income, 'Monthly income (USD)',
+            hint: 'e.g. 600', onTyped: () => _incomeTyped = _income.text.trim().isNotEmpty),
+        if (noZigRate)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text("No ZiG rate yet, so ZiG income isn't included. Add it in USD yourself.",
+                key: const Key('ob_no_zig_rate'), style: DT.caption.copyWith(color: DT.text)),
+          ),
+        _moneyField('fixed_field', _fixed, 'Fixed bills each month', hint: 'Rent, ZESA, school fees, data'),
+        _moneyField('savings_field', _savings, 'Savings target each month', hint: 'Optional'),
+      ],
+    );
+  }
 
   Widget _reminderPage() {
     Widget option(String hhmm, String label, IconData icon) {
@@ -405,12 +584,5 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         'mobile_money' => Iconsax.mobile_copy,
         'bank' => Iconsax.card_copy,
         _ => Iconsax.money_copy,
-      };
-
-  static String _tariffLabel(TariffType t) => switch (t) {
-        TariffType.none => 'No fees',
-        TariffType.ecocashUsd => 'EcoCash USD tariff applied',
-        TariffType.ecocashZig => 'EcoCash ZiG tariff (2.5%)',
-        TariffType.imtt2Percent => '2% IMTT on card/transfer',
       };
 }
