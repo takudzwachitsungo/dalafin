@@ -87,6 +87,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const Key('ob_inc_wallet_0_bank')), 120, scrollable: page);
     expect(tester.takeException(), isNull, reason: 'income card');
+    await tester.tap(find.byKey(const Key('onboarding_skip')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('ob_add_bill')), 120, scrollable: page);
+    await tester.tap(find.byKey(const Key('ob_add_bill')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bill_svc_netflix')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bill_plan_premium')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bill_save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Netflix Premium'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('ob_qs_0')), 120, scrollable: page);
+    await tester.tap(find.byKey(const Key('ob_qs_0')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('ob_qs_3')), 120, scrollable: page);
+    expect(tester.takeException(), isNull, reason: 'bills and everyday spends');
   });
 
   testWidgets('add_a_bill_fits_small_screen_big_text', (tester) async {

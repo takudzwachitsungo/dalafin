@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/bills/bill_catalog.dart';
 import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/money/rates.dart';
 import '../../core/providers.dart';
 import '../../domain/budget_engine.dart';
 import '../../domain/models.dart';
+import '../../domain/quick_spend.dart';
 import '../../domain/recurring.dart';
+import '../quick_spends/quick_spends_row.dart' show quickSpendRepositoryProvider;
+import '../recurring/add_bill_screen.dart';
 import '../recurring/income_rule_sheet.dart' show parseMonthDay, weekdayShort;
 import '../recurring/recurring.dart';
+import '../recurring/recurring_actions.dart' show planCentsFor;
 import '../settings/preferences.dart';
 import '../wallets/balance_picker.dart' show currencyLabel;
 
@@ -57,10 +62,22 @@ class _IncomeDraft {
   }
 }
 
-enum _Step { money, income, plan, reminder, summary }
+/// An everyday spend offered as a one-tap quick spend, off until picked.
+class _QuickDraft {
+  _QuickDraft(this.label, this.category, String amount) : amount = TextEditingController(text: amount);
+  final String label;
+  final String category;
+  final TextEditingController amount;
+  bool on = false;
 
-/// Get started: what you have now, what comes in, the plan it makes, a reminder,
-/// then the daily number. Income and the reminder can be skipped.
+  int get cents => parseToCents(amount.text.trim()) ?? 0;
+}
+
+enum _Step { money, income, bills, plan, reminder, summary }
+
+/// Get started: what you have now, what comes in, the bills and everyday spends that go
+/// out, the plan it makes, a reminder, then the daily number. Income, bills and the
+/// reminder can be skipped.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -74,7 +91,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _saving = false;
 
   static const _steps = _Step.values;
-  static const _skippable = {_Step.income, _Step.reminder};
+  static const _skippable = {_Step.income, _Step.bills, _Step.reminder};
   _Step get _step => _steps[_page];
 
   final _income = TextEditingController();
@@ -83,6 +100,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   /// Once the person types their own monthly income, it stops following their income list.
   bool _incomeTyped = false;
+
+  /// The same for fixed bills and the bills they picked.
+  bool _fixedTyped = false;
 
   /// "HH:mm" for the daily reminder, or null for none.
   String? _reminder;
@@ -93,13 +113,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _WalletDraft('bank', 'Bank', 'bank', '2% IMTT is added on card and transfers'),
   ];
   final _incomes = <_IncomeDraft>[];
+  final _bills = <BillChoice>[];
+  final _quick = [
+    _QuickDraft('Kombi', 'Transport', '1.00'),
+    _QuickDraft('Lunch', 'Food & Dining', '3.00'),
+    _QuickDraft('Airtime', 'Airtime & Data', '1.00'),
+    _QuickDraft('Bread', 'Groceries', '1.00'),
+  ];
 
   @override
   void initState() {
     super.initState();
-    // Rates are needed here to turn ZiG income into the USD plan.
+    // Rates turn ZiG income and bills into the USD plan; the catalog has the bills' prices.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(ratesProvider.notifier).refreshIfStale();
+      if (!mounted) return;
+      ref.read(ratesProvider.notifier).refreshIfStale();
+      ref.read(billCatalogProvider.notifier).refreshIfStale();
     });
   }
 
@@ -114,6 +143,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
     for (final i in _incomes) {
       i.dispose();
+    }
+    for (final q in _quick) {
+      q.amount.dispose();
     }
     super.dispose();
   }
@@ -148,17 +180,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool get _canContinue => switch (_step) {
         _Step.money => _enabled.isNotEmpty && _enabled.every((w) => _readable(w.usd) && _readable(w.zig)),
         _Step.income => _incomes.every((i) => i.complete),
+        _Step.bills => _quick.every((q) => !q.on || q.cents > 0),
         _Step.plan => _incomeCents != null && _readable(_fixed) && _readable(_savings),
         _ => true,
       };
 
-  /// Fills the plan from the steps before it, until the person types their own figure.
+  /// Fills the plan from the steps before it, until the person types their own figures.
   void _fillPlan() {
-    if (_incomeTyped) return;
     final rates = ref.read(ratesProvider);
-    final total = _incomes.fold<int>(
-        0, (sum, i) => sum + (rates.toUsdCents(monthlyEquivalentCents(i.cents, i.repeat), i.currency) ?? 0));
-    _income.text = total == 0 ? '' : _amountText(total);
+    if (!_incomeTyped) {
+      final total = _incomes.fold<int>(
+          0, (sum, i) => sum + (rates.toUsdCents(monthlyEquivalentCents(i.cents, i.repeat), i.currency) ?? 0));
+      _income.text = total == 0 ? '' : _amountText(total);
+    }
+    if (!_fixedTyped) {
+      final total = _bills.fold<int>(0, (sum, b) => sum + (rates.toUsdCents(b.amountCents, b.currency) ?? 0));
+      _fixed.text = total == 0 ? '' : _amountText(total);
+    }
   }
 
   static String _amountText(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
@@ -172,6 +210,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   /// Clears the optional step's answer and moves on.
   void _skip() {
     if (_step == _Step.income) _removeIncomes([..._incomes]);
+    if (_step == _Step.bills) {
+      _bills.clear();
+      for (final q in _quick) {
+        q.on = false;
+      }
+    }
     if (_step == _Step.reminder) _reminder = null;
     _next();
   }
@@ -186,6 +230,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     });
   }
 
+  Future<void> _addBill() async {
+    FocusScope.of(context).unfocus();
+    final bill = await Navigator.push(
+        context, MaterialPageRoute<BillChoice>(builder: (_) => const AddBillScreen(pickOnly: true)));
+    if (bill != null && mounted) setState(() => _bills.add(bill));
+  }
+
   Future<void> _finish() async {
     setState(() => _saving = true);
     // Saving the settings swaps this screen for Home, so take what's needed after that now.
@@ -194,6 +245,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final settings = _draftSettings();
     final accounts = ref.read(accountRepositoryProvider);
     final rules = ref.read(recurringRepositoryProvider);
+    final quickSpends = ref.read(quickSpendRepositoryProvider);
+    final rates = ref.read(ratesProvider);
     final now = ref.read(clockProvider)();
 
     final created = <String, List<Account>>{};
@@ -236,6 +289,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         weekday: i.weekday,
         monthDay: parseMonthDay(i.day.text) ?? now.day,
         startDay: tomorrow,
+      ));
+    }
+
+    // Straight to the repository: the plan's fixed bills already count these.
+    final first = _enabled.first.slug;
+    for (final b in _bills) {
+      final from = await balanceIn(first, b.currency);
+      final rule = RecurringRule(
+        id: const Uuid().v4(),
+        amountCents: b.amountCents,
+        category: b.category,
+        note: b.name,
+        accountId: from.id,
+        repeat: Repeat.monthly,
+        monthDay: b.monthDay,
+        startDay: tomorrow,
+        fixed: true,
+      );
+      await rules.create(rule.copyWith(planCents: planCentsFor(rule, b.currency, rates) ?? 0));
+    }
+    final usd = await balanceIn(first, 'USD');
+    for (final (i, q) in _quick.where((q) => q.on).indexed) {
+      await quickSpends.create(QuickSpend(
+        id: const Uuid().v4(),
+        label: q.label,
+        amountCents: q.cents,
+        category: q.category,
+        accountId: usd.id,
+        position: i,
       ));
     }
 
@@ -303,6 +385,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     switch (step) {
                       _Step.money => _moneyPage(),
                       _Step.income => _incomePage(),
+                      _Step.bills => _billsPage(),
                       _Step.plan => _planPage(),
                       _Step.reminder => _reminderPage(),
                       _Step.summary => _summaryPage(),
@@ -353,7 +436,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
 
   Widget _moneyField(String key, TextEditingController c, String label,
-          {String? hint, String currency = 'USD', VoidCallback? onTyped}) =>
+          {String? hint, String currency = 'USD', VoidCallback? onTyped, bool needed = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: DTextField(
@@ -362,7 +445,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           label: label,
           hint: hint,
           prefix: currency == 'USD' ? r'$ ' : '${currencyLabel(currency)} ',
-          errorText: _readable(c) ? null : 'Type it like 1200.50',
+          errorText: !_readable(c)
+              ? 'Type it like 1200.50'
+              : needed && _optionalCents(c) == 0
+                  ? 'Type a price'
+                  : null,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (_) => setState(() => onTyped?.call()),
         ),
@@ -491,8 +578,69 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
+  Widget _billsPage() => ListView(
+        padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
+        children: [
+          _title('Your bills and everyday spends',
+              'Bills are logged for you each month, starting tomorrow. Everyday spends get a one-tap button on Home.'),
+          const SectionHeader('Monthly bills'),
+          if (_bills.isNotEmpty) ...[
+            GroupCard(children: [
+              for (final (i, b) in _bills.indexed)
+                GroupRow(
+                  icon: DT.categoryIcon(b.category),
+                  color: DT.categoryColor(b.category),
+                  title: b.name,
+                  subtitle: '${formatMoney(b.amountCents, b.currency)} on day ${b.monthDay}',
+                  trailing: IconButton(
+                    key: Key('ob_bill_remove_$i'),
+                    tooltip: 'Remove ${b.name}',
+                    icon: Icon(Iconsax.trash_copy, color: DT.text2, size: 20),
+                    onPressed: () => setState(() => _bills.removeAt(i)),
+                  ),
+                ),
+            ]),
+            const SizedBox(height: 12),
+          ],
+          GhostButton(
+            buttonKey: const Key('ob_add_bill'),
+            label: _bills.isEmpty ? 'Add a bill' : 'Add another',
+            icon: Iconsax.add_copy,
+            onPressed: _addBill,
+          ),
+          const SizedBox(height: 26),
+          const SectionHeader('What do you buy most days?'),
+          for (final (i, q) in _quick.indexed) ...[
+            DCard(
+              padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+              child: Column(children: [
+                Row(children: [
+                  IconTile(icon: DT.categoryIcon(q.category), color: q.on ? DT.categoryColor(q.category) : DT.text3, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(q.label, style: DT.label.copyWith(fontSize: 15))),
+                  Switch(
+                    key: Key('ob_qs_$i'),
+                    value: q.on,
+                    activeTrackColor: DT.lime,
+                    activeThumbColor: DT.onLime,
+                    inactiveTrackColor: DT.surfaceHigh,
+                    onChanged: (v) => setState(() => q.on = v),
+                  ),
+                ]),
+                if (q.on) ...[
+                  const SizedBox(height: 10),
+                  _moneyField('ob_qs_amount_$i', q.amount, 'Usual price', hint: '0.00', needed: true),
+                ],
+              ]),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      );
+
   Widget _planPage() {
-    final noZigRate = ref.watch(ratesProvider).rateFor('ZWG') == null && _incomes.any((i) => i.currency == 'ZWG');
+    final noRate = ref.watch(ratesProvider).rateFor('ZWG') == null;
+    final noZigRate = noRate && _incomes.any((i) => i.currency == 'ZWG');
     return ListView(
       padding: const EdgeInsets.fromLTRB(DT.gutter, 28, DT.gutter, 16),
       children: [
@@ -505,7 +653,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: Text("No ZiG rate yet, so ZiG income isn't included. Add it in USD yourself.",
                 key: const Key('ob_no_zig_rate'), style: DT.caption.copyWith(color: DT.text)),
           ),
-        _moneyField('fixed_field', _fixed, 'Fixed bills each month', hint: 'Rent, ZESA, school fees, data'),
+        _moneyField('fixed_field', _fixed, 'Fixed bills each month',
+            hint: 'Rent, ZESA, school fees, data', onTyped: () => _fixedTyped = _fixed.text.trim().isNotEmpty),
+        if (noRate && _bills.any((b) => b.currency == 'ZWG'))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text("No ZiG rate yet, so ZiG bills aren't included. Add them in USD yourself.",
+                key: const Key('ob_no_zig_rate_bills'), style: DT.caption.copyWith(color: DT.text)),
+          ),
         _moneyField('savings_field', _savings, 'Savings target each month', hint: 'Optional'),
       ],
     );
