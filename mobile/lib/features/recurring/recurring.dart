@@ -23,7 +23,7 @@ class RecurringRun {
   bool get isEmpty => logged.isEmpty;
 }
 
-/// Logs every recurring spend that has come due since it last ran.
+/// Logs every recurring spend, bill and income that has come due since it last ran.
 class RecurringRunner {
   RecurringRunner(this._ref);
   final Ref _ref;
@@ -43,24 +43,28 @@ class RecurringRunner {
         final days = dueDays(rule, today);
         if (days.isEmpty) continue;
         final wallet = accounts.where((a) => a.account.id == rule.accountId).firstOrNull?.account;
-        // A deleted or investment wallet can't pay: skip the days rather than pile them up.
+        // A deleted or investment wallet can't be used: skip the days rather than pile them up.
         if (wallet != null && wallet.accountType != 'investment') {
+          final income = rule.type == RecurringType.income;
           final provider = providerFor(wallet.tariff);
-          final kind = kindsFor(provider).first;
-          final fee = quoteFee(_ref.read(feeRulesProvider), rule.amountCents, provider, kind, wallet.currency).chargeCents;
+          final kind = income ? null : kindsFor(provider).first;
+          final fee = kind == null
+              ? 0
+              : quoteFee(_ref.read(feeRulesProvider), rule.amountCents, provider, kind, wallet.currency).chargeCents;
           final ids = <String>[];
           for (final d in days) {
             final id = const Uuid().v4();
             ids.add(id);
             txns.add(Txn(
               id: id,
-              type: TxnType.expense,
+              type: income ? TxnType.income : TxnType.expense,
               accountId: wallet.id,
               amountCents: rule.amountCents,
               feeCents: fee,
-              category: rule.category,
-              note: rule.note,
+              category: income ? null : rule.category,
+              note: income ? rule.title : rule.note,
               kind: kind,
+              fixed: !income && rule.fixed,
               occurredAt: d == today ? now : DateTime(d.year, d.month, d.day, 8),
             ));
           }

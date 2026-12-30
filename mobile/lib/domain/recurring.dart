@@ -1,4 +1,4 @@
-/// Spending that repeats (transport, lunch, rent) and is logged by itself.
+/// How often money that logs itself (transport, rent, salary) comes round.
 enum Repeat { daily, weekdays, weekly, monthly }
 
 /// Money going out (a spend or bill) or coming in (salary).
@@ -134,6 +134,14 @@ List<DateTime> dueDays(RecurringRule r, DateTime today) {
   }
   return out;
 }
+
+/// What a rule comes to in an average month, in its own currency.
+int monthlyEquivalentCents(int amountCents, Repeat repeat) => switch (repeat) {
+      Repeat.daily => (amountCents * 365 / 12).round(),
+      Repeat.weekdays => (amountCents * 261 / 12).round(),
+      Repeat.weekly => (amountCents * 52 / 12).round(),
+      Repeat.monthly => amountCents,
+    };
 
 const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 

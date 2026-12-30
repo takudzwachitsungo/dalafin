@@ -69,4 +69,11 @@ void main() {
     expect(back.lastRunDay, DateTime(2026, 11, 4));
     expect(back.category, 'Transport');
   });
+
+  test('monthly_equivalent_factors', () {
+    expect(monthlyEquivalentCents(10000, Repeat.weekly), 43333);
+    expect(monthlyEquivalentCents(100, Repeat.daily), 3042);
+    expect(monthlyEquivalentCents(100, Repeat.weekdays), 2175);
+    expect(monthlyEquivalentCents(500, Repeat.monthly), 500);
+  });
 }

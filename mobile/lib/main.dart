@@ -20,6 +20,7 @@ import 'core/providers.dart';
 import 'core/storage/app_database.dart';
 import 'core/sync/sync.dart';
 import 'core/ui/kit.dart';
+import 'domain/recurring.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/dashboard/presentation/screens/today_dashboard_screen.dart';
 import 'features/settings/settings_screen.dart';
@@ -129,7 +130,7 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
     });
   }
 
-  /// Logs recurring spends that came due, and says so with an Undo.
+  /// Logs recurring spends, bills and income that came due, and says so with an Undo.
   Future<void> _logRecurring() async {
     if (!mounted) return;
     final run = await ref.read(recurringRunnerProvider).run();
@@ -138,9 +139,11 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
     if (run.logged.length == 1) {
       final l = run.logged.single;
       final times = l.ids.length > 1 ? ' ×${l.ids.length}' : '';
-      message = 'Logged ${l.rule.title} ${formatMoney(l.rule.amountCents, l.currency)}$times';
+      final verb = l.rule.type == RecurringType.income ? 'Added' : 'Logged';
+      message = '$verb ${l.rule.title} ${formatMoney(l.rule.amountCents, l.currency)}$times';
     } else {
-      message = 'Logged ${run.allIds.length} recurring spends';
+      final spends = run.logged.every((l) => l.rule.type == RecurringType.expense);
+      message = 'Logged ${run.allIds.length} recurring ${spends ? 'spends' : 'items'}';
     }
     showToast(context, message,
         kind: ToastKind.success,
