@@ -40,7 +40,7 @@ void main() {
 
   testWidgets('filter_by_account', (tester) async {
     final h = await setup(tester);
-    await h.pumpScreen(tester, const HistoryScreen(accountId: 'A'));
+    await h.pumpScreen(tester, const HistoryScreen(walletId: 'A'));
     expect(find.text('Lunch'), findsOneWidget);
     expect(find.text('Kombi'), findsNothing);
     expect(find.byKey(const Key('txn_move')), findsOneWidget, reason: 'transfers into A are listed');
@@ -94,5 +94,17 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Yesterday'), findsOneWidget);
     expect(find.text('Sun 8 Nov'), findsOneWidget);
+  });
+
+  testWidgets('wallet_history_lists_both_balances', (tester) async {
+    final h = await setup(tester);
+    final rows = await AccountRepository(h.db).createWallet(
+        name: 'EcoCash', accountType: 'mobile_money', openingByCurrency: {'USD': 0, 'ZWG': 0}, now: DateTime(2026, 1, 3));
+    await TransactionRepository(h.db).add(testTxn('usdspend', TxnType.expense, rows[0].id, amount: 100, at: h.now));
+    await TransactionRepository(h.db).add(testTxn('zigspend', TxnType.expense, rows[1].id, amount: 2000, at: h.now));
+    await h.pumpScreen(tester, HistoryScreen(walletId: rows[0].walletId));
+    expect(find.byKey(const Key('txn_usdspend')), findsOneWidget);
+    expect(find.byKey(const Key('txn_zigspend')), findsOneWidget);
+    expect(find.text('EcoCash'), findsWidgets);
   });
 }

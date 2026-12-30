@@ -113,6 +113,6 @@ void main() {
     // 100 × ZiG 3,269.95 = ZiG 326,995 ÷ 26 = $12,576.73; plus $100 cash
     final card = find.byKey(const Key('shares_card'));
     expect(find.descendant(of: card, matching: find.text('\$12,576.73')), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const Key('total_worth')), matching: find.text('\$12,676.73')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('total_all'))).data, contains('\$12,676.73'));
   });
 }

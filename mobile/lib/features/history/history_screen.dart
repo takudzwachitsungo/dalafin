@@ -8,23 +8,31 @@ import '../../core/providers.dart';
 import '../../domain/models.dart';
 import '../log_spend/presentation/screens/log_spend_screen.dart';
 import '../wallets/money_movement_sheet.dart';
+import '../wallets/edit_wallet_sheet.dart';
+import '../../domain/wallets.dart';
 
 const int historyDays = 90;
 
-/// Last 90 days of transactions, newest first; optionally for one wallet.
-final historyProvider = FutureProvider.family<List<Txn>, String?>((ref, accountId) async {
+/// Last 90 days of transactions, newest first; optionally for one wallet (all its balances).
+final historyProvider = FutureProvider.family<List<Txn>, String?>((ref, walletId) async {
   ref.watch(dataVersionProvider);
   final now = ref.watch(clockProvider)();
   final from = DateTime(now.year, now.month, now.day - (historyDays - 1));
   final to = DateTime(now.year, now.month, now.day + 1);
   final all = await ref.watch(transactionRepositoryProvider).inRange(from, to);
-  if (accountId == null) return all;
-  return all.where((t) => t.accountId == accountId || t.toAccountId == accountId).toList();
+  if (walletId == null) return all;
+  final ids = {
+    for (final a in await ref.watch(accountRepositoryProvider).listWithBalances())
+      if ((a.account.walletId ?? a.account.id) == walletId) a.account.id,
+  };
+  return all.where((t) => ids.contains(t.accountId) || ids.contains(t.toAccountId)).toList();
 });
 
 class HistoryScreen extends ConsumerStatefulWidget {
-  const HistoryScreen({super.key, this.accountId});
-  final String? accountId;
+  const HistoryScreen({super.key, this.walletId});
+
+  /// A wallet's id (`walletId`, or the row id of a one-balance wallet); null for everything.
+  final String? walletId;
 
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
@@ -47,14 +55,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accountId = widget.accountId;
-    final txns = (ref.watch(historyProvider(accountId)).valueOrNull ?? const <Txn>[])
+    final walletId = widget.walletId;
+    final txns = (ref.watch(historyProvider(walletId)).valueOrNull ?? const <Txn>[])
         .where((t) => !_hidden.contains(t.id))
         .toList();
-    final accounts = {
-      for (final a in ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[]) a.account.id: a.account
-    };
-    final title = accountId == null ? 'History' : (accounts[accountId]?.name ?? 'History');
+    final rows = ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[];
+    final accounts = {for (final a in rows) a.account.id: a.account};
+    final wallet = walletId == null ? null : groupWallets(rows).where((w) => w.id == walletId).firstOrNull;
+    final title = walletId == null ? 'History' : (wallet?.name ?? 'History');
 
     final now = ref.watch(clockProvider)();
     // One card per day, newest first, under a day label.
@@ -92,6 +100,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             child: PageHeader(
               title: title,
               subtitle: txns.isEmpty ? null : 'Last $historyDays days · swipe left to delete',
+              trailing: wallet == null
+                  ? null
+                  : RoundIconButton(
+                      key: const Key('edit_wallet'),
+                      icon: Iconsax.edit_2_copy,
+                      tooltip: 'Edit wallet',
+                      onPressed: () => showFormSheet<void>(context, EditWalletSheet(wallet: wallet)),
+                    ),
             ),
           ),
           Expanded(

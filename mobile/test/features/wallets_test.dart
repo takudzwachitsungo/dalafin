@@ -153,9 +153,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('wallet_name')), 'EcoCash ZiG');
     await tester.tap(find.byKey(const Key('wtype_mobile_money')));
-    await tester.tap(find.byKey(const Key('wcur_zwg')));
-    await tester.tap(find.byKey(const Key('wfee_ecocashZig')));
-    await tester.enterText(find.byKey(const Key('wallet_opening')), '12.50');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('wholds_zig')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('wallet_opening_ZWG')), '12.50');
     await tester.pump();
     await tester.tap(find.byKey(const Key('wallet_save')));
     await tester.pumpAndSettle();
@@ -200,8 +201,8 @@ void main() {
         id: 'etf', name: 'ETF', accountType: 'investment', openingBalanceCents: 50000, createdAt: DateTime(2026, 1, 4)));
     await h.pumpScreen(tester, const WalletsScreen());
     expect(find.text('Total worth'), findsOneWidget);
-    expect(tester.widget<Text>(find.descendant(of: find.byKey(const Key('total_worth')), matching: find.byType(Text))).data,
-        r'$610.00', reason: r'$100 eco + $0 cash + R200 at 20 + $500 ETF');
+    expect(tester.widget<Text>(find.byKey(const Key('total_all'))).data, contains(r'$610.00'),
+        reason: r'$100 eco + $0 cash + R200 at 20 + $500 ETF');
     expect(find.text('ETF'), findsOneWidget);
   });
 
@@ -211,14 +212,116 @@ void main() {
     await tester.tap(find.byKey(const Key('add_wallet')));
     await tester.pumpAndSettle();
     await fill(tester, 'wallet_name', 'Rand cash');
+    await tester.tap(find.byKey(const Key('wholds_other')));
+    await tester.pump();
     await tester.ensureVisible(find.byKey(const Key('wcur_zar')));
     await tester.tap(find.byKey(const Key('wcur_zar')));
     await tester.pump();
-    await fill(tester, 'wallet_opening', '150');
+    await fill(tester, 'wallet_opening_ZAR', '150');
     await tester.tap(find.byKey(const Key('wallet_save')));
     await tester.pumpAndSettle();
     final rand = (await AccountRepository(h.db).listWithBalances()).firstWhere((a) => a.account.name == 'Rand cash');
     expect(rand.account.currency, 'ZAR');
     expect(rand.balanceCents, 15000);
+  });
+
+  group('two balances', () {
+    Future<List<Account>> eco(TestHarness h) => AccountRepository(h.db).createWallet(
+        name: 'EcoCash', accountType: 'mobile_money', openingByCurrency: {'USD': 4000, 'ZWG': 35000}, now: DateTime(2026, 1, 3));
+
+    testWidgets('wallet_row_shows_both_balances', (tester) async {
+      final h = await setup(tester);
+      await eco(h);
+      await h.pumpScreen(tester, const WalletsScreen());
+      expect(find.text('EcoCash'), findsOneWidget);
+      expect(find.text(r'$40.00'), findsOneWidget);
+      expect(find.text('ZiG 350.00'), findsWidgets);
+    });
+
+    testWidgets('hero_shows_usd_and_zig_totals', (tester) async {
+      final h = await setup(tester);
+      await h.prefs.setString('rates_json', '{"ZWG":25.0}');
+      await h.prefs.setString('rates_at', DateTime(2026, 11, 10, 8).toIso8601String());
+      await eco(h);
+      await h.pumpScreen(tester, const WalletsScreen());
+      String text(String key) =>
+          tester.widget<Text>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(Text)).first).data!;
+      expect(text('total_usd'), r'$140.00', reason: r'$100 eco + $0 cash + $40 EcoCash');
+      expect(tester.widget<Text>(find.byKey(const Key('total_zig'))).data, 'ZiG 350.00');
+      expect(tester.widget<Text>(find.byKey(const Key('total_all'))).data, r"About $154.00 in all at today's rate");
+    });
+
+    testWidgets('usd_only_wallet_shows_no_zig_line', (tester) async {
+      final h = await setup(tester);
+      await h.pumpScreen(tester, const WalletsScreen());
+      expect(find.byKey(const Key('total_zig')), findsNothing);
+      expect(find.textContaining('ZiG'), findsNothing);
+    });
+
+    Future<void> openEdit(WidgetTester tester, String name) async {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('edit_wallet')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('edit_wallet_sets_balance_now', (tester) async {
+      final h = await setup(tester);
+      await TransactionRepository(h.db).add(testTxn('x', TxnType.expense, 'cash', amount: 300));
+      await h.pumpScreen(tester, const WalletsScreen());
+      await openEdit(tester, 'cash');
+      await fill(tester, 'ew_balance_USD', '75.00');
+      await tester.tap(find.byKey(const Key('ew_save')));
+      await tester.pumpAndSettle();
+      expect((await balances(h))['cash'], 7500);
+      expect(await TransactionRepository(h.db).byId('x'), isNotNull, reason: 'spending stays in History');
+    });
+
+    testWidgets('edit_wallet_adds_zig_balance', (tester) async {
+      final h = await setup(tester);
+      await h.pumpScreen(tester, const WalletsScreen());
+      await openEdit(tester, 'eco');
+      await tester.tap(find.byKey(const Key('ew_add_ZWG')));
+      await tester.pump();
+      await fill(tester, 'ew_balance_ZWG', '100');
+      await tester.tap(find.byKey(const Key('ew_save')));
+      await tester.pumpAndSettle();
+      final rows = (await AccountRepository(h.db).listWithBalances()).where((a) => a.account.name == 'eco').toList();
+      expect([for (final r in rows) r.account.currency], ['USD', 'ZWG']);
+      expect(rows.every((r) => r.account.walletId == 'eco'), isTrue);
+      expect(rows.last.balanceCents, 10000);
+      expect(rows.last.account.tariff, TariffType.ecocashZig);
+    });
+
+    testWidgets('edit_wallet_renames_it', (tester) async {
+      final h = await setup(tester);
+      await h.pumpScreen(tester, const WalletsScreen());
+      await openEdit(tester, 'eco');
+      await fill(tester, 'ew_name', 'My EcoCash');
+      await tester.tap(find.byKey(const Key('ew_save')));
+      await tester.pumpAndSettle();
+      expect((await AccountRepository(h.db).listWithBalances()).first.account.name, 'My EcoCash');
+    });
+
+    testWidgets('add_wallet_holds_usd_and_zig', (tester) async {
+      final h = await setup(tester);
+      await h.pumpScreen(tester, const WalletsScreen());
+      await tester.tap(find.byKey(const Key('add_wallet')));
+      await tester.pumpAndSettle();
+      await fill(tester, 'wallet_name', 'OneMoney');
+      await tester.tap(find.byKey(const Key('wtype_mobile_money')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('wholds_both')));
+      await tester.pump();
+      await fill(tester, 'wallet_opening_USD', '10');
+      await fill(tester, 'wallet_opening_ZWG', '200');
+      await tester.tap(find.byKey(const Key('wallet_save')));
+      await tester.pumpAndSettle();
+      final rows = (await AccountRepository(h.db).listWithBalances()).where((a) => a.account.name == 'OneMoney').toList();
+      expect([for (final r in rows) (r.account.currency, r.balanceCents, r.account.tariff)],
+          [('USD', 1000, TariffType.ecocashUsd), ('ZWG', 20000, TariffType.ecocashZig)]);
+      expect(rows[0].account.walletId, rows[1].account.walletId);
+      expect(rows[0].account.walletId, isNotNull);
+    });
   });
 }

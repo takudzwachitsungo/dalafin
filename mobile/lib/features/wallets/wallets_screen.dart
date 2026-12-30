@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/money/rates.dart';
 import '../../core/providers.dart';
 import '../../core/utils/tariff_calculator.dart';
 import '../../domain/models.dart';
+import '../../domain/wallets.dart';
+import 'balance_picker.dart';
 import '../addons/addons.dart';
 import '../history/history_screen.dart';
 import '../portfolio/portfolio.dart';
@@ -27,8 +28,14 @@ class WalletsScreen extends ConsumerWidget {
     final addons = ref.watch(addonsProvider);
     final shares = addons.investments ? ref.watch(portfolioSummaryProvider) : null;
     final worth = converted.fold<int>(0, (sum, c) => sum + (c ?? 0)) + (shares?.valueUsd ?? 0);
-    final unpriced = accounts.where((a) => rates.rateFor(a.account.currency) == null).map((a) => a.account.currency).toSet();
-    final mixed = accounts.any((a) => a.account.currency != 'USD');
+    final unpriced = accounts
+        .where((a) => rates.rateFor(a.account.currency) == null)
+        .map((a) => currencyLabel(a.account.currency))
+        .toSet();
+    final mixed = accounts.any((a) => a.account.currency != 'USD') || (shares?.valueUsd ?? 0) != 0;
+    final wallets = groupWallets(accounts);
+    final usdTotal = totalIn(accounts, 'USD');
+    final holdsZig = accounts.any((a) => a.account.currency == 'ZWG');
     final investments = [
       for (var i = 0; i < accounts.length; i++)
         if (accounts[i].account.accountType == 'investment') converted[i] ?? 0,
@@ -58,30 +65,35 @@ class WalletsScreen extends ConsumerWidget {
                     const Text('Total worth', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 12),
                     KeyedSubtree(
-                      key: const Key('total_worth'),
-                      child: MoneyText(worth,
+                      key: const Key('total_usd'),
+                      child: MoneyText(usdTotal,
                           style: DT.hero.copyWith(
-                              color: worth < 0 ? DT.danger : DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+                              color: usdTotal < 0 ? DT.danger : DT.onLime, fontSize: 46, letterSpacing: -1.4)),
                     ),
+                    if (holdsZig)
+                      Text(formatMoney(totalIn(accounts, 'ZWG'), 'ZWG'),
+                          key: const Key('total_zig'),
+                          style: DT.title.copyWith(color: DT.onLime, fontSize: 22, letterSpacing: -0.4)),
                     const SizedBox(height: 4),
                     Text(
                         unpriced.isNotEmpty
                             ? 'No rate yet for ${unpriced.join(', ')}; set one in Profile'
-                            : (mixed ? 'All wallets in USD at today\'s rates' : 'Across all your wallets'),
+                            : (mixed ? 'About ${formatCents(worth)} in all at today\'s rate' : 'Across all your wallets'),
+                        key: const Key('total_all'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
                   ]),
                   Row(children: [
-                    Flexible(child: _HeroChip('${accounts.length} wallet${accounts.length == 1 ? '' : 's'}')),
+                    Flexible(child: _HeroChip('${wallets.length} wallet${wallets.length == 1 ? '' : 's'}')),
                     if (investments != 0) ...[
                       const SizedBox(width: 6),
                       Flexible(child: _HeroChip('${formatCents(investments)} invested')),
                     ],
                     const SizedBox(width: 8),
                     const Spacer(),
-                    const Text('USD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text(holdsZig ? 'USD · ZiG' : 'USD', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   ]),
                 ],
               ),
@@ -139,7 +151,7 @@ class WalletsScreen extends ConsumerWidget {
                 onAction: addWallet,
               )
             else
-              for (final a in accounts) _WalletRow(wallet: a),
+              for (final w in wallets) _WalletRow(wallet: w),
           ],
         ),
       ),
@@ -186,25 +198,30 @@ class _HeroChip extends StatelessWidget {
       );
 }
 
-/// A wallet as a plain row, like Home's Recent list.
+/// A wallet as a plain row, like Home's Recent list, with each balance on its own line.
 class _WalletRow extends StatelessWidget {
   const _WalletRow({required this.wallet});
-  final AccountWithBalance wallet;
+  final Wallet wallet;
 
-  (IconData, Color) get _look => switch (wallet.account.accountType) {
+  (IconData, Color) get _look => switch (wallet.accountType) {
         'cash' => (Iconsax.moneys_copy, DT.limeInk),
         'mobile_money' => (Iconsax.mobile_copy, DT.sky),
         'investment' => (Iconsax.chart_success_copy, DT.amber),
         _ => (Iconsax.card_copy, DT.purple),
       };
 
+  String get _subtitle {
+    final codes = wallet.currencies.map(currencyLabel).join(' · ');
+    if (wallet.accountType == 'investment') return '$codes · Investment';
+    if (wallet.isDual) return codes;
+    return '$codes · ${_tariffLabel(wallet.balances.single.account.tariff)}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final negative = wallet.balanceCents < 0;
     final (icon, color) = _look;
-    final zig = wallet.account.currency == 'ZWG';
     return InkWell(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(accountId: wallet.account.id))),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(walletId: wallet.id))),
       borderRadius: BorderRadius.circular(DT.rSmall),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -218,23 +235,23 @@ class _WalletRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(wallet.account.name, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(wallet.name, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 2),
-              Text(
-                  wallet.account.accountType == 'investment'
-                      ? '${zig ? 'ZiG' : wallet.account.currency} · Investment'
-                      : '${zig ? 'ZiG' : wallet.account.currency} · ${_tariffLabel(wallet.account.tariff)}',
-                  style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(_subtitle, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
           const SizedBox(width: 12),
           Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(formatMoney(wallet.balanceCents, wallet.account.currency),
-                  style: DT.bodyStrong.copyWith(color: negative ? DT.danger : DT.text)),
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (final b in wallet.balances)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(formatMoney(b.balanceCents, b.account.currency),
+                      style: (b == wallet.balances.first ? DT.bodyStrong : DT.caption.copyWith(fontWeight: FontWeight.w600))
+                          .copyWith(color: b.balanceCents < 0 ? DT.danger : DT.text)),
+                ),
+            ]),
           ),
         ]),
       ),
@@ -258,23 +275,49 @@ class _AddWalletDialog extends ConsumerStatefulWidget {
 
 class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
   final _name = TextEditingController();
-  final _opening = TextEditingController();
+  final Map<String, TextEditingController> _opening = {};
   String _type = 'cash';
-  TariffType _tariff = TariffType.none;
-  String _currency = 'USD';
+
+  /// usd | zig | both | other (not for investments).
+  String _holds = 'usd';
+  String _otherCurrency = 'ZAR';
+  String _investmentCurrency = 'USD';
+  TariffType? _tariff;
+
+  static final _others = supportedCurrencies.where((c) => c != 'USD' && c != 'ZWG').toList();
+
+  List<String> get _currencies {
+    if (_type == 'investment') return [_investmentCurrency];
+    return switch (_holds) {
+      'zig' => const ['ZWG'],
+      'both' => const ['USD', 'ZWG'],
+      'other' => [_otherCurrency],
+      _ => const ['USD'],
+    };
+  }
+
+  TextEditingController _field(String currency) => _opening.putIfAbsent(currency, TextEditingController.new);
+
+  int? _cents(String currency) {
+    final t = _field(currency).text.trim();
+    return t.isEmpty ? 0 : parseToCents(t);
+  }
 
   @override
   void dispose() {
     _name.dispose();
-    _opening.dispose();
+    for (final c in _opening.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final opening =
-        _opening.text.trim().isEmpty ? 0 : parseToCents(_opening.text.trim());
-    final valid = _name.text.trim().isNotEmpty && opening != null;
+    final currencies = _currencies;
+    final single = _type != 'investment' && currencies.length == 1;
+    final tariff = _tariff ?? defaultTariff(_type, currencies.first);
+    final valid = _name.text.trim().isNotEmpty && currencies.every((c) => _cents(c) != null);
     return FormSheet(
       title: 'Add wallet',
       icon: Iconsax.wallet_2_copy,
@@ -282,15 +325,13 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
       submitKey: const Key('wallet_save'),
       onSubmit: valid
           ? () async {
-              await ref.read(accountRepositoryProvider).create(Account(
-                    id: const Uuid().v4(),
+              await ref.read(accountRepositoryProvider).createWallet(
                     name: _name.text.trim(),
                     accountType: _type,
-                    currency: _currency,
-                    openingBalanceCents: opening,
-                    tariff: _type == 'investment' ? TariffType.none : _tariff,
-                    createdAt: ref.read(clockProvider)(),
-                  ));
+                    openingByCurrency: {for (final c in currencies) c: _cents(c)!},
+                    tariffByCurrency: single ? {currencies.single: tariff} : null,
+                    now: ref.read(clockProvider)(),
+                  );
               ref.read(dataVersionProvider.notifier).state++;
               if (context.mounted) Navigator.pop(context);
             }
@@ -313,38 +354,76 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
             ('investment', 'Investment', 'investment'),
           ],
           selected: _type,
-          onChanged: (v) => setState(() => _type = v),
+          onChanged: (v) => setState(() {
+            _type = v;
+            _tariff = null;
+          }),
         ),
-        ChoiceChips<String>(
-          label: 'Currency',
-          keyPrefix: 'wcur',
-          options: [for (final c in supportedCurrencies) (c, c == 'ZWG' ? 'ZiG' : c, c.toLowerCase())],
-          selected: _currency,
-          onChanged: (v) => setState(() => _currency = v),
-        ),
-        if (_type != 'investment')
-        ChoiceChips<TariffType>(
-          label: 'Fees when sending',
-          keyPrefix: 'wfee',
-          options: const [
-            (TariffType.none, 'No fees', 'none'),
-            (TariffType.ecocashUsd, 'EcoCash USD', 'ecocashUsd'),
-            (TariffType.ecocashZig, 'EcoCash ZiG 2.5%', 'ecocashZig'),
-            (TariffType.imtt2Percent, 'IMTT 2%', 'imtt2Percent'),
-          ],
-          selected: _tariff,
-          onChanged: (v) => setState(() => _tariff = v),
-        ),
-        DTextField(
-          key: const Key('wallet_opening'),
-          controller: _opening,
-          label: _type == 'investment' ? 'Value now' : 'Balance now',
-          hint: '0.00',
-          prefix: '${formatMoney(0, _currency).replaceAll('0.00', '').trim()} ',
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
-        ),
+        if (_type == 'investment')
+          ChoiceChips<String>(
+            label: 'Currency',
+            keyPrefix: 'wcur',
+            options: [for (final c in supportedCurrencies) (c, currencyLabel(c), c.toLowerCase())],
+            selected: _investmentCurrency,
+            onChanged: (v) => setState(() => _investmentCurrency = v),
+          )
+        else ...[
+          ChoiceChips<String>(
+            label: 'Holds',
+            keyPrefix: 'wholds',
+            options: const [
+              ('usd', 'USD', 'usd'),
+              ('zig', 'ZiG', 'zig'),
+              ('both', 'USD and ZiG', 'both'),
+              ('other', 'Other', 'other'),
+            ],
+            selected: _holds,
+            onChanged: (v) => setState(() {
+              _holds = v;
+              _tariff = null;
+            }),
+          ),
+          if (_holds == 'other')
+            ChoiceChips<String>(
+              label: 'Currency',
+              keyPrefix: 'wcur',
+              options: [for (final c in _others) (c, c, c.toLowerCase())],
+              selected: _otherCurrency,
+              onChanged: (v) => setState(() => _otherCurrency = v),
+            ),
+          if (single)
+            ChoiceChips<TariffType>(
+              label: 'Fees when sending',
+              keyPrefix: 'wfee',
+              options: const [
+                (TariffType.none, 'No fees', 'none'),
+                (TariffType.ecocashUsd, 'EcoCash USD', 'ecocashUsd'),
+                (TariffType.ecocashZig, 'EcoCash ZiG 2.5%', 'ecocashZig'),
+                (TariffType.imtt2Percent, 'IMTT 2%', 'imtt2Percent'),
+              ],
+              selected: tariff,
+              onChanged: (v) => setState(() => _tariff = v),
+            )
+          else
+            Text(_bothFeesLabel, style: DT.caption),
+        ],
+        for (final c in currencies)
+          DTextField(
+            key: Key('wallet_opening_$c'),
+            controller: _field(c),
+            label: '${_type == 'investment' ? 'Value' : 'Balance'} now${currencies.length > 1 ? ' (${currencyLabel(c)})' : ''}',
+            hint: '0.00',
+            prefix: '${formatMoney(0, c).replaceAll('0.00', '').trim()} ',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+          ),
       ],
     );
   }
+
+  String get _bothFeesLabel => switch (_type) {
+        'mobile_money' => 'Fees: EcoCash USD tariff on USD, EcoCash ZiG tariff on ZiG.',
+        'bank' => 'Fees: IMTT 2% on both.',
+        _ => 'No fees.',
+      };
 }

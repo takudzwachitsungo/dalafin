@@ -109,13 +109,21 @@ class AccountRepository {
       accountType: existing.accountType,
       currency: currency,
       openingBalanceCents: openingCents,
-      tariff: defaultTariff(existing.accountType, currency),
+      tariff: _sideTariff(existing, currency),
       createdAt: now,
       walletId: walletId,
     );
     await db.insert('accounts', row.toMap());
     return row;
   }
+
+  /// The new side follows the existing balance's fees (EcoCash USD ↔ EcoCash ZiG, IMTT stays IMTT),
+  /// falling back to the wallet type's default.
+  static TariffType _sideTariff(Account existing, String currency) => switch (existing.tariff) {
+        TariffType.ecocashUsd || TariffType.ecocashZig => currency == 'ZWG' ? TariffType.ecocashZig : TariffType.ecocashUsd,
+        TariffType.imtt2Percent => TariffType.imtt2Percent,
+        TariffType.none => defaultTariff(existing.accountType, currency),
+      };
 
   /// Renames every balance of a wallet.
   Future<void> renameWallet(String walletId, String name) async {
