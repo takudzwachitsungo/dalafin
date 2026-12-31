@@ -130,6 +130,7 @@ abstract final class DT {
         'Shopping' => amber,
         'Entertainment' => pink,
         'Health & Fitness' || 'Health' => teal,
+        'Loans' => amber,
         _ => text2,
       };
 
@@ -148,6 +149,7 @@ abstract final class DT {
         'Shopping' => Iconsax.shopping_bag_copy,
         'Entertainment' => Iconsax.video_play_copy,
         'Health & Fitness' || 'Health' => Iconsax.heart_copy,
+        'Loans' => Iconsax.money_change_copy,
         _ => Iconsax.more_copy,
       };
 

@@ -7,6 +7,8 @@ import '../../core/money/money.dart';
 import '../../core/money/rates.dart';
 import '../../core/providers.dart';
 import '../../domain/models.dart';
+import '../loans/loan_screen.dart';
+import '../loans/loans.dart';
 import '../log_spend/presentation/screens/log_spend_screen.dart';
 import '../wallets/money_movement_sheet.dart';
 import '../wallets/edit_wallet_sheet.dart';
@@ -65,6 +67,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final wallet = walletId == null ? null : groupWallets(rows).where((w) => w.id == walletId).firstOrNull;
     final title = walletId == null ? 'History' : (wallet?.name ?? 'History');
 
+    final loanOf = ref.watch(loanOfTxnProvider);
     final now = ref.watch(clockProvider)();
     final rates = ref.watch(ratesProvider);
     // One card per day, newest first, under a day label.
@@ -87,7 +90,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         child: Column(children: [
           for (var i = 0; i < group.length; i++) ...[
             if (i > 0) Divider(height: 1, thickness: 1, indent: 68, endIndent: 16, color: DT.stroke),
-            _TxnRow(txn: group[i], accounts: accounts, onDelete: _delete),
+            _TxnRow(txn: group[i], accounts: accounts, loanId: loanOf[group[i].id], onDelete: _delete),
           ],
         ]),
       ));
@@ -161,8 +164,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 }
 
 class _TxnRow extends StatelessWidget {
-  const _TxnRow({required this.txn, required this.accounts, required this.onDelete});
+  const _TxnRow({required this.txn, required this.accounts, required this.onDelete, this.loanId});
   final Txn txn;
+
+  /// The loan this entry belongs to; it is changed from there, so the two never disagree.
+  final String? loanId;
   final Map<String, Account> accounts;
   final Future<void> Function(Txn txn, String title) onDelete;
 
@@ -204,14 +210,20 @@ class _TxnRow extends StatelessWidget {
         color: DT.danger,
         child: const Icon(Iconsax.trash_copy, color: Colors.white),
       ),
-      confirmDismiss: (_) => confirmDialog(
-        context,
-        icon: Iconsax.trash_copy,
-        title: 'Delete this entry?',
-        message: '$title · $amount',
-        confirmLabel: 'Delete',
-        danger: true,
-      ),
+      confirmDismiss: (_) async {
+        if (loanId != null) {
+          showToast(context, 'Part of a loan. Tap it to change the loan.');
+          return false;
+        }
+        return confirmDialog(
+          context,
+          icon: Iconsax.trash_copy,
+          title: 'Delete this entry?',
+          message: '$title · $amount',
+          confirmLabel: 'Delete',
+          danger: true,
+        );
+      },
       onDismissed: (_) => onDelete(txn, title),
       child: InkWell(
         onTap: () => _edit(context),
@@ -241,6 +253,11 @@ class _TxnRow extends StatelessWidget {
   }
 
   void _edit(BuildContext context) {
+    final loan = loanId;
+    if (loan != null) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => LoanScreen(loanId: loan)));
+      return;
+    }
     switch (txn.type) {
       case TxnType.expense:
         Navigator.push(context, MaterialPageRoute(builder: (_) => LogSpendScreen(editing: txn)));

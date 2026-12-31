@@ -14,6 +14,7 @@ import 'core/fees/fee_rules_provider.dart';
 import 'core/security/app_lock.dart';
 import 'core/money/money.dart';
 import 'features/addons/addons.dart';
+import 'features/loans/loans.dart';
 import 'features/recurring/recurring.dart';
 import 'features/rounds/rounds.dart';
 import 'features/settings/preferences.dart';
@@ -130,6 +131,7 @@ class _MainNavigationWrapperState extends ConsumerState<MainNavigationWrapper> w
       if (mounted) ref.read(billCatalogProvider.notifier).refreshIfStale();
       if (mounted) ref.read(reflectionReminderProvider.notifier).apply();
       if (mounted && ref.read(addonsProvider).rounds) ref.read(roundActionsProvider).syncReminders();
+      if (mounted) ref.read(loanActionsProvider).syncReminders();
       _logRecurring();
     });
   }

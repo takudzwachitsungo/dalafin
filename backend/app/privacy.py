@@ -18,7 +18,7 @@ _BODY = """
 <p>Dalafin is a money-tracking app. This page explains what it stores and why.</p>
 
 <h2>On your phone</h2>
-<p>Your budget, wallets, spends, rounds and shares are stored on your phone. You can use Dalafin without an account.</p>
+<p>Your budget, wallets, spends, loans, rounds and shares are stored on your phone. You can use Dalafin without an account.</p>
 
 <h2>If you create an account</h2>
 <p>Dalafin stores, on its server in Microsoft Azure (South Africa North):</p>

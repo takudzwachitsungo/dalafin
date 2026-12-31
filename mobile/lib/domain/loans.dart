@@ -86,7 +86,7 @@ class Loan {
 
   bool get lent => direction == LoanDirection.lent;
 
-  Loan copyWith({String? person, DateTime? closedOn, bool reopen = false}) => Loan(
+  Loan copyWith({String? person, String? txnId, DateTime? closedOn, bool reopen = false}) => Loan(
         id: id,
         direction: direction,
         person: person ?? this.person,
@@ -101,7 +101,7 @@ class Loan {
         reducing: reducing,
         instalmentCents: instalmentCents,
         note: note,
-        txnId: txnId,
+        txnId: txnId ?? this.txnId,
         closedOn: reopen ? null : (closedOn ?? this.closedOn),
       );
 

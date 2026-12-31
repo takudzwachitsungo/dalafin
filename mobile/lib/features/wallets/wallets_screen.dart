@@ -12,6 +12,7 @@ import 'balance_picker.dart';
 import 'balances_now_screen.dart';
 import '../addons/addons.dart';
 import '../history/history_screen.dart';
+import '../loans/loans_screen.dart';
 import '../portfolio/portfolio.dart';
 import '../portfolio/portfolio_screen.dart';
 import '../portfolio/prices.dart';
@@ -145,6 +146,8 @@ class WalletsScreen extends ConsumerWidget {
               SizedBox(height: shares != null ? 10 : 22),
               const RoundsCard(),
             ],
+            SizedBox(height: shares != null || addons.rounds ? 10 : 22),
+            const LoansCard(),
             const SizedBox(height: 22),
             SectionHeader(
               'Your wallets',
