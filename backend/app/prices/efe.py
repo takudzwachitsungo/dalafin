@@ -3,12 +3,16 @@
 The page lists ZSE (ZiG), VFEX (USD) and FINSEC boards as HTML tables. The
 exchange comes from each company's link (/companies/zse/…), because symbol
 suffixes are inconsistent (.zw, .ZW, .VX, .BX).
+
+ZSE prices are listed in ZiG cents (3,150.00 is ZiG 31.50) even though the page
+labels them ZWG. VFEX prices are in dollars.
 """
 import re
 from datetime import date, datetime
 from html.parser import HTMLParser
 
 _EXCHANGES = {"zse": "ZSE", "vfex": "VFEX"}
+_CENTS_PER_UNIT = {"ZSE": 1, "VFEX": 100}
 _DATE = re.compile(r"(Zimbabwe Stock Exchange|Victoria Falls Stock Exchange) Market Summary.{0,600}?"
                    r"Closing Board \((\d{1,2} [A-Za-z]{3} \d{4})\)", re.S)
 _NAMES = {"Zimbabwe Stock Exchange": "ZSE", "Victoria Falls Stock Exchange": "VFEX"}
@@ -43,11 +47,11 @@ class _Rows(HTMLParser):
             self._cell.append(data)
 
 
-def _cents(text: str):
+def _cents(text: str, per_unit: int):
     t = text.replace(",", "").replace("+", "").strip()
     if not t:
         return None
-    return int(round(float(t) * 100))
+    return int(round(float(t) * per_unit))
 
 
 def _bp(text: str):
@@ -65,7 +69,8 @@ def parse_pricesheet(html: str):
         if exchange is None or len(cells) < 8:  # full board rows only, not the movers boxes
             continue
         try:
-            close = _cents(cells[2])
+            per_unit = _CENTS_PER_UNIT[exchange]
+            close = _cents(cells[2], per_unit)
             if close is None:
                 continue
             rows.append({
@@ -73,7 +78,7 @@ def parse_pricesheet(html: str):
                 "symbol": cells[0].split(".")[0].upper(),
                 "name": cells[1],
                 "close_cents": close,
-                "change_cents": _cents(cells[3]) or 0,
+                "change_cents": _cents(cells[3], per_unit) or 0,
                 "change_bp": _bp(cells[4]),
             })
         except ValueError:

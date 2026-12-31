@@ -43,10 +43,11 @@ class ParserTest(unittest.TestCase):
 
     def test_parses_zse_and_vfex_rows(self):
         dlta = self.by[("ZSE", "DLTA")]
-        self.assertEqual((dlta["close_cents"], dlta["change_cents"], dlta["change_bp"]), (326995, -58, -2))
+        self.assertEqual((dlta["close_cents"], dlta["change_cents"], dlta["change_bp"]), (3270, -1, -2),
+                         "the sheet lists ZSE prices in ZiG cents: 3,269.95 is ZiG 32.70, not ZiG 3,269.95")
         self.assertEqual(dlta["name"], "Delta Corporation Limited")
-        self.assertEqual(self.by[("ZSE", "CBZ")]["close_cents"], 480000)
-        self.assertEqual(self.by[("ZSE", "SEED")]["close_cents"], 42500, ".ZW suffix is still ZSE")
+        self.assertEqual(self.by[("ZSE", "CBZ")]["close_cents"], 4800)
+        self.assertEqual(self.by[("ZSE", "SEED")]["close_cents"], 425, ".ZW suffix is still ZSE")
         cmc = self.by[("VFEX", "CMC")]
         self.assertEqual((cmc["close_cents"], cmc["change_cents"], cmc["change_bp"]), (2419, -38, -153))
         self.assertEqual(self.by[("VFEX", "AXIA")]["close_cents"], 17)
@@ -60,6 +61,28 @@ class ParserTest(unittest.TestCase):
 
     def test_blank_rows_skipped(self):
         self.assertNotIn(("ZSE", "AFDS"), self.by)
+
+
+class StoredPricesMigrationTest(unittest.TestCase):
+    """Boards saved while ZSE prices were read as whole ZiG are 100 times too high."""
+
+    def test_scales_zse_rows_and_leaves_vfex(self):
+        import importlib.util
+        from sqlalchemy import text
+        path = os.path.join(HERE, "..", "alembic", "versions", "e7a1c4d9b2f6_zse_prices_in_cents.py")
+        spec = importlib.util.spec_from_file_location("zse_cents", path)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        engine = create_engine("sqlite://", poolclass=StaticPool)
+        SharePrice.__table__.create(engine)
+        with engine.begin() as c:
+            for ex, sym, close, change in [("ZSE", "DLTA", 326995, -58), ("VFEX", "INN", 143, -1)]:
+                c.execute(text("INSERT INTO share_prices (exchange, symbol, board_date, name, close_cents, change_cents, change_bp) "
+                               "VALUES (:e, :s, '2026-12-24', :s, :c, :d, 5)"), {"e": ex, "s": sym, "c": close, "d": change})
+            m.scale_zse(c)
+            rows = dict((r[0], (r[1], r[2], r[3])) for r in c.execute(
+                text("SELECT symbol, close_cents, change_cents, change_bp FROM share_prices")))
+        self.assertEqual(rows, {"DLTA": (3270, -1, 5), "INN": (143, -1, 5)})
 
 
 class ServiceAndApiTest(unittest.TestCase):
@@ -150,7 +173,7 @@ class ServiceAndApiTest(unittest.TestCase):
         h = self.token()
         db = self.Session()
         db.add(SharePrice(exchange="ZSE", symbol="DLTA", board_date=date(2026, 12, 23), name="Delta",
-                          close_cents=320000, change_cents=0, change_bp=0))
+                          close_cents=3200, change_cents=0, change_bp=0))
         db.commit()
         r = self.client.get("/api/v1/prices/latest", headers=h)
         self.assertEqual(r.status_code, 200, r.text)
@@ -158,7 +181,7 @@ class ServiceAndApiTest(unittest.TestCase):
         self.assertEqual(body["boards"], {"ZSE": "2026-12-24", "VFEX": "2026-12-24"})
         dlta = [p for p in body["prices"] if p["symbol"] == "DLTA"]
         self.assertEqual(len(dlta), 1)
-        self.assertEqual(dlta[0]["close_cents"], 326995)
+        self.assertEqual(dlta[0]["close_cents"], 3270)
         self.assertEqual(dlta[0]["board_date"], "2026-12-24")
         hist = self.client.get("/api/v1/prices/history?exchange=ZSE&symbol=DLTA&days=30", headers=h).json()
         self.assertEqual([x["board_date"] for x in hist], ["2026-12-23", "2026-12-24"])
