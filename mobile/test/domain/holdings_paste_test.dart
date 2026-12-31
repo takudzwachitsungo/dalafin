@@ -99,4 +99,34 @@ FMWG.VX    EQUITY    $0.11    60    $6.60
     expect((read('hello there').items.length, read('').unread, read('call me on 0771 000 000').items.length), (0, 0, 0));
     expect(read('DLTA.ZW EQUITY ZWG 1.00 0 ZWG 0.00').items, isEmpty, reason: 'no shares');
   });
+
+  test('extra_columns_between_symbol_and_price', () {
+    for (final row in [
+      'DLTA.ZW\t-\tZWG 31.00\t100\tZWG 3,100.00',
+      'DLTA.ZW 23/12/2026 ZWG 31.00 100 ZWG 3,100.00',
+      'DLTA.ZW Ordinary Shares ZWG 31.00 100 ZWG 3,100.00',
+      'DLTA.ZW Exchange Traded Fund ZWG 31.00 100 ZWG 3,100.00',
+    ]) {
+      final p = read('Delta Corporation Limited\n$row');
+      expect(p.items.map((i) => (i.symbol, i.shares, i.priceE4)), [('DLTA', 100, 310000)], reason: row);
+      expect(p.unread, 0, reason: row);
+    }
+    expect(read('Delta\nDLTA.ZW 23/12/2026 ZWG 31.00 100 ZWG 3,100.00').items.single.date, DateTime(2026, 12, 23));
+  });
+
+  test('rows_it_cannot_follow_are_counted_not_guessed', () {
+    for (final row in [
+      'DLTA.ZW Main Board ZWG 31.00 100 ZWG 3,100.00',
+      'DLTA.ZW EQUITY ZWG 31.00 1 500 ZWG 46 500.00',
+      'DLTA.ZW EQUITY ZWG 1 200.00 50 ZWG 60 000.00',
+      'DLTA.ZW 100 ZWG 31.00 ZWG 3,100.00',
+      'DLTA.ZW 100 31.00 3,100.00',
+    ]) {
+      final p = read('Delta Corporation Limited\n$row\nKavango Resources Plc\nKAV.VX EQUITY \$0.02 500 \$11.05');
+      expect(p.items.map((i) => (i.symbol, i.shares)), [('KAV', 500)], reason: row);
+      expect(p.items.single.name, 'Kavango Resources Plc', reason: row);
+      expect(p.unread, 1, reason: row);
+    }
+  });
+
 }

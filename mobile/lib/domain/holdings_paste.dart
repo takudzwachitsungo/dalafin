@@ -1,6 +1,7 @@
 /// Reads a holdings list copied from a broker's website or app.
 library;
 
+import 'dart:math' as math;
 import 'portfolio.dart';
 
 /// One counter from the list.
@@ -39,12 +40,17 @@ class ParsedPaste {
 
 const _money = r'(ZWG|ZiG|ZWL|US\$|USD|\$)?\s*([\d,]*\d(?:\.\d+)?)';
 
-/// Symbol, type (sometimes), price, quantity, value (sometimes). Cells may be split by spaces, tabs or new lines.
+/// Words lists put in the type column. Neither these nor a currency is ever a counter's symbol.
+const _types = 'EQUITY|EQUITIES|ETF|REIT|SHARES?|ORDINARY|ORD|COMMON|PREFERENCE|STOCK|BDR|UNITS?|EXCHANGE|TRADED|FUND';
+
+/// Symbol, type, date or dash (sometimes), price, quantity, value (sometimes). Cells may be split by
+/// spaces, tabs or new lines.
 final _row = RegExp(
-    r'(?<![\w.&-])([A-Z][A-Z0-9&-]*)(\.(?:ZW|VX|BX))?\s+'
-    r'(?:(?:EQUITY|EQUITIES|ETF|REIT|SHARES?|ORDINARY|STOCK|BDR|UNITS?)\s+)?'
+    '(?<![\\w.&-])(?!(?:$_types|ZWG|ZiG|ZWL|USD|US)(?![\\w&-]))'
+    r'([A-Z][A-Z0-9&-]*)(\.(?:ZW|VX|BX))?\s+'
+    '(?:(?:$_types|@[\\d?-]+@|[-–—])\\s+)*'
     '$_money'
-    r'\s+([\d,]*\d)(?:\.0+)?(?![\d.,])'
+    r'\s+([\d,]*\d(?:\.0+)?)(?![\d.,])'
     '(?:\\s+$_money(?![\\d.,]))?',
     caseSensitive: false);
 
@@ -62,19 +68,29 @@ ParsedPaste parseHoldings(String text, Map<String, SharePriceQuote> board, DateT
   var unread = 0;
   var end = 0;
   for (final m in _row.allMatches(marked)) {
+    if (m.start < end) continue; // the rest of a row already counted as unread
     final before = marked.substring(end, m.start);
     end = m.end;
-    unread += _looksLikeRows(before);
+    if (_outOfStep(m)) {
+      final eol = marked.indexOf('\n', m.end);
+      end = eol < 0 ? marked.length : eol;
+      unread += math.max(1, _looksLikeRows(before));
+      continue;
+    }
+    final skipped = _looksLikeRows(before);
+    unread += skipped;
+    // A symbol was passed over to get here, so this word is part of that row and not a counter.
+    if (skipped > 0 && m[2] == null) continue;
     final symbol = m[1]!.toUpperCase();
     final exchange = _exchange(m[3] ?? m[6], m[2], symbol, board);
-    final shares = int.tryParse(m[5]!.replaceAll(',', '')) ?? 0;
+    final shares = _number(m[5]!).round();
     if (exchange == null || shares <= 0) {
       if (m[2] != null || m[3] != null) unread++;
       continue;
     }
     final name = _nameIn(before);
     final known = board[holdingKey(exchange, symbol)] ?? _byName(name, exchange, board);
-    final date = _marker.allMatches(before).lastOrNull?[1];
+    final date = _marker.allMatches('$before ${m[0]}').lastOrNull?[1];
     items.add(PastedHolding(
       exchange: exchange,
       symbol: known?.symbol ?? symbol,
@@ -85,6 +101,14 @@ ParsedPaste parseHoldings(String text, Map<String, SharePriceQuote> board, DateT
     ));
   }
   return ParsedPaste(items, unread + _looksLikeRows(marked.substring(end)));
+}
+
+/// The numbers can't be price, quantity, value: "1 500" written with a space, or the quantity first.
+bool _outOfStep(RegExpMatch m) {
+  if (m[3] == null && !m[4]!.contains('.') && m[5]!.contains('.')) return true;
+  if (m[7] == null || m[6] != null) return false;
+  final shares = _number(m[5]!);
+  return (_number(m[4]!) * shares - _number(m[7]!)).abs() > 0.005 * shares + 0.01;
 }
 
 double _number(String s) => double.parse(s.replaceAll(',', ''));

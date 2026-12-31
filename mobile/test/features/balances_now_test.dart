@@ -1,3 +1,5 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dalafin/core/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dalafin/data/account_repository.dart';
@@ -104,4 +106,32 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
   });
+
+  testWidgets('a_box_nobody_touched_follows_the_balance', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const BalancesNowScreen());
+    expect(field(tester, const Key('now_Cash_USD')), '75.00');
+    await TransactionRepository(h.db).add(testTxn('bill', TxnType.expense, 'Cash', amount: 5000, at: DateTime(2026, 12, 31)));
+    ProviderScope.containerOf(tester.element(find.byType(BalancesNowScreen))).read(dataVersionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(field(tester, const Key('now_Cash_USD')), '25.00');
+    await tester.tap(find.byKey(const Key('now_save')));
+    await tester.pumpAndSettle();
+    expect((await balances(h))['Cash USD'], 2500);
+  });
+
+  testWidgets('a_currency_added_with_an_empty_box_starts_at_nothing', (tester) async {
+    final h = await setup(tester);
+    await h.pumpScreen(tester, const BalancesNowScreen());
+    await tester.tap(find.byKey(const Key('now_add_Cash')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('now_cur_ZAR')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('now_save')));
+    await tester.pumpAndSettle();
+    expect((await balances(h))['Cash ZAR'], 0);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
+
 }

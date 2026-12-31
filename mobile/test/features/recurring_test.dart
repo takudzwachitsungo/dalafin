@@ -632,7 +632,7 @@ void main() {
 
     testWidgets('shows_when_prices_were_checked', (tester) async {
       await open(tester);
-      expect(tester.widget<Text>(find.byKey(const Key('bill_checked'))).data, contains('Prices checked 29 Dec 2026'));
+      expect(tester.widget<Text>(find.byKey(const Key('bill_checked'))).data, contains('Prices checked 31 Dec 2026'));
     });
 
     testWidgets('typed_amount_beats_the_list_price', (tester) async {

@@ -29,10 +29,14 @@ DateTime addMonths(DateTime d, int months, {int? day}) {
   return DateTime(first.year, first.month, math.min(day ?? d.day, _lastDay(first.year, first.month)));
 }
 
-/// Days between two dates counting every month as 30; a month's last day counts as the 30th.
+/// Days between two dates counting every whole month as 30, whatever its length, plus the days left over.
+/// The 28th, 29th or 31st of January to the end of February is one month.
 int days360(DateTime from, DateTime to) {
-  int day(DateTime d) => d.day == _lastDay(d.year, d.month) ? 30 : math.min(d.day, 30);
-  return (to.year - from.year) * 360 + (to.month - from.month) * 30 + day(to) - day(from);
+  var months = (to.year - from.year) * 12 + to.month - from.month;
+  if (addMonths(from, months).isAfter(to)) months--;
+  final since = addMonths(from, months);
+  final left = DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(since.year, since.month, since.day)).inDays;
+  return months * 30 + math.min(left, 29);
 }
 
 class Loan {

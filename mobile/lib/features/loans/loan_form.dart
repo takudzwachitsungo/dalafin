@@ -132,11 +132,17 @@ class _LoanFormState extends ConsumerState<LoanForm> {
     if (_saving) return; // a double tap is one loan
     setState(() => _saving = true);
     final actions = ref.read(loanActionsProvider);
-    if (_old != null) {
-      await actions.update(l);
-    } else {
-      await actions.create(
-          Loan.fromMap({...l.toMap(), 'id': const Uuid().v4()}), wallet: _wallet);
+    try {
+      if (_old != null) {
+        await actions.update(l);
+      } else {
+        await actions.create(Loan.fromMap({...l.toMap(), 'id': const Uuid().v4()}), wallet: _wallet);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, 'Could not save. Nothing was changed.', kind: ToastKind.error);
+      return;
     }
     if (mounted) Navigator.pop(context);
   }
@@ -275,6 +281,11 @@ class _LoanFormState extends ConsumerState<LoanForm> {
                 _wallet = account;
               }),
             ),
+            if (_start.isBefore(_today)) ...[
+              const SizedBox(height: 6),
+              Text('Is this money already in the balances Dalafin shows? Then pick "Don\'t change a wallet".',
+                  key: const Key('loan_wallet_hint'), style: DT.caption),
+            ],
             if (fee > 0) ...[
               const SizedBox(height: 6),
               Text('Plus the usual sending fee: ${formatMoney(fee, _currency)}.', style: DT.caption),
@@ -336,7 +347,14 @@ class _LoanPaymentFormState extends ConsumerState<LoanPaymentForm> {
   Future<void> _save(int cents) async {
     if (_saving) return; // a double tap is one payment
     setState(() => _saving = true);
-    await ref.read(loanActionsProvider).pay(widget.view.loan, cents, _date, wallet: _wallet);
+    try {
+      await ref.read(loanActionsProvider).pay(widget.view.loan, cents, _date, wallet: _wallet);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, 'Could not save. Nothing was changed.', kind: ToastKind.error);
+      return;
+    }
     if (mounted) Navigator.pop(context);
   }
 

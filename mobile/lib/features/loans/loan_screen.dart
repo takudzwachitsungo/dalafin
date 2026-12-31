@@ -19,14 +19,13 @@ class LoanScreen extends ConsumerWidget {
     final s = v.status;
     final next = s.nextDue;
     final amount = formatMoney(s.overdueCents > 0 ? s.overdueCents : (next?.leftCents ?? s.leftCents), l.currency);
-    final when = next == null
-        ? 'from ${longDay(l.startDate)}'
+    final what = next == null
+        ? '$amount is still to be paid'
         : s.overdueCents > 0
-            ? 'was due on ${longDay(next.date)}'
-            : 'is due on ${longDay(next.date)}';
-    return next == null
-        ? 'Hi ${l.person}, just a reminder about the $amount I lent you $when. Thank you!'
-        : 'Hi ${l.person}, just a reminder that the $amount I lent you $when. Thank you!';
+            ? '$amount has been due since ${longDay(next.date)}'
+            : '$amount is due on ${longDay(next.date)}';
+    return 'Hi ${l.person}, just a reminder: $what, for the ${formatMoney(l.principalCents, l.currency)} '
+        'I lent you on ${longDay(l.startDate)}. Thank you!';
   }
 
   @override

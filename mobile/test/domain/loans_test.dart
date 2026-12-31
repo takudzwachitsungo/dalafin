@@ -129,4 +129,20 @@ void main() {
     final p = LoanPayment(id: 'p', loanId: 'l', amountCents: 5, date: DateTime(2026, 2, 3), txnId: 't');
     expect(LoanPayment.fromMap(p.toMap()).toMap(), p.toMap());
   });
+
+  test('a_month_is_a_month_around_the_end_of_february', () {
+    for (final start in [DateTime(2027, 1, 28), DateTime(2027, 1, 29), DateTime(2027, 1, 31), DateTime(2027, 2, 28)]) {
+      final l = loan(start: start, plan: LoanPlan.date, due: addMonths(start, 1), interest: LoanInterest.month, bp: 1000);
+      expect(loanStatus(l, const [], start).totalCents, 11000, reason: 'one month from $start');
+    }
+    expect(days360(DateTime(2027, 2, 28), DateTime(2027, 5, 28)), 90);
+    expect(days360(DateTime(2027, 1, 10), DateTime(2027, 2, 28)), 48);
+    var last = 0;
+    for (var d = DateTime(2027, 1, 30); d.isBefore(DateTime(2028, 4, 1)); d = DateTime(d.year, d.month, d.day + 1)) {
+      final n = days360(DateTime(2027, 1, 30), d);
+      expect(n - last, inInclusiveRange(0, 3), reason: 'interest never falls or leaps, $d');
+      last = n;
+    }
+  });
+
 }

@@ -134,7 +134,11 @@ class LoanActions {
   /// Loans never change day totals, so a refresh is all that is needed.
   Future<void> _done() async {
     _ref.read(dataVersionProvider.notifier).state++;
-    await syncReminders();
+    try {
+      await syncReminders();
+    } catch (_) {
+      // The loan is saved; reminders are set again the next time the app opens.
+    }
   }
 
   /// Money out of [account] (with the sending fee) or into it, marked `loan` so it is never spending.
@@ -221,7 +225,11 @@ class LoanActions {
   /// Removes the loan as if it never happened, wallet entries included.
   Future<void> delete(Loan l) async {
     await _repo.delete(l.id);
-    await _cancel(l.id);
+    try {
+      await _cancel(l.id);
+    } catch (_) {
+      // Nothing to cancel with; the loan is gone either way.
+    }
     await _done();
   }
 
@@ -261,9 +269,10 @@ class LoanActions {
       while (!DateTime(day.year, day.month, day.day, 9).isAfter(now)) {
         day = DateTime(day.year, day.month, day.day + 7);
       }
+      final late = v.status.overdueCents > 0;
       for (var i = 0; i < 4; i++) {
-        await once(2 + i, DateTime(day.year, day.month, day.day + 7 * i), oldest.leftCents,
-            'It was due on ${longDay(oldest.date)}.');
+        await once(2 + i, DateTime(day.year, day.month, day.day + 7 * i), late ? v.status.overdueCents : oldest.leftCents,
+            late ? 'Overdue since ${longDay(oldest.date)}.' : 'It was due on ${longDay(oldest.date)}.');
       }
     }
   }

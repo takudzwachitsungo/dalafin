@@ -22,6 +22,9 @@ class _BalancesNowScreenState extends ConsumerState<BalancesNowScreen> {
   /// What is typed, by `<wallet id>_<currency>`. A box starts with the balance it had when first shown.
   final Map<String, TextEditingController> _fields = {};
 
+  /// The balance each box was filled with. A box still showing it hasn't been touched.
+  final Map<String, String> _filled = {};
+
   /// Currencies being added, by wallet id.
   final Map<String, List<String>> _adding = {};
   bool _saving = false;
@@ -37,10 +40,25 @@ class _BalancesNowScreenState extends ConsumerState<BalancesNowScreen> {
     super.dispose();
   }
 
-  TextEditingController _field(Wallet w, String currency, [int? cents]) => _fields.putIfAbsent(
-      '${w.id}_$currency',
-      () => TextEditingController(
-          text: cents == null || cents < 0 ? '' : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}'));
+  static String _text(int? cents) =>
+      cents == null || cents < 0 ? '' : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+
+  TextEditingController _field(Wallet w, String currency, [int? cents]) {
+    final id = '${w.id}_$currency';
+    return _fields.putIfAbsent(id, () => TextEditingController(text: _filled[id] = _text(cents)));
+  }
+
+  /// A balance moved while this page was open (a bill was logged): boxes nobody touched follow it.
+  void _follow(List<AccountWithBalance> accounts) {
+    for (final w in groupWallets(accounts)) {
+      for (final b in w.balances) {
+        final id = '${w.id}_${b.account.currency}';
+        final box = _fields[id];
+        if (box == null || box.text != _filled[id]) continue;
+        box.text = _filled[id] = _text(b.balanceCents);
+      }
+    }
+  }
 
   /// Null when empty (leave it alone).
   int? _typed(TextEditingController c) => c.text.trim().isEmpty ? null : parseToCents(c.text.trim());
@@ -79,8 +97,7 @@ class _BalancesNowScreenState extends ConsumerState<BalancesNowScreen> {
         if (cents != null && cents != b.balanceCents) targets[b.account.id] = cents;
       }
       for (final c in _newIn(w)) {
-        final cents = _typed(_field(w, c));
-        if (cents != null) added.add((w.balances.first.account, c, cents));
+        added.add((w.balances.first.account, c, _typed(_field(w, c)) ?? 0));
       }
     }
     final version = ref.read(dataVersionProvider.notifier);
@@ -101,6 +118,10 @@ class _BalancesNowScreenState extends ConsumerState<BalancesNowScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(accountsProvider, (_, next) {
+      final accounts = next.valueOrNull;
+      if (accounts != null) _follow(accounts);
+    });
     final wallets = groupWallets(ref.watch(accountsProvider).valueOrNull ?? const <AccountWithBalance>[])
         .where((w) => w.accountType != 'investment')
         .toList();

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:dalafin/core/notifications/reminders.dart';
+import 'package:dalafin/core/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/loans_repository.dart';
@@ -260,4 +262,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LoanScreen), findsOneWidget);
   });
+
+  testWidgets('reminder_words_fit_the_loan', (tester) async {
+    LoanView view(Loan l) => LoanView(l, const [], loanStatus(l, const [], now));
+    expect(LoanScreen.reminderText(view(lent('a', plan: LoanPlan.none))),
+        allOf(contains(r'$100.00 is still to be paid'), contains('on 1 Dec 2026'), isNot(contains('due'))));
+    final withInterest = Loan.fromMap({...lent('a').toMap(), 'interest': 'once', 'rate_bp': 1000});
+    expect(LoanScreen.reminderText(view(withInterest)), allOf(contains(r'$110.00 is due on 20 Jan 2027'), contains(r'the $100.00 I lent you')));
+  });
+
+  testWidgets('overdue_reminders_say_everything_that_is_late', (tester) async {
+    final h = await setup(tester);
+    final c = ProviderContainer(overrides: h.overrides);
+    await c.read(loanActionsProvider).create(Loan(
+        id: 'm', direction: LoanDirection.lent, person: 'Tendai', principalCents: 9000, currency: 'USD',
+        startDate: DateTime(2026, 9, 10), plan: LoanPlan.monthly, dueDate: DateTime(2026, 10, 10), instalments: 3));
+    expect(h.reminders.once, isNotEmpty);
+    expect(h.reminders.once.first.$3, contains(r'$90.00'));
+    c.dispose();
+  });
+
+  testWidgets('an_older_loan_warns_about_the_wallet', (tester) async {
+    final h = await setup(tester);
+    await LoansRepository(h.db).save(lent('a'));
+    await h.pumpScreen(tester, const LoansScreen());
+    await tap(tester, 'loan_add');
+    expect(find.byKey(const Key('loan_wallet_hint')), findsNothing, reason: 'today');
+    await tap(tester, 'loan_start');
+    await tester.tap(find.text('15'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('loan_wallet_hint')), findsOneWidget);
+  });
+
+  testWidgets('a_reminder_that_cannot_be_set_does_not_lose_the_loan', (tester) async {
+    final h = await setup(tester);
+    final c = ProviderContainer(overrides: [...h.overrides, reminderSchedulerProvider.overrideWithValue(_BrokenReminders())]);
+    await c.read(loanActionsProvider).create(lent('a'));
+    expect((await LoansRepository(h.db).list()).length, 1);
+    c.dispose();
+  });
+
+}
+
+class _BrokenReminders implements ReminderScheduler {
+  @override
+  Future<void> scheduleDaily(int id, int hour, int minute, {required String title, required String body}) async =>
+      throw StateError('no reminders');
+  @override
+  Future<void> scheduleOnce(int id, DateTime at, {required String title, required String body}) async =>
+      throw StateError('no reminders');
+  @override
+  Future<void> cancel(int id) async => throw StateError('no reminders');
 }
