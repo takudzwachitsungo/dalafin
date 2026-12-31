@@ -51,9 +51,9 @@ class LoansScreen extends ConsumerWidget {
           ])
             if (list.isNotEmpty) ...[
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: SectionHeader(title)),
+                Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(title, style: DT.section)),
                 const SizedBox(width: 12),
-                Flexible(
+                Expanded(
                   child: Text(totalsText(owedTotals(open, direction)), style: DT.section, textAlign: TextAlign.right),
                 ),
               ]),

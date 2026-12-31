@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:dalafin/core/notifications/reminders.dart';
-import 'package:dalafin/core/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/loans_repository.dart';
