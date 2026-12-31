@@ -45,16 +45,16 @@ class BillsTest(unittest.TestCase):
         r = self.client().get("/api/v1/bills")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json(), load_catalog())
-        self.assertEqual(r.headers["etag"], '"1"')
+        self.assertEqual(r.headers["etag"], '"2"')
         self.assertEqual(r.headers["cache-control"], "public, max-age=3600")
 
     def test_bills_304_when_unchanged(self):
-        r = self.client().get("/api/v1/bills", headers={"If-None-Match": '"1"'})
+        r = self.client().get("/api/v1/bills", headers={"If-None-Match": '"2"'})
         self.assertEqual(r.status_code, 304)
         self.assertEqual(r.content, b"")
 
     def test_version_and_date(self):
-        self.assertEqual((load_catalog()["version"], load_catalog()["checked_on"]), (1, "2026-12-29"))
+        self.assertEqual((load_catalog()["version"], load_catalog()["checked_on"]), (2, "2026-12-31"))
 
     def test_spotify_plans_and_prices(self):
         self.assertEqual(prices("spotify"), [("student", 169), ("individual", 329), ("duo", 449), ("family", 579)])
@@ -66,6 +66,11 @@ class BillsTest(unittest.TestCase):
         self.assertEqual([c for _, c in prices("dstv")], [900, 2000, 3000, 3200, 6000])
         self.assertEqual([c for _, c in prices("starlink")], [3000, 5000])
         self.assertEqual([c for _, c in prices("icloud")], [99, 349, 1199])
+
+    def test_chess_and_starlink_priority_prices(self):
+        self.assertEqual(prices("chess_com"), [("gold", 699), ("platinum", 1099), ("diamond", 1699)])
+        self.assertEqual(prices("starlink_priority"),
+                         [("40_gb_telone", 11500), ("40_gb_aura", 12000), ("1_tb_direct", 10100)])
 
     def test_unconfirmed_prices_are_null_and_have_no_source(self):
         for s in load_catalog()["services"]:

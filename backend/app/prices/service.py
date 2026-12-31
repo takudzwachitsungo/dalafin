@@ -37,6 +37,19 @@ def refresh_if_stale(db: Session, now: datetime, fetch=http_fetch) -> bool:
         _refreshing.release()
 
 
+def _finest(db: Session, r: dict) -> int:
+    """The row's price in 1/10,000. When the sheet only gave two decimals (no trades
+    that day), the last finer price stands while it still rounds to the listed one."""
+    if r["close_e4_exact"]:
+        return r["close_e4"]
+    last = (db.query(SharePrice)
+            .filter(SharePrice.exchange == r["exchange"], SharePrice.symbol == r["symbol"])
+            .order_by(SharePrice.board_date.desc()).first())
+    if last is not None and last.close_e4 is not None and (last.close_e4 + 50) // 100 == r["close_cents"]:
+        return last.close_e4
+    return r["close_e4"]
+
+
 def _refresh(db: Session, now: datetime, fetch) -> bool:
     last = db.query(PriceFetch).order_by(PriceFetch.at.desc()).first()
     if last is not None and now - _aware(last.at) < MIN_GAP:
@@ -51,13 +64,15 @@ def _refresh(db: Session, now: datetime, fetch) -> bool:
         return False
     today = now.date()
     try:
-        for r in rows:
+        for parsed in rows:
+            r = {k: v for k, v in parsed.items() if k != "close_e4_exact"}
+            r["close_e4"] = _finest(db, parsed)
             board = dates.get(r["exchange"], today)
             existing = db.get(SharePrice, (r["exchange"], r["symbol"], board))
             if existing is None:
                 db.add(SharePrice(board_date=board, **r))
             else:
-                for k in ("name", "close_cents", "change_cents", "change_bp"):
+                for k in ("name", "close_cents", "close_e4", "change_cents", "change_bp"):
                     setattr(existing, k, r[k])
         db.add(PriceFetch(at=now, ok=True, rows=len(rows)))
         db.commit()

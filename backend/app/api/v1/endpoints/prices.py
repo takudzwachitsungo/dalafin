@@ -35,6 +35,7 @@ def latest_prices(user: User = Depends(get_current_user), db: Session = Depends(
                 "symbol": p.symbol,
                 "name": p.name,
                 "close_cents": p.close_cents,
+                "close_e4": p.fine_close,
                 "change_cents": p.change_cents,
                 "change_bp": p.change_bp,
                 "board_date": p.board_date.isoformat(),
@@ -53,5 +54,5 @@ def price_history(
     db: Session = Depends(get_db),
 ):
     since = (now() - timedelta(days=days)).date()
-    return [{"board_date": p.board_date.isoformat(), "close_cents": p.close_cents}
+    return [{"board_date": p.board_date.isoformat(), "close_cents": p.close_cents, "close_e4": p.fine_close}
             for p in service.history(db, exchange, symbol.upper(), since)]

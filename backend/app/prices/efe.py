@@ -6,6 +6,11 @@ suffixes are inconsistent (.zw, .ZW, .VX, .BX).
 
 ZSE prices are listed in ZiG cents (3,150.00 is ZiG 31.50) even though the page
 labels them ZWG. VFEX prices are in dollars.
+
+`close_e4` is the price in 1/10,000 of a ZiG or dollar. VFEX is listed to two
+decimals, too few for a 2-cent share, so the day's average price (value traded /
+volume) is used when it rounds to the listed price. `close_e4_exact` says whether
+the sheet gave that finer figure.
 """
 import re
 from datetime import date, datetime
@@ -59,6 +64,22 @@ def _bp(text: str):
     return int(round(float(t) * 100)) if t else 0
 
 
+def _number(text: str) -> float:
+    t = text.replace(",", "").replace("+", "").strip()
+    return float(t) if t else 0.0
+
+
+def _close_e4(exchange: str, cells: list):
+    """(price in 1/10,000, whether it is finer than the listed two decimals)."""
+    listed = _number(cells[2])
+    if exchange == "ZSE":
+        return int(round(listed * 100)), True
+    volume, value = _number(cells[5]), _number(cells[6])
+    if volume > 0 and value > 0 and abs(value / volume - listed) <= 0.005 + 1e-9:
+        return int(round(value / volume * 10000)), True
+    return int(round(listed * 10000)), False
+
+
 def parse_pricesheet(html: str):
     """Rows for ZSE and VFEX counters with a price, and each board's date."""
     p = _Rows()
@@ -73,11 +94,14 @@ def parse_pricesheet(html: str):
             close = _cents(cells[2], per_unit)
             if close is None:
                 continue
+            close_e4, exact = _close_e4(exchange, cells)
             rows.append({
                 "exchange": exchange,
                 "symbol": cells[0].split(".")[0].upper(),
                 "name": cells[1],
                 "close_cents": close,
+                "close_e4": close_e4,
+                "close_e4_exact": exact,
                 "change_cents": _cents(cells[3], per_unit) or 0,
                 "change_bp": _bp(cells[4]),
             })

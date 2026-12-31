@@ -45,7 +45,7 @@ void main() {
 
   test('reads_services_plans_and_prices', () {
     final c = BillCatalog.fromJson(bundledJson());
-    expect((c.version, c.checkedOn), (1, '2026-12-29'));
+    expect((c.version, c.checkedOn), (2, '2026-12-31'));
     final spotify = c.services.firstWhere((s) => s.id == 'spotify');
     expect((spotify.name, spotify.group, spotify.category, spotify.currency), ('Spotify', 'Music', 'Entertainment', 'USD'));
     expect(spotify.plans.map((p) => (p.name, p.priceCents)),
@@ -63,12 +63,12 @@ void main() {
   });
 
   test('keeps_newer_server_catalog', () async {
-    api.body = {...bundledJson(), 'version': 2, 'checked_on': '2027-02-01'};
+    api.body = {...bundledJson(), 'version': 3, 'checked_on': '2027-02-01'};
     final n = make();
     expect(await n.refreshIfStale(), isTrue);
-    expect((n.state.version, n.state.checkedOn), (2, '2027-02-01'));
-    expect(make().state.version, 2, reason: 'the saved copy beats the bundled one next launch');
-    expect(prefs.getString('bills_etag'), '"2"');
+    expect((n.state.version, n.state.checkedOn), (3, '2027-02-01'));
+    expect(make().state.version, 3, reason: 'the saved copy beats the bundled one next launch');
+    expect(prefs.getString('bills_etag'), '"3"');
   });
 
   test('ignores_older_server_catalog', () async {
@@ -77,21 +77,21 @@ void main() {
     expect(await n.refreshIfStale(), isFalse);
     api.body = {'version': 9, 'services': 'nonsense'};
     expect(await n.refreshIfStale(force: true), isFalse);
-    expect(n.state.version, 1);
+    expect(n.state.version, 2);
     expect(prefs.getString('bills_json'), isNull);
   });
 
   test('offline_keeps_cached_catalog', () async {
-    api.body = {...bundledJson(), 'version': 2};
+    api.body = {...bundledJson(), 'version': 3};
     await make().refreshIfStale();
     api.offline = true;
     final n = make();
     expect(await n.refreshIfStale(force: true), isFalse);
-    expect(n.state.version, 2);
+    expect(n.state.version, 3);
   });
 
   test('asks_once_a_day', () async {
-    api.body = {...bundledJson(), 'version': 2};
+    api.body = {...bundledJson(), 'version': 3};
     final n = make();
     await n.refreshIfStale();
     await n.refreshIfStale();
@@ -99,6 +99,6 @@ void main() {
     now = now.add(const Duration(days: 1));
     await n.refreshIfStale();
     expect(api.calls, 2);
-    expect(api.sentEtag, '"2"');
+    expect(api.sentEtag, '"3"');
   });
 }

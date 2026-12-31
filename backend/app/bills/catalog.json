@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "checked_on": "2026-12-29",
+  "version": 2,
+  "checked_on": "2026-12-31",
   "services": [
     {
       "id": "netflix",
@@ -163,6 +163,31 @@
       ]
     },
     {
+      "id": "starlink_priority",
+      "name": "Starlink Priority",
+      "group": "Internet",
+      "category": "Airtime & Data",
+      "currency": "USD",
+      "source": "techzim.co.zw, zimpricecheck.com",
+      "plans": [
+        {
+          "id": "40_gb_telone",
+          "name": "40 GB (TelOne)",
+          "price_cents": 11500
+        },
+        {
+          "id": "40_gb_aura",
+          "name": "40 GB (Aura)",
+          "price_cents": 12000
+        },
+        {
+          "id": "1_tb_direct",
+          "name": "1 TB (from Starlink)",
+          "price_cents": 10100
+        }
+      ]
+    },
+    {
       "id": "zol_fibre",
       "name": "ZOL Fibre",
       "group": "Internet",
@@ -279,6 +304,31 @@
           "id": "plus",
           "name": "Plus",
           "price_cents": null
+        }
+      ]
+    },
+    {
+      "id": "chess_com",
+      "name": "Chess.com",
+      "group": "Apps & storage",
+      "category": "Entertainment",
+      "currency": "USD",
+      "source": "recurdash.com/subscription-pricing/chess-com",
+      "plans": [
+        {
+          "id": "gold",
+          "name": "Gold",
+          "price_cents": 699
+        },
+        {
+          "id": "platinum",
+          "name": "Platinum",
+          "price_cents": 1099
+        },
+        {
+          "id": "diamond",
+          "name": "Diamond",
+          "price_cents": 1699
         }
       ]
     },

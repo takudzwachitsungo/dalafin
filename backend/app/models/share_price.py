@@ -12,8 +12,13 @@ class SharePrice(Base):
     board_date = Column(Date, primary_key=True)
     name = Column(String(200), nullable=False)
     close_cents = Column(Integer, nullable=False)
+    close_e4 = Column(Integer, nullable=True)  # 1/10,000 of a ZiG or dollar; null on boards saved before it was kept
     change_cents = Column(Integer, nullable=False, default=0)
     change_bp = Column(Integer, nullable=False, default=0)
+
+    @property
+    def fine_close(self) -> int:
+        return self.close_e4 if self.close_e4 is not None else self.close_cents * 100
 
 
 class PriceFetch(Base):

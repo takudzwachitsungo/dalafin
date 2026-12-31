@@ -36,6 +36,11 @@ with open(os.path.join(HERE, "fixtures", "efe_pricesheet.html"), encoding="utf-8
 NOW = datetime(2026, 12, 27, 9, 0, tzinfo=timezone.utc)
 
 
+def sheet_row(link, symbol, price, volume, value):
+    cells = [f'<a href="/companies/{link}/x">{symbol}</a>', symbol, price, "0.00", "0.00%", volume, value, "1"]
+    return "<table><tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr></table>"
+
+
 class ParserTest(unittest.TestCase):
     def setUp(self):
         self.rows, self.dates = parse_pricesheet(SHEET)
@@ -52,6 +57,22 @@ class ParserTest(unittest.TestCase):
         self.assertEqual((cmc["close_cents"], cmc["change_cents"], cmc["change_bp"]), (2419, -38, -153))
         self.assertEqual(self.by[("VFEX", "AXIA")]["close_cents"], 17)
         self.assertEqual({r["exchange"] for r in self.rows}, {"ZSE", "VFEX"}, "FINSEC is left out")
+
+    def test_prices_keep_four_decimals(self):
+        """Cents lose most of a 2-cent share, so prices also come in 1/10,000 of a dollar or ZiG."""
+        self.assertEqual(self.by[("ZSE", "DLTA")]["close_e4"], 326995)
+        self.assertEqual(self.by[("VFEX", "CMC")]["close_e4"] // 100, 2419)
+
+    def test_vfex_price_comes_from_value_traded_when_it_agrees(self):
+        rows, _ = parse_pricesheet(
+            sheet_row("vfex", "KAV.VX", "0.02", "6,445", "142.13")
+            + sheet_row("vfex", "INN.VX", "1.43", "100", "150.00")
+            + sheet_row("vfex", "SIM.VX", "0.70", "", "")
+            + sheet_row("vfex", "PHL.VX", "1.40", "0", "0.00")
+            + sheet_row("zse", "ARIS.zw", "17.45", "1,000", "17,455.40"))
+        self.assertEqual({r["symbol"]: r["close_e4"] for r in rows},
+                         {"KAV": 221, "INN": 14300, "SIM": 7000, "PHL": 14000, "ARIS": 1745},
+                         "0.0221 rounds to the listed 0.02; 1.50 does not round to 1.43, so the listed price stands")
 
     def test_board_dates(self):
         self.assertEqual(self.dates, {"ZSE": date(2026, 12, 24), "VFEX": date(2026, 12, 24)})
@@ -126,6 +147,19 @@ class ServiceAndApiTest(unittest.TestCase):
         self.assertFalse(last.ok)
         self.assertEqual(db.query(SharePrice).count(), 6, "old prices kept")
 
+    def test_keeps_the_last_finer_price_until_the_listed_price_moves(self):
+        db = self.Session()
+        price = lambda: sorted(service.latest(db)[0], key=lambda p: p.symbol)[0].close_e4
+        self.page = sheet_row("vfex", "KAV.VX", "0.02", "6,445", "142.13")
+        service.refresh_if_stale(db, NOW, self.fake_fetch)
+        self.assertEqual(price(), 221)
+        self.page = sheet_row("vfex", "KAV.VX", "0.02", "", "")
+        service.refresh_if_stale(db, NOW + timedelta(days=1), self.fake_fetch)
+        self.assertEqual(price(), 221, "no trades today: still 0.02, so 0.0221 is the best we know")
+        self.page = sheet_row("vfex", "KAV.VX", "0.03", "", "")
+        service.refresh_if_stale(db, NOW + timedelta(days=2), self.fake_fetch)
+        self.assertEqual(price(), 300)
+
     def test_refresh_at_most_every_six_hours(self):
         db = self.Session()
         service.refresh_if_stale(db, NOW, self.fake_fetch)
@@ -182,9 +216,11 @@ class ServiceAndApiTest(unittest.TestCase):
         dlta = [p for p in body["prices"] if p["symbol"] == "DLTA"]
         self.assertEqual(len(dlta), 1)
         self.assertEqual(dlta[0]["close_cents"], 3270)
+        self.assertEqual(dlta[0]["close_e4"], 326995)
         self.assertEqual(dlta[0]["board_date"], "2026-12-24")
         hist = self.client.get("/api/v1/prices/history?exchange=ZSE&symbol=DLTA&days=30", headers=h).json()
         self.assertEqual([x["board_date"] for x in hist], ["2026-12-23", "2026-12-24"])
+        self.assertEqual([x["close_e4"] for x in hist], [320000, 326995], "older rows only have cents")
         self.assertEqual(self.client.get("/api/v1/prices/history?exchange=ZSE&symbol=DLTA").status_code, 401)
 
 
