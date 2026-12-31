@@ -24,6 +24,16 @@ class PortfolioRepository {
   Future<void> addLot(ShareLot l) async =>
       (await _app.db).insert('share_lots', l.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
 
+  /// Saves them all, or none if one fails.
+  Future<void> addLots(List<ShareLot> lots) async {
+    final db = await _app.db;
+    await db.transaction((t) async {
+      for (final l in lots) {
+        await t.insert('share_lots', l.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+  }
+
   Future<void> addSale(ShareSale s) async =>
       (await _app.db).insert('share_sales', s.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
 

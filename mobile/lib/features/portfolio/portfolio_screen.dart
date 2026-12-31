@@ -5,6 +5,7 @@ import '../../core/money/money.dart';
 import '../../core/ui/kit.dart';
 import '../../domain/portfolio.dart';
 import 'holding_screen.dart';
+import 'paste_holdings_screen.dart';
 import 'portfolio.dart';
 import 'prices.dart';
 import 'share_forms.dart';
@@ -60,6 +61,14 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> {
               )
             else
               for (final h in holdings) ...[_HoldingRow(h), const SizedBox(height: 10)],
+            if (holdings.isEmpty) const SizedBox(height: 10),
+            GhostButton(
+              buttonKey: const Key('paste_list'),
+              label: 'Paste a list from your broker',
+              icon: Iconsax.clipboard_text_copy,
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PasteHoldingsScreen())),
+            ),
             if (realised != 0) ...[
               const SizedBox(height: 6),
               Text('Gains from sales so far: ${realised > 0 ? '+' : ''}${_mixedNote(data)}${formatCents(realised).replaceFirst(r'$', '')}',

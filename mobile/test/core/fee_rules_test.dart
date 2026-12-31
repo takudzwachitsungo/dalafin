@@ -41,16 +41,16 @@ void main() {
     api.offline = true;
     final n = make();
     expect(await n.refreshIfStale(), isFalse);
-    expect(n.state.version, 2026122702);
+    expect(n.state.version, 2026123101);
   });
 
   test('takes_newer_server_table', () async {
-    api.body = newer(2026122801);
+    api.body = newer(2027010101);
     final n = make();
     expect(await n.refreshIfStale(), isTrue);
-    expect(n.state.version, 2026122801);
-    expect(prefs.getString('fee_rules_etag'), '"2026122801"');
-    expect(make().state.version, 2026122801, reason: 'cached copy wins over the bundled one next launch');
+    expect(n.state.version, 2027010101);
+    expect(prefs.getString('fee_rules_etag'), '"2027010101"');
+    expect(make().state.version, 2027010101, reason: 'cached copy wins over the bundled one next launch');
   });
 
   test('ignores_bad_or_older_tables', () async {
@@ -59,25 +59,25 @@ void main() {
     expect(await n.refreshIfStale(force: true), isFalse);
     api.body = newer(2026010101);
     expect(await n.refreshIfStale(force: true), isFalse);
-    expect(n.state.version, 2026122702);
+    expect(n.state.version, 2026123101);
     expect(prefs.getString('fee_rules_json'), isNull);
   });
 
   test('not_modified_keeps_cached', () async {
-    api.body = newer(2026122801);
+    api.body = newer(2027010101);
     final n = make();
     await n.refreshIfStale();
     api.status = 304;
     api.body = null;
     now = now.add(const Duration(days: 2));
     expect(await n.refreshIfStale(), isFalse);
-    expect(api.sentEtag, '"2026122801"');
-    expect(n.state.version, 2026122801);
+    expect(api.sentEtag, '"2027010101"');
+    expect(n.state.version, 2027010101);
     expect(prefs.getString('fee_rules_at'), now.toIso8601String());
   });
 
   test('refreshes_once_a_day', () async {
-    api.body = newer(2026122801);
+    api.body = newer(2027010101);
     final n = make();
     await n.refreshIfStale();
     await n.refreshIfStale();
@@ -87,6 +87,6 @@ void main() {
   test('older_cached_copy_loses_to_newer_bundle', () async {
     SharedPreferences.setMockInitialValues({'fee_rules_json': jsonEncode(newer(2025010101))});
     prefs = await SharedPreferences.getInstance();
-    expect(make().state.version, 2026122702);
+    expect(make().state.version, 2026123101);
   });
 }

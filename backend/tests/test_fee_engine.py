@@ -69,9 +69,9 @@ class FeeEngineTest(unittest.TestCase):
         client = TestClient(app)
         r = client.get("/api/v1/tariffs")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["version"], 2026122702)
-        self.assertEqual(r.headers["etag"], '"2026122702"')
-        r2 = client.get("/api/v1/tariffs", headers={"If-None-Match": '"2026122702"'})
+        self.assertEqual(r.json()["version"], 2026123101)
+        self.assertEqual(r.headers["etag"], '"2026123101"')
+        r2 = client.get("/api/v1/tariffs", headers={"If-None-Match": '"2026123101"'})
         self.assertEqual(r2.status_code, 304)
 
     def test_phone_copies_match(self):
@@ -85,7 +85,7 @@ class FeeEngineTest(unittest.TestCase):
                 self.assertEqual(a.read().replace(b"\r\n", b"\n"), b.read().replace(b"\r\n", b"\n"), name)
 
     def test_loaded_table_has_version(self):
-        self.assertEqual(load_rules()["version"], 2026122702)
+        self.assertEqual(load_rules()["version"], 2026123101)
 
 
 if __name__ == "__main__":

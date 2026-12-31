@@ -51,9 +51,9 @@ class HoldingScreen extends ConsumerWidget {
     final repo = ref.read(portfolioRepositoryProvider);
     final activity = <(DateTime, String, String, Future<void> Function())>[
       for (final l in data.lots.where((l) => l.exchange == exchange && l.symbol == symbol))
-        (l.date, 'Bought ${l.shares} at ${money(l.priceCents)}', l.id, () => repo.deleteLot(l.id)),
+        (l.date, 'Bought ${l.shares} at ${formatPrice(l.priceE4, currency)}', l.id, () => repo.deleteLot(l.id)),
       for (final s in data.sales.where((s) => s.exchange == exchange && s.symbol == symbol))
-        (s.date, 'Sold ${s.shares} at ${money(s.priceCents)}', s.id, () => repo.deleteSale(s.id)),
+        (s.date, 'Sold ${s.shares} at ${formatPrice(s.priceE4, currency)}', s.id, () => repo.deleteSale(s.id)),
       for (final d in data.dividends.where((d) => d.exchange == exchange && d.symbol == symbol))
         (d.date, 'Dividend ${money(d.amountCents)}', d.id, () => repo.deleteDividend(d.id)),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
@@ -77,7 +77,7 @@ class HoldingScreen extends ConsumerWidget {
                   !h.priced
                       ? 'No price yet. Valued at what you paid; tap Set price.'
                       : '${h.priceTyped ? 'Your price' : (isStale(h.priceDate!, today) ? 'Price from' : 'Close')} '
-                          '${shortDay(h.priceDate!)} · ${money(h.shares == 0 ? 0 : h.valueCents ~/ h.shares)} a share',
+                          '${shortDay(h.priceDate!)} · ${formatPrice(h.priceE4, currency)} a share',
                   style: DT.caption.copyWith(color: h.priced ? DT.text2 : DT.amber),
                 ),
                 const SizedBox(height: 12),

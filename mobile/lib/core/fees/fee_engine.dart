@@ -1,14 +1,18 @@
+import '../../domain/broker_fees.dart';
 import '../utils/tariff_calculator.dart' show TariffType;
 
 /// Fee engine v2: provider fee + IMTT by payment kind, from a versioned rule
 /// table the server serves (backend/app/fees). Both sides run the same golden
 /// cases, so a fee is the same on the phone and the server.
 class FeeRules {
-  const FeeRules({required this.version, required this.asOf, required this.source, required this.rules});
+  const FeeRules({required this.version, required this.asOf, required this.source, required this.rules, this.shares = const ShareFees()});
   final int version;
   final String asOf;
   final String source;
   final List<Map<String, dynamic>> rules;
+
+  /// Broker charges on share trades.
+  final ShareFees shares;
 
   /// Throws [FormatException] when the table isn't shaped right.
   factory FeeRules.fromJson(Map<String, dynamic> json) {
@@ -30,6 +34,7 @@ class FeeRules {
       asOf: json['as_of'] as String? ?? '',
       source: json['source'] as String? ?? '',
       rules: rules.cast<Map<String, dynamic>>(),
+      shares: ShareFees.fromJson(json['shares']),
     );
   }
 }

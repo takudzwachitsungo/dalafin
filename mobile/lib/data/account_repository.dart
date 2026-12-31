@@ -112,6 +112,39 @@ class AccountRepository {
     await db.update('accounts', {'opening_balance_cents': opening}, where: 'id = ?', whereArgs: [accountId]);
   }
 
+  /// Makes several balances read what the person says they hold now, and adds new currencies to
+  /// wallets ([added]: any row of the wallet, currency, amount). All of it is saved, or none.
+  Future<void> saveBalancesNow(Map<String, int> targets, List<(Account, String, int)> added, {required DateTime now}) async {
+    final openings = {
+      for (final a in await listWithBalances())
+        if (targets.containsKey(a.account.id))
+          a.account.id: a.account.openingBalanceCents + targets[a.account.id]! - a.balanceCents,
+    };
+    final db = await _app.db;
+    await db.transaction((t) async {
+      for (final e in openings.entries) {
+        await t.update('accounts', {'opening_balance_cents': e.value}, where: 'id = ?', whereArgs: [e.key]);
+      }
+      for (var i = 0; i < added.length; i++) {
+        final (existing, currency, cents) = added[i];
+        final walletId = existing.walletId ?? existing.id;
+        await t.update('accounts', {'wallet_id': walletId}, where: 'id = ?', whereArgs: [existing.id]);
+        await t.insert(
+            'accounts',
+            Account(
+              id: const Uuid().v4(),
+              name: existing.name,
+              accountType: existing.accountType,
+              currency: currency,
+              openingBalanceCents: cents,
+              tariff: _sideTariff(existing, currency),
+              createdAt: now.add(Duration(milliseconds: i)),
+              walletId: walletId,
+            ).toMap());
+      }
+    });
+  }
+
   /// Adds a balance in [currency] to [existing]'s wallet, grouping a lone row under its own id.
   Future<Account> addBalance(Account existing, {required String currency, int openingCents = 0, required DateTime now}) async {
     final walletId = existing.walletId ?? existing.id;
@@ -136,7 +169,11 @@ class AccountRepository {
   /// The new side follows the existing balance's fees (EcoCash USD ↔ EcoCash ZiG, IMTT stays IMTT),
   /// falling back to the wallet type's default.
   static TariffType _sideTariff(Account existing, String currency) => switch (existing.tariff) {
-        TariffType.ecocashUsd || TariffType.ecocashZig => currency == 'ZWG' ? TariffType.ecocashZig : TariffType.ecocashUsd,
+        TariffType.ecocashUsd || TariffType.ecocashZig => switch (currency) {
+            'ZWG' => TariffType.ecocashZig,
+            'USD' => TariffType.ecocashUsd,
+            _ => TariffType.none, // EcoCash publishes no rand or pula tariff
+          },
         TariffType.imtt2Percent => TariffType.imtt2Percent,
         TariffType.none => defaultTariff(existing.accountType, currency),
       };

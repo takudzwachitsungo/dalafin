@@ -12,7 +12,7 @@ void main() {
   test('golden_cases_match_server', () {
     final cases = (jsonDecode(File('test/fixtures/fee_cases.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
     expect(cases.length, greaterThanOrEqualTo(12));
-    expect(rules.version, 2026122702);
+    expect(rules.version, 2026123101);
     for (final c in cases) {
       final q = quoteFee(rules, c['amount_cents'] as int, c['provider'] as String, c['kind'] as String, c['currency'] as String);
       expect(

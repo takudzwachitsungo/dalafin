@@ -9,6 +9,7 @@ import '../../core/utils/tariff_calculator.dart';
 import '../../domain/models.dart';
 import '../../domain/wallets.dart';
 import 'balance_picker.dart';
+import 'balances_now_screen.dart';
 import '../addons/addons.dart';
 import '../history/history_screen.dart';
 import '../portfolio/portfolio.dart';
@@ -16,6 +17,9 @@ import '../portfolio/portfolio_screen.dart';
 import '../portfolio/prices.dart';
 import '../rounds/rounds_screen.dart';
 import 'money_movement_sheet.dart';
+
+/// The add-wallet form.
+Future<void> showAddWallet(BuildContext context) => showFormSheet<void>(context, const _AddWalletDialog());
 
 class WalletsScreen extends ConsumerWidget {
   const WalletsScreen({super.key});
@@ -40,7 +44,7 @@ class WalletsScreen extends ConsumerWidget {
       for (var i = 0; i < accounts.length; i++)
         if (accounts[i].account.accountType == 'investment') converted[i] ?? 0,
     ].fold<int>(0, (s, c) => s + c) + (shares?.valueUsd ?? 0);
-    void addWallet() => showFormSheet<void>(context, const _AddWalletDialog());
+    void addWallet() => showAddWallet(context);
 
     return Scaffold(
       backgroundColor: DT.bg,
@@ -142,7 +146,12 @@ class WalletsScreen extends ConsumerWidget {
               const RoundsCard(),
             ],
             const SizedBox(height: 22),
-            const SectionHeader('Your wallets'),
+            SectionHeader(
+              'Your wallets',
+              action: accounts.isEmpty ? null : 'Update balances',
+              actionKey: const Key('update_balances'),
+              onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BalancesNowScreen())),
+            ),
             if (accounts.isEmpty)
               EmptyState(
                 icon: Iconsax.wallet_add_copy,

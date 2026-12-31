@@ -1,5 +1,5 @@
 {
- "version": 2026122702,
+ "version": 2026123101,
  "as_of": "2026-12-27",
  "source": "EcoCash regulated tariffs, ecocash.co.zw/tarriff-calculator (read 27 Dec 2026). Bank IMTT: 2% above $5 (not from EcoCash).",
  "rules": [
@@ -258,5 +258,140 @@
    "currency": "*",
    "fee": {}
   }
- ]
+ ],
+ "shares": {
+  "as_of": "2026-12-31",
+  "source": "efesecurities.com/calculator (read 31 Dec 2026), parts per million of the trade",
+  "brokers": [
+   "ABC Stockbrokers",
+   "Akribos Securities",
+   "Bethel Equities",
+   "EFE Securities",
+   "FBC Securities",
+   "IH Securities",
+   "Imara Edwards Securities",
+   "Invictus Securities",
+   "Lynton-Edwards",
+   "MMC Capital",
+   "Morgan & Co",
+   "Old Mutual Securities",
+   "Platinum Securities",
+   "Remo Investment Brokers",
+   "Southern Trust Securities"
+  ],
+  "rates": {
+   "ZSE": {
+    "buy": [
+     [
+      "Brokerage",
+      9200
+     ],
+     [
+      "VAT on brokerage",
+      1426
+     ],
+     [
+      "SECZ levy",
+      1600
+     ],
+     [
+      "ZSE levy",
+      1000
+     ],
+     [
+      "CSD levy",
+      1000
+     ],
+     [
+      "Investor protection levy",
+      250
+     ],
+     [
+      "Stamp duty",
+      2500
+     ]
+    ],
+    "sell": [
+     [
+      "Brokerage",
+      9200
+     ],
+     [
+      "VAT on brokerage",
+      1426
+     ],
+     [
+      "SECZ levy",
+      1600
+     ],
+     [
+      "ZSE levy",
+      1000
+     ],
+     [
+      "CSD levy",
+      1000
+     ],
+     [
+      "Investor protection levy",
+      250
+     ],
+     [
+      "Capital gains tax",
+      10000
+     ]
+    ]
+   },
+   "VFEX": {
+    "buy": [
+     [
+      "Brokerage",
+      6000
+     ],
+     [
+      "VAT on brokerage",
+      930
+     ],
+     [
+      "SECZ levy",
+      1500
+     ],
+     [
+      "VFEX levy",
+      1500
+     ],
+     [
+      "CSD levy",
+      400
+     ],
+     [
+      "Stamp duty",
+      2500
+     ]
+    ],
+    "sell": [
+     [
+      "Brokerage",
+      6000
+     ],
+     [
+      "VAT on brokerage",
+      930
+     ],
+     [
+      "SECZ levy",
+      1500
+     ],
+     [
+      "VFEX levy",
+      1500
+     ],
+     [
+      "CSD levy",
+      400
+     ]
+    ]
+   }
+  }
+ }
 }
