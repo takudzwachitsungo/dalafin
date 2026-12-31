@@ -463,4 +463,29 @@ void main() {
     await planToHome(tester);
     expect((await RecurringRepository(h.db).list()).single.planCents, 31230);
   });
+
+  testWidgets('setup_that_fails_halfway_saves_nothing_and_can_be_retried', (tester) async {
+    final h = await atBills(tester);
+    await addNetflix(tester);
+    await next(tester);
+    await enter(tester, 'income_field', '600');
+    await next(tester);
+    await skip(tester);
+    final db = await h.db.db;
+    await db.execute("CREATE TRIGGER no_rules BEFORE INSERT ON recurring BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    try {
+      await finish(tester);
+      expect(await accountsOf(h), isEmpty, reason: 'no wallets left behind to double up');
+      expect(find.byKey(const Key('onboarding')), findsOneWidget);
+      expect(find.text("Couldn't save your setup. Try again."), findsOneWidget);
+    } finally {
+      await db.execute('DROP TRIGGER no_rules');
+    }
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    await finish(tester);
+    expect(find.byKey(const Key('nav_home')), findsOneWidget);
+    expect((await accountsOf(h)).map((a) => a.account.name), ['Cash', 'EcoCash', 'Bank']);
+    expect(await RecurringRepository(h.db).list(), hasLength(1));
+  });
 }

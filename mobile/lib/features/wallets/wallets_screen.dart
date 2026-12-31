@@ -283,6 +283,7 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
   String _otherCurrency = 'ZAR';
   String _investmentCurrency = 'USD';
   TariffType? _tariff;
+  bool _saving = false;
 
   static final _others = supportedCurrencies.where((c) => c != 'USD' && c != 'ZWG').toList();
 
@@ -323,8 +324,11 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
       icon: Iconsax.wallet_2_copy,
       submitLabel: 'Add wallet',
       submitKey: const Key('wallet_save'),
-      onSubmit: valid
+      onSubmit: valid && !_saving
           ? () async {
+              if (_saving) return; // a double tap is one wallet
+              setState(() => _saving = true);
+              final dataVersion = ref.read(dataVersionProvider.notifier);
               await ref.read(accountRepositoryProvider).createWallet(
                     name: _name.text.trim(),
                     accountType: _type,
@@ -332,7 +336,7 @@ class _AddWalletDialogState extends ConsumerState<_AddWalletDialog> {
                     tariffByCurrency: single ? {currencies.single: tariff} : null,
                     now: ref.read(clockProvider)(),
                   );
-              ref.read(dataVersionProvider.notifier).state++;
+              dataVersion.state++;
               if (context.mounted) Navigator.pop(context);
             }
           : null,

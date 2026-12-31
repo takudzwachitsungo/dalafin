@@ -354,4 +354,21 @@ void main() {
       expect((prefix(tester, 'mm_amount'), prefix(tester, 'mm_fee')), ('ZiG ', 'ZiG '));
     });
   });
+
+  testWidgets('double_tapping_add_wallet_makes_one', (tester) async {
+    final h = await TestHarness.create(tester);
+    await h.pumpScreen(tester, const WalletsScreen());
+    await tester.tap(find.byKey(const Key('add_wallet')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('wallet_name')), 'CBZ');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('wallet_save')));
+    await tester.pumpAndSettle();
+    // Both taps land before the first save is done, as on a slow phone.
+    final save = tester.widget<ElevatedButton>(find.byKey(const Key('wallet_save'))).onPressed!;
+    save();
+    save();
+    await tester.pumpAndSettle();
+    expect(await AccountRepository(h.db).listWithBalances(), hasLength(1));
+  });
 }

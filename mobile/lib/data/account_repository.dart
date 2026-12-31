@@ -45,8 +45,7 @@ class AccountRepository {
     await db.update('accounts', {'is_active': 0}, where: 'id = ?', whereArgs: [id]);
   }
 
-  /// Creates a wallet with one balance per currency (USD, then ZiG, then the rest). With
-  /// more than one, every row shares the first row's id as `walletId`.
+  /// Creates a wallet with one balance per currency; see [walletRows].
   Future<List<Account>> createWallet({
     required String name,
     required String accountType,
@@ -54,6 +53,30 @@ class AccountRepository {
     Map<String, TariffType>? tariffByCurrency,
     required DateTime now,
   }) async {
+    final rows = walletRows(
+        name: name,
+        accountType: accountType,
+        openingByCurrency: openingByCurrency,
+        tariffByCurrency: tariffByCurrency,
+        now: now);
+    final db = await _app.db;
+    final batch = db.batch();
+    for (final r in rows) {
+      batch.insert('accounts', r.toMap());
+    }
+    await batch.commit(noResult: true);
+    return rows;
+  }
+
+  /// The rows of a new wallet, not saved yet: one per currency (USD, then ZiG, then the rest).
+  /// With more than one, every row shares the first row's id as `walletId`.
+  static List<Account> walletRows({
+    required String name,
+    required String accountType,
+    required Map<String, int> openingByCurrency,
+    Map<String, TariffType>? tariffByCurrency,
+    required DateTime now,
+  }) {
     final currencies = openingByCurrency.keys.toList()
       ..sort((a, b) {
         int rank(String c) => c == 'USD' ? 0 : (c == 'ZWG' ? 1 : 2);
@@ -62,7 +85,7 @@ class AccountRepository {
       });
     final ids = [for (final _ in currencies) const Uuid().v4()];
     final walletId = currencies.length > 1 ? ids.first : null;
-    final rows = [
+    return [
       for (var i = 0; i < currencies.length; i++)
         Account(
           id: ids[i],
@@ -78,13 +101,6 @@ class AccountRepository {
           walletId: walletId,
         ),
     ];
-    final db = await _app.db;
-    final batch = db.batch();
-    for (final r in rows) {
-      batch.insert('accounts', r.toMap());
-    }
-    await batch.commit(noResult: true);
-    return rows;
   }
 
   /// Makes the balance read [targetCents] by moving its opening balance; transactions stay as they are.

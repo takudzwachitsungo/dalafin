@@ -9,15 +9,15 @@ import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/money/rates.dart';
 import '../../core/providers.dart';
+import '../../data/account_repository.dart';
+import '../../data/setup_repository.dart';
 import '../../domain/budget_engine.dart';
 import '../../domain/models.dart';
 import '../../domain/quick_spend.dart';
 import '../../domain/recurring.dart';
 import '../../domain/wallets.dart' show defaultTariff;
-import '../quick_spends/quick_spends_row.dart' show quickSpendRepositoryProvider;
 import '../recurring/add_bill_screen.dart';
 import '../recurring/income_rule_sheet.dart' show parseMonthDay, weekdayShort;
-import '../recurring/recurring.dart';
 import '../recurring/recurring_actions.dart' show planCentsFor;
 import '../settings/preferences.dart';
 import '../wallets/balance_picker.dart' show currencyLabel;
@@ -92,6 +92,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _pages = PageController();
   int _page = 0;
   bool _saving = false;
+
+  /// The wallets are in, so trying again must not add them twice.
+  bool _setupSaved = false;
 
   static const _steps = _Step.values;
   static const _skippable = {_Step.income, _Step.bills, _Step.reminder};
@@ -258,95 +261,99 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _finish() async {
+    if (_saving) return;
     setState(() => _saving = true);
     // Saving the settings swaps this screen for Home, so take what's needed after that now.
     final reminders = ref.read(reminderProvider.notifier);
     final dataVersion = ref.read(dataVersionProvider.notifier);
-    final settings = _draftSettings();
-    final accounts = ref.read(accountRepositoryProvider);
-    final rules = ref.read(recurringRepositoryProvider);
-    final quickSpends = ref.read(quickSpendRepositoryProvider);
-    final now = ref.read(clockProvider)();
-
-    final created = <String, List<Account>>{};
-    for (final (i, w) in _enabled.indexed) {
-      created[w.slug] = await accounts.createWallet(
-        name: w.name,
-        accountType: w.accountType,
-        openingByCurrency: {
-          'USD': _optionalCents(w.usd),
-          if (w.zig.text.trim().isNotEmpty) 'ZWG': _optionalCents(w.zig),
-        },
-        // Stagger creation times so wallets keep the order shown here.
-        now: now.add(Duration(milliseconds: i * 10)),
-      );
+    final settings = ref.read(settingsProvider.notifier);
+    final draft = _draftSettings();
+    try {
+      if (!_setupSaved) await _saveSetup();
+      _setupSaved = true;
+      await settings.save(draft);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, "Couldn't save your setup. Try again.", kind: ToastKind.error);
+      return;
     }
-
-    /// The balance in [currency] of a wallet made above, added when it has none yet.
-    Future<Account> balanceIn(String slug, String currency) async {
-      final rows = created[slug]!;
-      final existing = rows.where((a) => a.currency == currency).firstOrNull;
-      if (existing != null) return existing;
-      final added = await accounts.addBalance(rows.first, currency: currency, now: now.add(const Duration(seconds: 1)));
-      rows.add(added);
-      return added;
-    }
-
-    // What came in today is already in the balances typed, so income starts tomorrow.
-    final tomorrow = DateTime(now.year, now.month, now.day + 1);
-    for (final i in _incomes) {
-      final title = i.title.text.trim();
-      final into = await balanceIn(_walletFor(i.walletSlug)!.slug, i.currency);
-      await rules.create(RecurringRule(
-        id: const Uuid().v4(),
-        type: RecurringType.income,
-        amountCents: i.cents,
-        category: 'Income',
-        note: title.isEmpty ? 'Salary' : title,
-        accountId: into.id,
-        repeat: i.repeat,
-        weekday: i.weekday,
-        monthDay: parseMonthDay(i.day.text) ?? now.day,
-        startDay: tomorrow,
-      ));
-    }
-
-    // Straight to the repository: the plan's fixed bills already count these.
-    final first = _enabled.first.slug;
-    for (final b in _bills) {
-      final from = await balanceIn(first, b.currency);
-      await rules.create(RecurringRule(
-        id: const Uuid().v4(),
-        amountCents: b.amountCents,
-        category: b.category,
-        note: b.name,
-        accountId: from.id,
-        repeat: Repeat.monthly,
-        monthDay: b.monthDay,
-        startDay: tomorrow,
-        fixed: true,
-        planCents: _billCents(b) ?? 0,
-      ));
-    }
-    final usd = await balanceIn(first, 'USD');
-    for (final (i, q) in _quick.where((q) => q.on).indexed) {
-      await quickSpends.create(QuickSpend(
-        id: const Uuid().v4(),
-        label: q.label,
-        amountCents: q.cents,
-        category: q.category,
-        accountId: usd.id,
-        position: i,
-      ));
-    }
-
-    await ref.read(settingsProvider.notifier).save(settings);
     final reminder = _reminder;
     if (reminder != null) {
       final parts = reminder.split(':');
       await reminders.set(TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])));
     }
     dataVersion.state++;
+  }
+
+  /// Wallets, rules and quick spends, saved in one go.
+  Future<void> _saveSetup() async {
+    final now = ref.read(clockProvider)();
+    final first = _enabled.first.slug;
+    String slugOf(_IncomeDraft i) => _walletFor(i.walletSlug)!.slug;
+
+    /// Whether the wallet needs a ZiG balance: money in it now, or income or a bill that uses one.
+    bool needsZig(_WalletDraft w) =>
+        w.zig.text.trim().isNotEmpty ||
+        _incomes.any((i) => i.currency == 'ZWG' && slugOf(i) == w.slug) ||
+        (w.slug == first && _bills.any((b) => b.currency == 'ZWG'));
+    final created = {
+      for (final (i, w) in _enabled.indexed)
+        w.slug: AccountRepository.walletRows(
+          name: w.name,
+          accountType: w.accountType,
+          openingByCurrency: {'USD': _optionalCents(w.usd), if (needsZig(w)) 'ZWG': _optionalCents(w.zig)},
+          // Stagger creation times so wallets keep the order shown here.
+          now: now.add(Duration(milliseconds: i * 10)),
+        ),
+    };
+    String idIn(String slug, String currency) => created[slug]!.firstWhere((a) => a.currency == currency).id;
+
+    // What came in today is already in the balances typed, so income and bills start tomorrow.
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    await SetupRepository(ref.read(databaseProvider)).save(
+      accounts: [for (final rows in created.values) ...rows],
+      rules: [
+        for (final i in _incomes)
+          RecurringRule(
+            id: const Uuid().v4(),
+            type: RecurringType.income,
+            amountCents: i.cents,
+            category: 'Income',
+            note: i.title.text.trim().isEmpty ? 'Salary' : i.title.text.trim(),
+            accountId: idIn(slugOf(i), i.currency),
+            repeat: i.repeat,
+            weekday: i.weekday,
+            monthDay: parseMonthDay(i.day.text) ?? now.day,
+            startDay: tomorrow,
+          ),
+        // Saved directly, not through RecurringActions: the plan's fixed bills already count these.
+        for (final b in _bills)
+          RecurringRule(
+            id: const Uuid().v4(),
+            amountCents: b.amountCents,
+            category: b.category,
+            note: b.name,
+            accountId: idIn(first, b.currency),
+            repeat: Repeat.monthly,
+            monthDay: b.monthDay,
+            startDay: tomorrow,
+            fixed: true,
+            planCents: _billCents(b) ?? 0,
+          ),
+      ],
+      quickSpends: [
+        for (final (i, q) in _quick.where((q) => q.on).indexed)
+          QuickSpend(
+            id: const Uuid().v4(),
+            label: q.label,
+            amountCents: q.cents,
+            category: q.category,
+            accountId: idIn(first, 'USD'),
+            position: i,
+          ),
+      ],
+    );
   }
 
   @override
