@@ -69,7 +69,7 @@ class _RoundRow extends ConsumerWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.name, style: DT.label.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(r.name, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
             Text(
               due == null
@@ -108,7 +108,7 @@ class RoundsCard extends ConsumerWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Rounds', style: DT.label.copyWith(fontSize: 15)),
+            Text('Rounds', style: DT.section),
             Text(
               rounds.isEmpty
                   ? 'Add a round you\'re part of'

@@ -56,7 +56,7 @@ class RecurringScreen extends ConsumerWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(r.title, style: DT.label.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(r.title, style: DT.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
                 Text(
                   '${income ? '+' : ''}${formatMoney(r.amountCents, wallet?.currency ?? 'USD')} · ${describeRepeat(r)}'

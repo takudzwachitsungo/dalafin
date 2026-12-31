@@ -201,7 +201,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name.isEmpty ? 'Your account' : name,
-                style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+                style: DT.section, maxLines: 1, overflow: TextOverflow.ellipsis),
             if (email.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(email, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),

@@ -128,7 +128,7 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
         _walletGroup(_isTransfer ? 'To' : 'Into wallet', 'to', accounts, _toId, (id) => setState(() => _toId = id)),
         if (_isTransfer)
           _field('mm_fee', _fee, 'Fee (from the sending wallet)', prefix: prefix, onChanged: (_) => setState(() => _feeEdited = true)),
-        if (error != null) Text(error, style: TextStyle(color: DT.danger, fontSize: 13)),
+        if (error != null) Text(error, style: DT.caption.copyWith(color: DT.danger)),
         _field('mm_note', _note, 'Note (optional)'),
       ],
     );

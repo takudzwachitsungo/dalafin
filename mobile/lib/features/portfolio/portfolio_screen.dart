@@ -99,7 +99,7 @@ class SharesCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Shares', style: DT.label.copyWith(fontSize: 15)),
+              Text('Shares', style: DT.section),
               Text(
                 date == null
                     ? '${s.count} counter${s.count == 1 ? '' : 's'}'
@@ -139,7 +139,7 @@ class _HoldingRow extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${h.symbol} · ${h.exchange}', style: DT.label.copyWith(fontSize: 15)),
+            Text('${h.symbol} · ${h.exchange}', style: DT.label),
             const SizedBox(height: 2),
             Text(
               '${h.shares} shares · ${h.name}',

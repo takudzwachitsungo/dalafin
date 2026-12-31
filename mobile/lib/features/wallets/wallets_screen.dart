@@ -62,18 +62,17 @@ class WalletsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Total worth', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    Text('Total worth', style: DT.label.copyWith(color: DT.onLime)),
                     const SizedBox(height: 12),
                     KeyedSubtree(
                       key: const Key('total_usd'),
                       child: MoneyText(usdTotal,
-                          style: DT.hero.copyWith(
-                              color: usdTotal < 0 ? DT.danger : DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+                          style: DT.display.copyWith(color: usdTotal < 0 ? DT.danger : DT.onLime)),
                     ),
                     if (holdsZig)
                       Text(formatMoney(totalIn(accounts, 'ZWG'), 'ZWG'),
                           key: const Key('total_zig'),
-                          style: DT.title.copyWith(color: DT.onLime, fontSize: 22, letterSpacing: -0.4)),
+                          style: DT.cardNumber.copyWith(color: DT.onLime)),
                     const SizedBox(height: 4),
                     Text(
                         unpriced.isNotEmpty
@@ -82,18 +81,20 @@ class WalletsScreen extends ConsumerWidget {
                         key: const Key('total_all'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
+                        style: DT.body.copyWith(color: DT.onLime.withValues(alpha: 0.7))),
                   ]),
                   Row(children: [
-                    Flexible(child: _HeroChip('${wallets.length} wallet${wallets.length == 1 ? '' : 's'}')),
-                    if (investments != 0) ...[
-                      const SizedBox(width: 6),
-                      Flexible(child: _HeroChip('${formatCents(investments)} invested')),
-                    ],
+                    Expanded(
+                      child: Row(children: [
+                        Flexible(child: _HeroChip('${wallets.length} wallet${wallets.length == 1 ? '' : 's'}')),
+                        if (investments != 0) ...[
+                          const SizedBox(width: 6),
+                          Flexible(child: _HeroChip('${formatCents(investments)} invested')),
+                        ],
+                      ]),
+                    ),
                     const SizedBox(width: 8),
-                    const Spacer(),
-                    Text(holdsZig ? 'USD · ZiG' : 'USD', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text(holdsZig ? 'USD · ZiG' : 'USD', style: DT.captionStrong.copyWith(color: DT.onLime)),
                   ]),
                 ],
               ),
@@ -194,7 +195,7 @@ class _HeroChip extends StatelessWidget {
         child: Text(text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: DT.onLime, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            style: DT.captionStrong.copyWith(color: DT.onLime)),
       );
 }
 
@@ -241,14 +242,14 @@ class _WalletRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 12),
-          Flexible(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               for (final b in wallet.balances)
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: Text(formatMoney(b.balanceCents, b.account.currency),
-                      style: (b == wallet.balances.first ? DT.bodyStrong : DT.caption.copyWith(fontWeight: FontWeight.w600))
+                      style: (b == wallet.balances.first ? DT.bodyStrong : DT.captionStrong)
                           .copyWith(color: b.balanceCents < 0 ? DT.danger : DT.text)),
                 ),
             ]),

@@ -170,13 +170,7 @@ class _GooeyToastState extends State<_GooeyToast> with SingleTickerProviderState
                                     widget.message,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontFamily: DT.font,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.25,
-                                    ),
+                                    style: DT.label.copyWith(color: Colors.white, fontFamily: DT.font, height: 1.25),
                                   ),
                                 ),
                                 if (widget.actionLabel != null)
@@ -188,8 +182,7 @@ class _GooeyToastState extends State<_GooeyToast> with SingleTickerProviderState
                                     },
                                     style: TextButton.styleFrom(foregroundColor: accent),
                                     child: Text(widget.actionLabel!,
-                                        style: const TextStyle(
-                                            fontFamily: DT.font, fontSize: 14, fontWeight: FontWeight.w700)),
+                                        style: DT.label.copyWith(color: accent, fontFamily: DT.font)),
                                   )
                                 else
                                   const SizedBox(width: 10),

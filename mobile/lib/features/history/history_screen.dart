@@ -79,7 +79,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
         child: Row(children: [
           Expanded(child: Text(_dayLabel(group.first.occurredAt, now), style: DT.label)),
-          if (spent.isNotEmpty) Text(spent, style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
+          if (spent.isNotEmpty) Text(spent, style: DT.captionStrong),
         ]),
       ));
       sections.add(DCard(

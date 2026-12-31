@@ -93,7 +93,7 @@ class _Empty extends StatelessWidget {
           IconTile(icon: Iconsax.magic_star_copy, color: DT.limeInk, size: 52),
           SizedBox(height: 16),
           Text('Log a few days of spending and your insights show up here.',
-              textAlign: TextAlign.center, style: TextStyle(color: DT.text2, fontSize: 14, height: 1.4)),
+              textAlign: TextAlign.center, style: DT.body.copyWith(color: DT.text2, height: 1.4)),
         ]),
       );
 }
@@ -121,7 +121,7 @@ class _InsightCard extends StatelessWidget {
             for (final (text, highlight) in insight.message)
               TextSpan(
                 text: text,
-                style: highlight ? TextStyle(color: accent, fontWeight: FontWeight.w700) : null,
+                style: highlight ? DT.label.copyWith(color: accent) : null,
               ),
           ]),
           style: DT.body.copyWith(height: 1.5),
@@ -145,7 +145,7 @@ class _InsightCard extends StatelessWidget {
                     color: DT.surfaceHigh,
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text(a.label, style: DT.caption.copyWith(color: DT.text, fontWeight: FontWeight.w600)),
+                  child: Text(a.label, style: DT.captionStrong.copyWith(color: DT.text)),
                 ),
               ),
           ]),
@@ -168,7 +168,7 @@ class _CompareBar extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(label, style: DT.caption)),
-          Text(formatCents(cents), style: DT.caption.copyWith(color: color == DT.text3 ? DT.text2 : color, fontWeight: FontWeight.w700)),
+          Text(formatCents(cents), style: DT.captionStrong.copyWith(color: color == DT.text3 ? DT.text2 : color)),
         ]),
         const SizedBox(height: 5),
         ClipRRect(

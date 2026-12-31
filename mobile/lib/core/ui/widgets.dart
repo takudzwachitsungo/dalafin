@@ -55,7 +55,7 @@ class HeroCard extends StatelessWidget {
             const Positioned(right: -70, top: -60, child: _HeroRing(size: 220)),
             const Positioned(right: -20, bottom: -110, child: _HeroRing(size: 200)),
             DefaultTextStyle.merge(
-              style: TextStyle(color: DT.onLime),
+              style: DT.body.copyWith(color: DT.onLime),
               child: IconTheme.merge(
                   data: IconThemeData(color: DT.onLime),
                   child: Padding(
@@ -121,7 +121,7 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(children: [
-          Expanded(child: Text(title, style: DT.label.copyWith(fontSize: 16, letterSpacing: -0.2))),
+          Expanded(child: Text(title, style: DT.section)),
           if (action != null)
             GestureDetector(
               key: actionKey,
@@ -129,7 +129,7 @@ class SectionHeader extends StatelessWidget {
               onTap: onAction,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(action!, style: DT.caption.copyWith(color: DT.limeInk, fontWeight: FontWeight.w600)),
+                child: Text(action!, style: DT.captionStrong.copyWith(color: DT.limeInk)),
               ),
             ),
         ]),
@@ -201,7 +201,7 @@ class PillNav extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.fade,
                     softWrap: false,
-                    style: TextStyle(color: DT.onLime, fontWeight: FontWeight.w600, fontSize: 13)),
+                    style: DT.captionStrong.copyWith(color: DT.onLime)),
               ),
             ],
           ]),
@@ -231,7 +231,7 @@ class ActionButton extends StatelessWidget {
             child: Icon(icon, color: color, size: 20),
           ),
           const SizedBox(height: 7),
-          Text(label, style: DT.caption.copyWith(fontSize: 11.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(label, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
         ]),
       );
 }
@@ -271,10 +271,7 @@ class SegmentedPills extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(options[i],
-                      style: DT.caption.copyWith(
-                          fontSize: 13,
-                          color: i == selected ? DT.text : DT.text2,
-                          fontWeight: i == selected ? FontWeight.w600 : FontWeight.w500)),
+                      style: DT.captionStrong.copyWith(color: i == selected ? DT.text : DT.text2)),
                 ),
               ),
             ),
@@ -317,7 +314,7 @@ class PrimaryButton extends StatelessWidget {
           disabledBackgroundColor: DT.surfaceHigh,
           disabledForegroundColor: DT.text3,
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontFamily: DT.font, fontWeight: FontWeight.w700, fontSize: 15),
+          textStyle: DT.button.copyWith(fontFamily: DT.font),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 20, color: enabled ? foreground : DT.text3), const SizedBox(width: 8)],
@@ -351,7 +348,7 @@ class GhostButton extends StatelessWidget {
             disabledForegroundColor: DT.text3,
             shape: StadiumBorder(side: BorderSide(color: DT.stroke)),
             padding: const EdgeInsets.symmetric(horizontal: 18),
-            textStyle: const TextStyle(fontFamily: DT.font, fontWeight: FontWeight.w600, fontSize: 14),
+            textStyle: DT.button.copyWith(fontFamily: DT.font),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
@@ -369,7 +366,7 @@ class FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(left: 2, bottom: 7),
-        child: Text(text, style: DT.caption.copyWith(fontWeight: FontWeight.w500, color: DT.text2)),
+        child: Text(text, style: DT.captionStrong),
       );
 }
 
@@ -440,17 +437,17 @@ class _DTextFieldState extends State<DTextField> {
         enableSuggestions: !w.password,
         autofillHints: w.autofillHints,
         textInputAction: w.textInputAction,
-        style: DT.body.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
+        style: DT.input,
         cursorColor: DT.limeInk,
         textCapitalization: plain ? TextCapitalization.sentences : TextCapitalization.none,
         decoration: InputDecoration(
           isDense: true,
           hintText: w.hint,
           prefixText: w.prefix,
-          prefixStyle: DT.body.copyWith(fontSize: 15, color: DT.text2),
-          hintStyle: DT.body.copyWith(fontSize: 15, color: DT.text3),
+          prefixStyle: DT.input.copyWith(color: DT.text2),
+          hintStyle: DT.input.copyWith(color: DT.text3),
           errorText: w.errorText,
-          errorStyle: DT.caption.copyWith(color: DT.danger, fontWeight: FontWeight.w500),
+          errorStyle: DT.caption.copyWith(color: DT.danger),
           errorMaxLines: 2,
           filled: true,
           fillColor: DT.surfaceHigh,
@@ -554,7 +551,7 @@ class FormSheet extends StatelessWidget {
                 IconTile(icon: icon!, color: iconColor ?? DT.limeInk, size: 40),
                 const SizedBox(width: 12),
               ],
-              Expanded(child: Text(title, style: DT.title.copyWith(fontSize: 20), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Expanded(child: Text(title, style: DT.heading, maxLines: 1, overflow: TextOverflow.ellipsis)),
               IconButton(
                 tooltip: 'Close',
                 onPressed: () => Navigator.of(context).maybePop(),
@@ -771,7 +768,7 @@ class DChip extends StatelessWidget {
             child: Text(text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+                style: DT.captionStrong.copyWith(color: color)),
           ),
         ]),
       );
@@ -829,8 +826,7 @@ class SelectPill extends StatelessWidget {
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: DT.caption
-                      .copyWith(color: selected ? DT.text : DT.text2, fontWeight: FontWeight.w600, fontSize: 13)),
+                  style: DT.captionStrong.copyWith(color: selected ? DT.text : DT.text2)),
             ),
           ]),
         ),

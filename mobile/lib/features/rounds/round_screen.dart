@@ -21,7 +21,7 @@ class RoundScreen extends ConsumerWidget {
     return showDSheet<Account>(
       context,
       ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), children: [
-        Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), child: Text(title, style: DT.title.copyWith(fontSize: 18))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), child: Text(title, style: DT.heading)),
         if (wallets.isEmpty)
           Text('No wallet holds ${currency == 'ZWG' ? 'ZiG' : currency} yet. Add that balance in Wallets.', style: DT.body),
         GroupCard(children: [
@@ -102,7 +102,7 @@ class RoundScreen extends ConsumerWidget {
                     : 'You receive ${money(pot)} on ${longDay(mine.date)} '
                         '(${ordinalTurn(mine.recipientIndex + 1)} of ${r.members.length})',
                 key: const Key('round_position'),
-                style: DT.label.copyWith(fontSize: 16),
+                style: DT.section,
               ),
               const SizedBox(height: 8),
               Text(

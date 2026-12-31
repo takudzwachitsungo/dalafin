@@ -57,8 +57,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
                         Icon(icon, size: 26, color: _selectedMood == value ? color : DT.text2),
                         const SizedBox(height: 6),
                         Text(label,
-                            style: DT.caption.copyWith(
-                                fontWeight: FontWeight.w600, color: _selectedMood == value ? DT.text : DT.text2)),
+                            style: DT.captionStrong.copyWith(color: _selectedMood == value ? DT.text : DT.text2)),
                       ]),
                     ),
                   ),
@@ -90,7 +89,7 @@ class _NightlyReflectionDialogState extends ConsumerState<NightlyReflectionDialo
         Center(
           child: TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Skip for today', style: DT.body.copyWith(color: DT.text2, fontWeight: FontWeight.w500)),
+            child: Text('Skip for today', style: DT.label.copyWith(color: DT.text2)),
           ),
         ),
       ],

@@ -7,7 +7,20 @@ class AppTheme {
     final dark = DT.isDark;
     // Inter is bundled in assets/fonts, so it shows offline and on first launch.
     final base = ThemeData(useMaterial3: true, brightness: dark ? Brightness.dark : Brightness.light, fontFamily: DT.font);
-    final text = base.textTheme.apply(bodyColor: DT.text, displayColor: DT.text, fontFamily: DT.font);
+    // Material's own text (dialogs, menus, text buttons) uses our styles too.
+    TextStyle f(TextStyle s) => s.copyWith(fontFamily: DT.font);
+    final text = base.textTheme.apply(bodyColor: DT.text, displayColor: DT.text, fontFamily: DT.font).copyWith(
+          headlineSmall: f(DT.heading),
+          titleLarge: f(DT.title),
+          titleMedium: f(DT.section),
+          titleSmall: f(DT.label),
+          bodyLarge: f(DT.input),
+          bodyMedium: f(DT.body),
+          bodySmall: f(DT.caption),
+          labelLarge: f(DT.label),
+          labelMedium: f(DT.captionStrong),
+          labelSmall: f(DT.captionStrong),
+        );
     return base.copyWith(
       scaffoldBackgroundColor: DT.bg,
       canvasColor: DT.bg,
@@ -26,7 +39,7 @@ class AppTheme {
         elevation: 0,
         centerTitle: false,
         foregroundColor: DT.text,
-        titleTextStyle: text.titleLarge?.copyWith(fontSize: 24, fontWeight: FontWeight.w700, color: DT.text),
+        titleTextStyle: text.titleLarge,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: DT.surfaceHigh,

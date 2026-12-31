@@ -38,10 +38,10 @@ class WelcomeScreen extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(DT.gutter + 4, 28, DT.gutter + 4, 0),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Know what you can\nspend today.', style: DT.hero.copyWith(fontSize: 32, height: 1.12, letterSpacing: -1)),
+                      Text('Know what you can\nspend today.', style: DT.headline),
                       const SizedBox(height: 12),
                       Text('One safe number a day, worked out from your income, bills and savings.',
-                          style: DT.body.copyWith(color: DT.text2, fontSize: 15, height: 1.5)),
+                          style: DT.input.copyWith(color: DT.text2, height: 1.45)),
                       const Spacer(),
                       const SizedBox(height: 24),
                     ]),
@@ -136,7 +136,7 @@ class _Wordmark extends StatelessWidget {
   const _Wordmark();
   @override
   Widget build(BuildContext context) =>
-      Text('Dalafin', style: DT.label.copyWith(fontSize: 18, letterSpacing: -0.3, color: DT.onLime));
+      Text('Dalafin', style: DT.heading.copyWith(color: DT.onLime));
 }
 
 /// A drawing of the app (not real figures): the budget ring card with two floating chips.
@@ -234,7 +234,7 @@ class _FloatChip extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 15, color: fg),
         const SizedBox(width: 6),
-        Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: dark ? Colors.white : fg)),
+        Text(text, style: DT.captionStrong.copyWith(color: dark ? Colors.white : fg)),
       ]),
     );
   }
@@ -358,10 +358,10 @@ class _AuthScaffold extends StatelessWidget {
                   const SizedBox(height: 22),
                   const _Mark(size: 46),
                   const SizedBox(height: 18),
-                  Text(title, style: DT.hero.copyWith(fontSize: 30, letterSpacing: -0.9, color: DT.onLime)),
+                  Text(title, style: DT.headline.copyWith(color: DT.onLime)),
                   const SizedBox(height: 6),
                   Text(subtitle,
-                      style: DT.body.copyWith(color: DT.onLime.withValues(alpha: 0.72), fontSize: 15, height: 1.45)),
+                      style: DT.input.copyWith(color: DT.onLime.withValues(alpha: 0.72), height: 1.45)),
                 ]),
               ),
             ),

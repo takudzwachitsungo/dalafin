@@ -45,37 +45,36 @@ class WishlistScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Row(children: [
-                      Icon(Iconsax.cloud_snow_copy, size: 16),
-                      SizedBox(width: 6),
+                    Row(children: [
+                      const Icon(Iconsax.cloud_snow_copy, size: 16),
+                      const SizedBox(width: 6),
                       Flexible(
                         child: Text('Saved by letting go',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                            style: DT.label.copyWith(color: DT.onLime)),
                       ),
                     ]),
                     const SizedBox(height: 12),
                     KeyedSubtree(
                       key: const Key('icebox_saved'),
                       child: MoneyText(savedCents,
-                          style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+                          style: DT.display.copyWith(color: DT.onLime)),
                     ),
                     const SizedBox(height: 4),
                     Text('$lettingGo ${lettingGo == 1 ? 'thing' : 'things'} you decided you didn\'t need',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
+                        style: DT.body.copyWith(color: DT.onLime.withValues(alpha: 0.7))),
                   ]),
                   Text('${active.length} cooling off',
                       key: const Key('icebox_waiting'),
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                      style: DT.captionStrong.copyWith(color: DT.onLime)),
                 ],
               ),
             ),
             const SizedBox(height: 14),
             Text(
               'Wants cool off for 14–45 days depending on price. If you still want it when the timer ends, buy it guilt-free.',
-              style: DT.caption.copyWith(fontSize: 13, height: 1.45),
+              style: DT.caption.copyWith(height: 1.45),
             ),
             const SizedBox(height: 24),
             const SectionHeader('Cooling off'),
@@ -134,7 +133,7 @@ class _ItemCard extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 isReady ? 'Ready to buy' : '$remaining ${remaining == 1 ? 'day' : 'days'} left to cool off',
-                style: DT.caption.copyWith(color: accent, fontWeight: FontWeight.w600),
+                style: DT.captionStrong.copyWith(color: accent),
               ),
               if (photo != null) ...[
                 const SizedBox(height: 8),
@@ -150,7 +149,7 @@ class _ItemCard extends ConsumerWidget {
             ]),
           ),
           const SizedBox(width: 10),
-          Text(formatCents(item.priceCents), style: DT.bodyStrong.copyWith(fontSize: 15)),
+          Text(formatCents(item.priceCents), style: DT.bodyStrong),
         ]),
         const SizedBox(height: 14),
         Row(children: [

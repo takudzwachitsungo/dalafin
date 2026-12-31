@@ -126,7 +126,7 @@ class PreferencesCard extends ConsumerWidget {
             : TextButton(
                 key: const Key('set_reminder_off'),
                 onPressed: () => ref.read(reminderProvider.notifier).set(null),
-                child: Text('Turn off', style: TextStyle(color: DT.text2, fontFamily: DT.font)),
+                child: Text('Turn off', style: DT.label.copyWith(color: DT.text2)),
               ),
       ),
       GroupRow(
@@ -184,7 +184,7 @@ class PreferencesCard extends ConsumerWidget {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-            child: Text('Which day does your money come in?', style: DT.label.copyWith(fontSize: 16)),
+            child: Text('Which day does your money come in?', style: DT.section),
           ),
           Expanded(
             child: ListView(

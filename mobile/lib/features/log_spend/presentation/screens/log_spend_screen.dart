@@ -179,7 +179,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
                 const SizedBox(width: 44),
               Expanded(
                 child: Text(widget.editing == null ? 'Log expense' : 'Edit expense',
-                    textAlign: TextAlign.center, style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2)),
+                    textAlign: TextAlign.center, style: DT.title),
               ),
               const SizedBox(width: 44),
             ]),
@@ -349,12 +349,12 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(isUsd ? '\$' : 'ZiG', style: DT.hero.copyWith(fontSize: 34, color: DT.text2)),
+              Text(isUsd ? '\$' : 'ZiG', style: DT.hero.copyWith(color: DT.text2)),
               if (!isUsd) const SizedBox(width: 8),
               const SizedBox(width: 4),
               Text(
                 _amountStr.isEmpty ? '0' : _amountStr,
-                style: DT.hero.copyWith(fontSize: 64, letterSpacing: -2, color: _amountStr.isEmpty ? DT.text3 : DT.text),
+                style: DT.amount.copyWith(color: _amountStr.isEmpty ? DT.text3 : DT.text),
               ),
             ],
           ),
@@ -393,7 +393,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Hours of work', style: DT.caption),
               const SizedBox(height: 4),
-              Text('${hoursWorked.toStringAsFixed(1)} h', style: DT.cardNumber.copyWith(fontSize: 20, color: DT.amber)),
+              Text('${hoursWorked.toStringAsFixed(1)} h', style: DT.cardNumber.copyWith(color: DT.amber)),
             ]),
           ),
           Container(width: 1, height: 36, color: DT.stroke),
@@ -402,7 +402,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Invested 5 yrs', style: DT.caption),
               const SizedBox(height: 4),
-              MoneyText(futureValue5YrCents, style: DT.cardNumber.copyWith(fontSize: 20), color: DT.limeInk),
+              MoneyText(futureValue5YrCents, style: DT.cardNumber, color: DT.limeInk),
             ]),
           ),
         ]),
@@ -433,7 +433,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
             child: Center(
               child: k == 'DEL'
                   ? Icon(Iconsax.arrow_left_copy, size: 22, color: DT.text2)
-                  : Text(k, style: DT.hero.copyWith(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: 0)),
+                  : Text(k, style: DT.cardNumber),
             ),
           ),
         );
@@ -516,7 +516,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(DT.gutter, 8, DT.gutter, DT.gutter),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Repeat this spend', style: DT.label.copyWith(fontSize: 16)),
+          Text('Repeat this spend', style: DT.section),
           const SizedBox(height: 4),
           Text('Dalafin logs it for you when it comes round.', style: DT.caption),
           const SizedBox(height: 14),
@@ -642,7 +642,7 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
       title: 'Emergency pause',
       message: Text.rich(TextSpan(children: [
         const TextSpan(text: 'This is '),
-        TextSpan(text: formatCents(widget.amountCents), style: TextStyle(color: DT.text, fontWeight: FontWeight.w700)),
+        TextSpan(text: formatCents(widget.amountCents), style: DT.label),
         const TextSpan(text: '. Put it on ice for 24 hours, or write why you need it now.'),
       ])),
       children: [
@@ -651,11 +651,11 @@ class _EmergencyPauseDialogState extends State<_EmergencyPauseDialog> {
           controller: _reason,
           maxLines: 3,
           onChanged: (_) => setState(() {}),
-          style: DT.body.copyWith(fontSize: 15),
+          style: DT.input,
           cursorColor: DT.limeInk,
           decoration: InputDecoration(
             hintText: 'Why do you really need this right now?',
-            hintStyle: DT.body.copyWith(fontSize: 15, color: DT.text3),
+            hintStyle: DT.input.copyWith(color: DT.text3),
             filled: true,
             fillColor: DT.surfaceHigh,
             contentPadding: const EdgeInsets.all(16),

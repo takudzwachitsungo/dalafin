@@ -85,7 +85,7 @@ class _PlanSheetState extends ConsumerState<PlanSheet> {
           Expanded(child: Text('Safe daily spend', style: DT.body.copyWith(color: DT.text2))),
           Text(
             draft == null ? 'Enter a monthly income.' : formatCents(dailyLimitCents(draft, now)),
-            style: DT.cardNumber.copyWith(color: DT.limeInk, fontSize: 20),
+            style: DT.cardNumber.copyWith(color: DT.limeInk),
           ),
         ]),
       ],

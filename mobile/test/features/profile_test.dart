@@ -20,7 +20,7 @@ void main() {
 
   test('theme_uses_bundled_inter', () {
     expect(AppTheme.current.textTheme.bodyMedium?.fontFamily, 'Inter');
-    for (final f in ['Inter-Regular', 'Inter-Medium', 'Inter-SemiBold', 'Inter-Bold', 'InterDisplay-Bold']) {
+    for (final f in ['Inter-Regular', 'Inter-SemiBold', 'Inter-Bold', 'InterDisplay-Bold']) {
       expect(File('assets/fonts/$f.ttf').existsSync(), isTrue, reason: f);
     }
     expect(File('pubspec.yaml').readAsStringSync(), contains('assets/fonts/Inter-Regular.ttf'));

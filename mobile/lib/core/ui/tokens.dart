@@ -157,16 +157,41 @@ abstract final class DT {
   static const font = 'Inter';
   static const displayFont = 'InterDisplay';
 
-  // Sizes and weights measured from the reference (SF Pro on a 390pt-wide phone).
+  // The only sizes and weights in the app (type_scale_test checks this). Three weights:
+  // 400 to read, 600 to pick out, 700 for headings and big numbers. Screens change the
+  // colour, never the size or weight. Letter spacing is always set: left out, text
+  // picks up Android's wide default and looks like another font.
+
+  /// The amount being typed on the Spend screen.
+  static TextStyle get amount => hero.copyWith(fontSize: 64, letterSpacing: -2);
+
+  /// The one big number on a lime card.
+  static TextStyle get display => hero.copyWith(fontSize: 46, letterSpacing: -1.4);
   static TextStyle get hero => TextStyle(
       fontFamily: displayFont, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -1.0, color: text,
       fontFeatures: _tab, height: 1.1);
+
+  /// The opening line of a full page, such as a Get started step.
+  static TextStyle get headline => hero.copyWith(fontSize: 30, letterSpacing: -0.8, height: 1.15);
+
+  /// Page titles.
   static TextStyle get title => TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: text);
+
+  /// Titles of sheets and dialogs, and headings inside a page.
+  static TextStyle get heading => title.copyWith(fontSize: 18, letterSpacing: -0.3);
   static TextStyle get cardNumber => TextStyle(
       fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: text,
       fontFeatures: _tab);
-  static TextStyle get body => TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: text);
-  static TextStyle get bodyStrong => TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text, fontFeatures: _tab);
-  static TextStyle get caption => TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: text2);
-  static TextStyle get label => TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text);
+
+  /// Names of sections and cards. Rows in a list use [label].
+  static TextStyle get section => label.copyWith(fontSize: 16, letterSpacing: -0.2);
+
+  /// Main buttons and the text typed into fields.
+  static TextStyle get button => label.copyWith(fontSize: 15);
+  static TextStyle get input => body.copyWith(fontSize: 15);
+  static TextStyle get body => TextStyle(fontSize: 14, fontWeight: FontWeight.w400, letterSpacing: 0, color: text);
+  static TextStyle get bodyStrong => TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0, color: text, fontFeatures: _tab);
+  static TextStyle get caption => TextStyle(fontSize: 12, fontWeight: FontWeight.w400, letterSpacing: 0, color: text2);
+  static TextStyle get captionStrong => TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0, color: text2);
+  static TextStyle get label => TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0, color: text);
 }

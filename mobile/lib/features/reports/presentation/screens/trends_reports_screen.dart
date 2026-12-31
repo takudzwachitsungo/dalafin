@@ -173,7 +173,7 @@ class TrendsReportsScreen extends ConsumerWidget {
           : Column(mainAxisSize: MainAxisSize.min, children: [
               Text('Spent of ${formatCents(budget)}', style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
-              KeyedSubtree(key: const Key('ring_total'), child: MoneyText(spent, style: DT.hero.copyWith(fontSize: 30))),
+              KeyedSubtree(key: const Key('ring_total'), child: MoneyText(spent, style: DT.headline)),
               const SizedBox(height: 8),
               DChip('$percent% · ${onTrack ? 'on track' : 'over'}', color: onTrack ? DT.limeInk : DT.danger),
             ]),
@@ -318,7 +318,7 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: DT.bodyStrong.copyWith(fontSize: 18))),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: DT.cardNumber)),
           const SizedBox(height: 2),
           Text(label, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
         ]),

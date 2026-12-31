@@ -128,7 +128,7 @@ class DDialog extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             IconTile(icon: icon, color: iconColor, size: 48),
             const SizedBox(height: 16),
-            Text(title, style: DT.title.copyWith(fontSize: 20)),
+            Text(title, style: DT.heading),
             if (message != null) ...[
               const SizedBox(height: 8),
               DefaultTextStyle.merge(style: DT.body.copyWith(color: DT.text2, height: 1.45), child: message!),

@@ -397,7 +397,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ]),
                   ),
                   const SizedBox(width: 14),
-                  Text('${_page + 1} of ${_steps.length}', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
+                  Text('${_page + 1} of ${_steps.length}', style: DT.captionStrong),
                 ]),
               ),
             ),
@@ -454,9 +454,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _title(String title, String subtitle) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: DT.hero.copyWith(fontSize: 30, letterSpacing: -0.8, height: 1.15)),
+          Text(title, style: DT.headline),
           const SizedBox(height: 10),
-          Text(subtitle, style: DT.body.copyWith(fontSize: 15, color: DT.text2, height: 1.45)),
+          Text(subtitle, style: DT.input.copyWith(color: DT.text2, height: 1.45)),
           const SizedBox(height: 28),
         ],
       );
@@ -495,7 +495,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(w.name, style: DT.label.copyWith(fontSize: 15)),
+                      Text(w.name, style: DT.section),
                       const SizedBox(height: 2),
                       Text(w.caption, style: DT.caption),
                     ]),
@@ -643,7 +643,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 Row(children: [
                   IconTile(icon: DT.categoryIcon(q.category), color: q.on ? DT.categoryColor(q.category) : DT.text3, size: 40),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(q.label, style: DT.label.copyWith(fontSize: 15))),
+                  Expanded(child: Text(q.label, style: DT.label)),
                   Switch(
                     key: Key('ob_qs_$i'),
                     value: q.on,
@@ -709,7 +709,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           child: Row(children: [
             IconTile(icon: icon, color: on ? DT.limeInk : DT.text2, size: 40),
             const SizedBox(width: 12),
-            Expanded(child: Text(label, style: DT.label.copyWith(fontSize: 15))),
+            Expanded(child: Text(label, style: DT.section)),
             Text(hhmm, style: DT.label.copyWith(color: DT.text2)),
             const SizedBox(width: 10),
             Icon(on ? Iconsax.tick_circle : Iconsax.record_copy, color: on ? DT.limeInk : DT.text3, size: 22),
@@ -739,14 +739,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         HeroCard(
           padding: const EdgeInsets.fromLTRB(24, 26, 24, 26),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Your safe daily spend', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            Text('Your safe daily spend', style: DT.label.copyWith(color: DT.onLime)),
             const SizedBox(height: 8),
-            MoneyText(limit, style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+            MoneyText(limit, style: DT.display.copyWith(color: DT.onLime)),
             const SizedBox(height: 28),
             Text(
               '${formatCents(settings.monthlyIncomeCents)} income − ${formatCents(settings.fixedExpensesCents)} bills'
               ' − ${formatCents(settings.savingsTargetCents)} savings',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+              style: DT.caption.copyWith(color: DT.onLime),
             ),
           ]),
         ),

@@ -177,7 +177,7 @@ class TodayDashboardScreen extends ConsumerWidget {
               style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 2),
           Text(hasName ? name : DateFormat('EEEE, d MMMM').format(now),
-              style: DT.label.copyWith(fontSize: 17, letterSpacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+              style: DT.section, maxLines: 1, overflow: TextOverflow.ellipsis),
         ]),
       ),
       Stack(clipBehavior: Clip.none, children: [
@@ -323,7 +323,7 @@ class _BudgetHero extends StatelessWidget {
     final left = budget.availableCents - budget.spentCents;
     final over = left < 0;
     final trend = isToday ? month.todayTrend : month.trend;
-    final ink = TextStyle(fontSize: 11.5, color: DT.onLime, fontWeight: FontWeight.w600);
+    final ink = DT.captionStrong.copyWith(color: DT.onLime);
     final spent = isToday ? month.todayCents : month.spentCents;
     final of = isToday ? budget.availableCents : month.budgetCents;
     final ratio = of <= 0 ? (spent > 0 ? 1.0 : 0.0) : spent / of;
@@ -343,14 +343,14 @@ class _BudgetHero extends StatelessWidget {
               child: Text(isToday ? 'Spent today' : 'Spent this month',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: DT.onLime)),
+                  style: DT.label.copyWith(color: DT.onLime)),
             ),
             _ViewToggle(view: view, onView: onView),
           ]),
           const SizedBox(height: 12),
           KeyedSubtree(
             key: const Key('hero_spent'),
-            child: MoneyText(spent, style: DT.hero.copyWith(color: DT.onLime, fontSize: 46, letterSpacing: -1.4)),
+            child: MoneyText(spent, style: DT.display.copyWith(color: DT.onLime)),
           ),
           const SizedBox(height: 4),
           Row(children: [
@@ -360,8 +360,7 @@ class _BudgetHero extends StatelessWidget {
                 child: Text(isToday ? 'of ${formatCents(of)} today' : 'of ${formatCents(of)} budget',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w500, color: DT.onLime.withValues(alpha: 0.7))),
+                    style: DT.body.copyWith(color: DT.onLime.withValues(alpha: 0.7))),
               ),
             ),
             if (trend != null)
@@ -385,22 +384,24 @@ class _BudgetHero extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Row(children: [
-            Flexible(
-              child: isToday
-                  ? _DarkChip(
-                      key: const Key('month_chip'),
-                      icon: Iconsax.calendar_1_copy,
-                      text: '${formatCents(month.spentCents)} this month',
-                    )
-                  : _DarkChip(
-                      key: const Key('left_today'),
-                      icon: over ? Iconsax.warning_2_copy : Iconsax.calendar_tick_copy,
-                      text: over ? 'Over by ${formatCents(-left)} today' : '${formatCents(left)} left today',
-                      color: over ? DT.danger : null,
-                    ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: isToday
+                    ? _DarkChip(
+                        key: const Key('month_chip'),
+                        icon: Iconsax.calendar_1_copy,
+                        text: '${formatCents(month.spentCents)} this month',
+                      )
+                    : _DarkChip(
+                        key: const Key('left_today'),
+                        icon: over ? Iconsax.warning_2_copy : Iconsax.calendar_tick_copy,
+                        text: over ? 'Over by ${formatCents(-left)} today' : '${formatCents(left)} left today',
+                        color: over ? DT.danger : null,
+                      ),
+              ),
             ),
             const SizedBox(width: 10),
-            const Spacer(),
             Text('${budget.streak} day streak', style: ink),
           ]),
         ]),
@@ -431,8 +432,7 @@ class _ViewToggle extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(label,
-              style: TextStyle(
-                  fontSize: 11.5, fontWeight: FontWeight.w600, color: on ? DT.lime : DT.onLime.withValues(alpha: 0.7))),
+              style: DT.captionStrong.copyWith(color: on ? DT.lime : DT.onLime.withValues(alpha: 0.7))),
         ),
       );
     }
@@ -468,7 +468,7 @@ class _DarkChip extends StatelessWidget {
           child: Text(text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w600)),
+              style: DT.captionStrong.copyWith(color: fg)),
         ),
       ]),
     );
@@ -491,7 +491,7 @@ class _PaceWarning extends StatelessWidget {
           Icon(Iconsax.status_up_copy, color: DT.amber, size: 20),
           const SizedBox(width: 10),
           Expanded(
-              child: Text(message, style: TextStyle(color: DT.amber, fontSize: 13, fontWeight: FontWeight.w600))),
+              child: Text(message, style: DT.label.copyWith(color: DT.amber))),
         ]),
       );
 }
@@ -511,7 +511,7 @@ class _MoreSheet extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('More', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: DT.text)),
+        Text('More', style: DT.heading),
         SizedBox(height: 12),
         _MoreRow(
           key: Key('more_icebox'),
@@ -573,7 +573,7 @@ class _MoreRow extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: DT.label.copyWith(fontSize: 15)),
+                Text(title, style: DT.label),
                 const SizedBox(height: 2),
                 Text(subtitle, style: DT.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
               ]),
