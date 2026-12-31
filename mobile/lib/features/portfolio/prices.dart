@@ -26,6 +26,7 @@ class PricesBoard {
         symbol: p['symbol'] as String,
         name: p['name'] as String,
         closeCents: p['close_cents'] as int,
+        closeE4: p['close_e4'] as int?, // older boards only have cents
         changeCents: p['change_cents'] as int,
         changeBp: p['change_bp'] as int,
         boardDate: DateTime.parse(p['board_date'] as String),
@@ -55,6 +56,8 @@ Map<String, SharePriceQuote> quotesWithTyped(PricesBoard board, Map<String, Type
 
 abstract class PricesApi {
   Future<Map<String, dynamic>> latest(String accessToken);
+
+  /// Closing prices by date, in 1/10,000.
   Future<List<(DateTime, int)>> history(String accessToken, String exchange, String symbol, {int days = 365});
 }
 
@@ -84,7 +87,7 @@ class HttpPricesApi implements PricesApi {
           queryParameters: {'exchange': exchange, 'symbol': symbol, 'days': days}, options: _auth(accessToken));
       return [
         for (final r in (res.data as List).cast<Map>())
-          (DateTime.parse(r['board_date'] as String), r['close_cents'] as int)
+          (DateTime.parse(r['board_date'] as String), r['close_e4'] as int? ?? (r['close_cents'] as int) * 100)
       ];
     } on DioException catch (e) {
       throw apiError(e, _base);

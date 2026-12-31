@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:dalafin/core/storage/app_database.dart';
 import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/domain/portfolio.dart';
 import 'package:dalafin/domain/recurring.dart';
 import '../helpers/test_db.dart';
 
@@ -157,7 +158,7 @@ void main() {
 
     final app = AppDatabase(factory: databaseFactoryFfi, path: path);
     final db = await app.db;
-    expect((await db.rawQuery('PRAGMA user_version')).first.values.first, 7);
+    expect((await db.rawQuery('PRAGMA user_version')).first.values.first, AppDatabase.schemaVersion);
     final acc = Account.fromMap((await db.query('accounts')).single);
     expect(acc.walletId, isNull);
     expect(acc.openingBalanceCents, 4000);
@@ -168,6 +169,37 @@ void main() {
     expect(rule.planCents, 0);
     final names = (await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r['name']).toSet();
     expect(names, contains('quick_spends'));
+    await app.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('upgrades_v7_to_v8_keeps_shares_and_adds_loans', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('dalafin_db');
+    final path = p.join(dir.path, 'v7.db');
+    final v7 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+          version: 7,
+          onCreate: (db, _) async {
+            for (final t in ['share_lots', 'share_sales']) {
+              await db.execute('CREATE TABLE $t (id TEXT PRIMARY KEY, exchange TEXT NOT NULL, symbol TEXT NOT NULL, '
+                  'date TEXT NOT NULL, shares INTEGER NOT NULL, price_cents INTEGER NOT NULL, fees_cents INTEGER NOT NULL DEFAULT 0)');
+            }
+            await db.execute('CREATE TABLE typed_prices (exchange TEXT NOT NULL, symbol TEXT NOT NULL, date TEXT NOT NULL, '
+                'price_cents INTEGER NOT NULL, PRIMARY KEY (exchange, symbol))');
+            await db.insert('share_lots', {'id': 'l', 'exchange': 'ZSE', 'symbol': 'DLTA', 'date': '2026-11-01', 'shares': 10, 'price_cents': 3113});
+          },
+        ));
+    await v7.close();
+    final app = AppDatabase(factory: databaseFactoryFfi, path: path);
+    final db = await app.db;
+    final lot = ShareLot.fromMap((await db.query('share_lots')).single);
+    expect((lot.priceCents, lot.priceE4), (3113, 311300));
+    for (final t in ['share_lots', 'share_sales', 'typed_prices']) {
+      expect((await db.rawQuery('PRAGMA table_info($t)')).map((c) => c['name']), contains('price_e4'));
+    }
+    final names = (await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => r['name']).toSet();
+    expect(names, containsAll(['loans', 'loan_payments']));
     await app.close();
     await dir.delete(recursive: true);
   });

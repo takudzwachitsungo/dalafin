@@ -10,7 +10,7 @@ class TransactionRepository {
   final Rates _rates;
 
   /// Spending rows grouped by currency, as USD cents. Investment wallets and
-  /// round contributions never count as spending; currencies without a rate are left out.
+  /// round contributions and loans never count as spending; currencies without a rate are left out.
   int _usdTotal(List<Map<String, Object?>> rows) {
     var total = 0;
     for (final r in rows) {
@@ -20,7 +20,7 @@ class TransactionRepository {
   }
 
   static const _expenseFilter =
-      "WHERE t.type = 'expense' AND COALESCE(t.kind, '') != 'round' AND a.account_type != 'investment' "
+      "WHERE t.type = 'expense' AND COALESCE(t.kind, '') NOT IN ('round', 'loan') AND a.account_type != 'investment' "
       "AND t.occurred_at >= ? AND t.occurred_at < ?";
 
   /// Daily spending: fixed bills are left out, since the plan already took them off.

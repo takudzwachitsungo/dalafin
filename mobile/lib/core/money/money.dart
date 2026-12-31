@@ -41,3 +41,27 @@ String formatMoney(int cents, String currency) {
   final symbol = _symbols[currency] ?? '$currency ';
   return '$symbol${formatCents(cents).replaceFirst(r'$', '')}';
 }
+
+final RegExp _pricePattern = RegExp(r'^\d{1,9}(\.\d{0,4})?$');
+
+/// Parses a share price like "0.0221" into 1/10,000ths; null when it isn't one.
+int? parsePriceE4(String input) {
+  if (!_pricePattern.hasMatch(input)) return null;
+  final parts = input.split('.');
+  return int.parse(parts[0]) * 10000 + int.parse((parts.length > 1 ? parts[1] : '').padRight(4, '0'));
+}
+
+/// The whole price as typed: "0.0221", "1.40", "32.6995".
+String priceText(int e4) {
+  var frac = (e4 % 10000).toString().padLeft(4, '0');
+  while (frac.length > 2 && frac.endsWith('0')) {
+    frac = frac.substring(0, frac.length - 1);
+  }
+  return '${e4 ~/ 10000}.$frac';
+}
+
+/// A share price for reading: cents from 1.00 up ("ZiG 32.70"), up to four decimals below ("$0.0221").
+String formatPrice(int e4, String currency) {
+  if (e4 >= 10000 || e4 % 100 == 0) return formatMoney((e4 + 50) ~/ 100, currency);
+  return formatMoney(0, currency).replaceFirst('0.00', priceText(e4));
+}

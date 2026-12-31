@@ -1,3 +1,4 @@
+import 'package:dalafin/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dalafin/domain/portfolio.dart';
 
@@ -66,6 +67,34 @@ void main() {
     final all = ShareSale(id: 's2', exchange: 'ZSE', symbol: 'DLTA', date: DateTime(2026, 3, 2), shares: 200, priceCents: 1000, feesCents: 0);
     expect(holdingsFrom(lots, [all], const [], const {}), isEmpty);
     expect(realisedTotal(lots, [all]), 200000 - 220100);
+  });
+
+  test('prices_under_a_cent_keep_their_detail', () {
+    final lot = ShareLot(id: 'k', exchange: 'VFEX', symbol: 'KAV', date: DateTime(2026, 11, 18), shares: 400, priceCents: 2, priceE4: 221);
+    final q = SharePriceQuote(exchange: 'VFEX', symbol: 'KAV', name: 'Kavango', closeCents: 2, closeE4: 243,
+        changeCents: 0, changeBp: 250, boardDate: DateTime(2026, 12, 24));
+    final h = holdingsFrom([lot], const [], const [], {'VFEX:KAV': q}).single;
+    expect(h.costCents, 884, reason: '400 at 0.0221, not 400 at 0.02');
+    expect(h.valueCents, 972);
+    expect(h.priceE4, 243);
+    expect(h.dayChangeCents, 24, reason: 'a price under 1.00 moves by less than a cent, so use the 2.5%');
+  });
+
+  test('prices_without_the_finer_figure_use_cents', () {
+    final l = ShareLot.fromMap({'id': 'a', 'exchange': 'ZSE', 'symbol': 'X', 'date': '2026-01-01', 'shares': 3, 'price_cents': 220});
+    expect((l.priceE4, l.toMap()['price_e4']), (22000, 22000));
+    final t = TypedPrice.fromMap({'exchange': 'ZSE', 'symbol': 'X', 'date': '2026-01-01', 'price_cents': 5, 'price_e4': 512});
+    expect(mergeQuote(null, t)!.closeE4, 512);
+  });
+
+  test('parse_and_show_prices', () {
+    expect([for (final s in ['0.0221', '12', '12.5', '1.23456', 'x', '']) parsePriceE4(s)], [221, 120000, 125000, null, null, null]);
+    expect(formatPrice(221, 'USD'), r'$0.0221');
+    expect(formatPrice(1100, 'USD'), r'$0.11');
+    expect(formatPrice(326995, 'ZWG'), 'ZiG 32.70', reason: 'two decimals from 1.00 up, like the exchange');
+    expect(priceText(326995), '32.6995');
+    expect(priceText(14000), '1.40');
+    expect(centsFromE4(221), 2);
   });
 
   test('stale_after_three_weekdays', () {

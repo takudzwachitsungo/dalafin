@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../core/storage/app_database.dart';
+import '../domain/loans.dart';
 import '../domain/models.dart';
 import '../domain/portfolio.dart';
 import '../domain/quick_spend.dart';
@@ -32,7 +33,7 @@ class BackupService {
 
   /// Recurring spends and add-on data. Always exported; a backup made before these existed leaves
   /// the phone's own add-on data as it is.
-  static const optionalTables = ['recurring', 'share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events', 'quick_spends'];
+  static const optionalTables = ['recurring', 'share_lots', 'share_sales', 'dividends', 'typed_prices', 'rounds', 'round_events', 'quick_spends', 'loans', 'loan_payments'];
 
   Future<String> exportJson() async {
     final db = await _app.db;
@@ -99,6 +100,8 @@ class BackupService {
     'rounds': Round.fromMap,
     'round_events': RoundEvent.fromMap,
     'quick_spends': QuickSpend.fromMap,
+    'loans': Loan.fromMap,
+    'loan_payments': LoanPayment.fromMap,
   };
 
   (BudgetSettings, Map<String, List<Map<String, Object?>>>) _validate(String json) {

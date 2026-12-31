@@ -1,12 +1,19 @@
 /// Share portfolio maths: FIFO lots, realised and unrealised gains, dividends.
 ///
 /// Money is integer minor units in the counter's own currency: ZSE prices are
-/// ZiG cents, VFEX prices are USD cents.
+/// ZiG cents, VFEX prices are USD cents. Prices also come in 1/10,000 of a ZiG
+/// or dollar (`E4`), because many counters trade under 5 cents.
 library;
 
 String currencyForExchange(String exchange) => exchange == 'VFEX' ? 'USD' : 'ZWG';
 
 String holdingKey(String exchange, String symbol) => '$exchange:$symbol';
+
+/// What [shares] are worth at [priceE4], in cents.
+int sharesValueCents(int shares, int priceE4) => (shares * priceE4 + 50) ~/ 100;
+
+/// A price in 1/10,000 rounded to cents.
+int centsFromE4(int e4) => (e4 + 50) ~/ 100;
 
 String _day(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -19,19 +26,21 @@ class ShareLot {
     required this.date,
     required this.shares,
     required this.priceCents,
+    int? priceE4,
     this.feesCents = 0,
-  });
+  }) : priceE4 = priceE4 ?? priceCents * 100;
   final String id;
   final String exchange;
   final String symbol;
   final DateTime date;
   final int shares;
   final int priceCents;
+  final int priceE4;
   final int feesCents;
 
   Map<String, Object?> toMap() => {
         'id': id, 'exchange': exchange, 'symbol': symbol, 'date': _day(date),
-        'shares': shares, 'price_cents': priceCents, 'fees_cents': feesCents,
+        'shares': shares, 'price_cents': priceCents, 'price_e4': priceE4, 'fees_cents': feesCents,
       };
 
   factory ShareLot.fromMap(Map<String, Object?> m) => ShareLot(
@@ -41,6 +50,7 @@ class ShareLot {
         date: DateTime.parse(m['date'] as String),
         shares: m['shares'] as int,
         priceCents: m['price_cents'] as int,
+        priceE4: m['price_e4'] as int?,
         feesCents: m['fees_cents'] as int? ?? 0,
       );
 }
@@ -53,19 +63,21 @@ class ShareSale {
     required this.date,
     required this.shares,
     required this.priceCents,
+    int? priceE4,
     this.feesCents = 0,
-  });
+  }) : priceE4 = priceE4 ?? priceCents * 100;
   final String id;
   final String exchange;
   final String symbol;
   final DateTime date;
   final int shares;
   final int priceCents;
+  final int priceE4;
   final int feesCents;
 
   Map<String, Object?> toMap() => {
         'id': id, 'exchange': exchange, 'symbol': symbol, 'date': _day(date),
-        'shares': shares, 'price_cents': priceCents, 'fees_cents': feesCents,
+        'shares': shares, 'price_cents': priceCents, 'price_e4': priceE4, 'fees_cents': feesCents,
       };
 
   factory ShareSale.fromMap(Map<String, Object?> m) => ShareSale(
@@ -75,6 +87,7 @@ class ShareSale {
         date: DateTime.parse(m['date'] as String),
         shares: m['shares'] as int,
         priceCents: m['price_cents'] as int,
+        priceE4: m['price_e4'] as int?,
         feesCents: m['fees_cents'] as int? ?? 0,
       );
 }
@@ -108,20 +121,24 @@ class Dividend {
 
 /// A price you typed yourself, e.g. from your broker's statement.
 class TypedPrice {
-  const TypedPrice({required this.exchange, required this.symbol, required this.date, required this.priceCents});
+  const TypedPrice(
+      {required this.exchange, required this.symbol, required this.date, required this.priceCents, int? priceE4})
+      : priceE4 = priceE4 ?? priceCents * 100;
   final String exchange;
   final String symbol;
   final DateTime date;
   final int priceCents;
+  final int priceE4;
 
   Map<String, Object?> toMap() =>
-      {'exchange': exchange, 'symbol': symbol, 'date': _day(date), 'price_cents': priceCents};
+      {'exchange': exchange, 'symbol': symbol, 'date': _day(date), 'price_cents': priceCents, 'price_e4': priceE4};
 
   factory TypedPrice.fromMap(Map<String, Object?> m) => TypedPrice(
         exchange: m['exchange'] as String,
         symbol: m['symbol'] as String,
         date: DateTime.parse(m['date'] as String),
         priceCents: m['price_cents'] as int,
+        priceE4: m['price_e4'] as int?,
       );
 }
 
@@ -131,15 +148,17 @@ class SharePriceQuote {
     required this.symbol,
     required this.name,
     required this.closeCents,
+    int? closeE4,
     required this.changeCents,
     required this.changeBp,
     required this.boardDate,
     this.typed = false,
-  });
+  }) : closeE4 = closeE4 ?? closeCents * 100;
   final String exchange;
   final String symbol;
   final String name;
   final int closeCents;
+  final int closeE4;
   final int changeCents;
   final int changeBp;
   final DateTime boardDate;
@@ -155,11 +174,19 @@ SharePriceQuote? mergeQuote(SharePriceQuote? fetched, TypedPrice? typed) {
     symbol: typed.symbol,
     name: fetched?.name ?? typed.symbol,
     closeCents: typed.priceCents,
+    closeE4: typed.priceE4,
     changeCents: 0,
     changeBp: 0,
     boardDate: typed.date,
     typed: true,
   );
+}
+
+/// Today's move for [shares]. Under 1.00 a price moves by fractions of a cent, so it is worked out
+/// from the percentage instead.
+int _dayChange(int shares, SharePriceQuote q) {
+  if (q.closeE4 >= 10000 || q.changeBp <= -10000) return shares * q.changeCents;
+  return (shares * q.closeE4 * q.changeBp / (100 * (10000 + q.changeBp))).round();
 }
 
 class Holding {
@@ -174,6 +201,7 @@ class Holding {
     required this.realisedCents,
     required this.dividendsCents,
     required this.priced,
+    this.priceE4 = 0,
     this.priceDate,
     this.priceTyped = false,
   });
@@ -187,6 +215,9 @@ class Holding {
   final int realisedCents;
   final int dividendsCents;
   final bool priced;
+
+  /// The price it is valued at, in 1/10,000; 0 when not [priced].
+  final int priceE4;
   final DateTime? priceDate;
   final bool priceTyped;
 
@@ -196,10 +227,10 @@ class Holding {
 }
 
 class _Open {
-  _Open(this.shares, this.feeLeft, this.priceCents);
+  _Open(this.shares, this.feeLeft, this.priceE4);
   int shares;
   int feeLeft;
-  final int priceCents;
+  final int priceE4;
 }
 
 class _Book {
@@ -208,7 +239,7 @@ class _Book {
   int dividends = 0;
 
   int get shares => open.fold(0, (s, l) => s + l.shares);
-  int get cost => open.fold(0, (s, l) => s + l.shares * l.priceCents + l.feeLeft);
+  int get cost => open.fold(0, (s, l) => s + sharesValueCents(l.shares, l.priceE4) + l.feeLeft);
 }
 
 Map<String, _Book> _books(List<ShareLot> lots, List<ShareSale> sales, List<Dividend> dividends) {
@@ -222,7 +253,7 @@ Map<String, _Book> _books(List<ShareLot> lots, List<ShareSale> sales, List<Divid
     });
   for (final (_, _, e) in events) {
     if (e is ShareLot) {
-      books.putIfAbsent(holdingKey(e.exchange, e.symbol), _Book.new).open.add(_Open(e.shares, e.feesCents, e.priceCents));
+      books.putIfAbsent(holdingKey(e.exchange, e.symbol), _Book.new).open.add(_Open(e.shares, e.feesCents, e.priceE4));
     } else if (e is ShareSale) {
       final b = books.putIfAbsent(holdingKey(e.exchange, e.symbol), _Book.new);
       var left = e.shares;
@@ -231,13 +262,13 @@ Map<String, _Book> _books(List<ShareLot> lots, List<ShareSale> sales, List<Divid
         final lot = b.open.first;
         final take = left < lot.shares ? left : lot.shares;
         final fee = take == lot.shares ? lot.feeLeft : (lot.feeLeft * take / lot.shares).round();
-        costSold += take * lot.priceCents + fee;
+        costSold += sharesValueCents(take, lot.priceE4) + fee;
         lot.shares -= take;
         lot.feeLeft -= fee;
         left -= take;
         if (lot.shares == 0) b.open.removeAt(0);
       }
-      b.realised += e.shares * e.priceCents - e.feesCents - costSold;
+      b.realised += sharesValueCents(e.shares, e.priceE4) - e.feesCents - costSold;
     }
   }
   for (final d in dividends) {
@@ -267,11 +298,12 @@ List<Holding> holdingsFrom(
       name: q?.name ?? parts[1],
       shares: shares,
       costCents: cost,
-      valueCents: q == null ? cost : shares * q.closeCents,
-      dayChangeCents: q == null ? 0 : shares * q.changeCents,
+      valueCents: q == null ? cost : sharesValueCents(shares, q.closeE4),
+      dayChangeCents: q == null ? 0 : _dayChange(shares, q),
       realisedCents: b.realised,
       dividendsCents: b.dividends,
       priced: q != null,
+      priceE4: q?.closeE4 ?? 0,
       priceDate: q?.boardDate,
       priceTyped: q?.typed ?? false,
     ));
