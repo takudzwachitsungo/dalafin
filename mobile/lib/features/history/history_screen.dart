@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
+import '../../core/money/rates.dart';
 import '../../core/providers.dart';
 import '../../domain/models.dart';
 import '../log_spend/presentation/screens/log_spend_screen.dart';
@@ -65,6 +66,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final title = walletId == null ? 'History' : (wallet?.name ?? 'History');
 
     final now = ref.watch(clockProvider)();
+    final rates = ref.watch(ratesProvider);
     // One card per day, newest first, under a day label.
     final days = <String, List<Txn>>{};
     for (final t in txns) {
@@ -72,12 +74,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
     final sections = <Widget>[];
     for (final group in days.values) {
-      final spent = group.where((t) => t.countsAsSpending).fold<int>(0, (s, t) => s + t.totalCents);
+      final spent = _daySpent(group, accounts, rates);
       sections.add(Padding(
         padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
         child: Row(children: [
           Expanded(child: Text(_dayLabel(group.first.occurredAt, now), style: DT.label)),
-          if (spent > 0) Text('−${formatCents(spent)}', style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
+          if (spent.isNotEmpty) Text(spent, style: DT.caption.copyWith(fontWeight: FontWeight.w600)),
         ]),
       ));
       sections.add(DCard(
@@ -130,6 +132,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ]),
       ),
     );
+  }
+
+  /// The day's spending in USD, as Home counts it. Money with no rate is shown beside it in its own currency.
+  static String _daySpent(List<Txn> day, Map<String, Account> accounts, Rates rates) {
+    final byCurrency = <String, int>{};
+    for (final t in day.where((t) => t.countsAsSpending)) {
+      final currency = accounts[t.accountId]?.currency ?? 'USD';
+      byCurrency[currency] = (byCurrency[currency] ?? 0) + t.totalCents;
+    }
+    var usd = 0;
+    final apart = <String>[];
+    for (final e in byCurrency.entries) {
+      final cents = rates.toUsdCents(e.value, e.key);
+      cents == null ? apart.add(formatMoney(e.value, e.key)) : usd += cents;
+    }
+    return [if (usd > 0) formatCents(usd), ...apart].map((m) => '−$m').join(' · ');
   }
 
   static String _dayLabel(DateTime at, DateTime now) {

@@ -398,6 +398,63 @@ void main() {
       expect(planFixed(c), 1799);
     });
 
+    testWidgets('bill_fees_count_in_the_plan', (tester) async {
+      final (h, c) = await open(tester);
+      await AccountRepository(h.db).create(testAccount('eco', opening: 50000, tariff: TariffType.ecocashUsd));
+      final actions = c.read(recurringActionsProvider);
+      expect(await actions.addRule(bill(cents: 30000, account: 'eco')), 31230, reason: r'$300 + 2.1% + 2% tax');
+      expect(planFixed(c), 31230);
+      await actions.updateAmount(await only(h), 10000);
+      expect(planFixed(c), 10400, reason: 'the fee is 2.0% up to \$200');
+      await actions.deleteRule(await only(h));
+      expect(planFixed(c), 0);
+    });
+
+    /// A ZiG 500 bill added before there was a rate; the person then put $20 in the plan by hand.
+    Future<(TestHarness, ProviderContainer)> countedByHand(WidgetTester tester) async {
+      final (h, c) = await open(tester);
+      await AccountRepository(h.db).create(testAccount('zig').copyWith(currency: 'ZWG'));
+      expect(await c.read(recurringActionsProvider).addRule(bill(cents: 50000, account: 'zig')), isNull);
+      await c.read(settingsProvider.notifier).save(c.read(settingsProvider).copyWith(fixedExpensesCents: 2000));
+      h.rates.perUsd = {'ZWG': 25};
+      await c.read(ratesProvider.notifier).refreshIfStale(force: true);
+      return (h, c);
+    }
+
+    testWidgets('bill_added_by_hand_is_not_added_again_when_it_changes', (tester) async {
+      final (h, c) = await countedByHand(tester);
+      await c.read(recurringActionsProvider).updateAmount(await only(h), 60000);
+      expect((await only(h)).amountCents, 60000);
+      expect(planFixed(c), 2000);
+    });
+
+    testWidgets('bill_added_by_hand_is_not_added_again_when_it_resumes', (tester) async {
+      final (h, c) = await countedByHand(tester);
+      final actions = c.read(recurringActionsProvider);
+      await actions.setPaused(await only(h), true);
+      await actions.setPaused(await only(h), false);
+      expect(planFixed(c), 2000);
+    });
+
+    testWidgets('amount_sheet_says_when_the_plan_is_up_to_you', (tester) async {
+      final (h, _) = await countedByHand(tester);
+      await h.pumpScreen(tester, const RecurringScreen());
+      await tester.tap(find.text('Spotify Family'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rec_not_in_plan')), findsOneWidget);
+    });
+
+    testWidgets('changing_a_zig_bill_with_no_rate_keeps_its_share_of_the_plan', (tester) async {
+      final (h, c) = await open(tester);
+      await AccountRepository(h.db).create(testAccount('zig').copyWith(currency: 'ZWG'));
+      // Counted at 25 when it was added; this phone has no rate now.
+      await RecurringRepository(h.db).create(bill(cents: 50000, account: 'zig').copyWith(planCents: 2000));
+      await c.read(settingsProvider.notifier).save(c.read(settingsProvider).copyWith(fixedExpensesCents: 2000));
+      await c.read(recurringActionsProvider).updateAmount(await only(h), 60000);
+      expect((await only(h)).planCents, 2400, reason: 'at the rate it was counted at');
+      expect(planFixed(c), 2400);
+    });
+
     testWidgets('resuming_does_not_log_the_days_it_was_paused', (tester) async {
       final (h, c) = await open(tester);
       final actions = c.read(recurringActionsProvider);

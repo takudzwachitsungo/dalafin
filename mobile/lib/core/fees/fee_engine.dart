@@ -141,6 +141,12 @@ String providerFor(TariffType t) => switch (t) {
       TariffType.none => 'cash',
     };
 
+/// Fee and tax on paying [amountCents] the wallet's usual way.
+int usualFeeCents(FeeRules rules, int amountCents, TariffType tariff, String currency) {
+  final provider = providerFor(tariff);
+  return quoteFee(rules, amountCents, provider, kindsFor(provider).first, currency).chargeCents;
+}
+
 /// Ways to pay from a provider; the first is the default.
 List<String> kindsFor(String provider) => switch (provider) {
       'ecocash' => const ['merchant', 'send', 'bill', 'cash_out', 'to_bank'],

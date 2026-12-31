@@ -107,6 +107,8 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
         : crossCurrency
             ? 'Transfers stay in one currency for now.'
             : null;
+    final currency = currencyOf(_isTransfer ? _fromId : _toId) ?? 'USD';
+    final prefix = currency == 'USD' ? r'$ ' : '${currencyLabel(currency)} ';
     return FormSheet(
       title: _isTransfer
           ? (widget.editing == null ? 'Transfer' : 'Edit transfer')
@@ -117,7 +119,7 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
       submitKey: const Key('mm_save'),
       onSubmit: valid && !_saving ? () => _save(amount, fee) : null,
       children: [
-        _field('mm_amount', _amount, 'Amount', onChanged: (_) => setState(() => _refreshFee(accounts))),
+        _field('mm_amount', _amount, 'Amount', prefix: prefix, onChanged: (_) => setState(() => _refreshFee(accounts))),
         if (_isTransfer)
           _walletGroup('From', 'from', accounts, _fromId, (id) => setState(() {
                 _fromId = id;
@@ -125,9 +127,9 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
               })),
         _walletGroup(_isTransfer ? 'To' : 'Into wallet', 'to', accounts, _toId, (id) => setState(() => _toId = id)),
         if (_isTransfer)
-          _field('mm_fee', _fee, 'Fee (from the sending wallet)', onChanged: (_) => setState(() => _feeEdited = true)),
+          _field('mm_fee', _fee, 'Fee (from the sending wallet)', prefix: prefix, onChanged: (_) => setState(() => _feeEdited = true)),
         if (error != null) Text(error, style: TextStyle(color: DT.danger, fontSize: 13)),
-        _field('mm_note', _note, 'Note (optional)', money: false),
+        _field('mm_note', _note, 'Note (optional)'),
       ],
     );
   }
@@ -145,15 +147,16 @@ class _MoneyMovementSheetState extends ConsumerState<MoneyMovementSheet> {
         ),
       ]);
 
-  Widget _field(String key, TextEditingController c, String label, {bool money = true, ValueChanged<String>? onChanged}) =>
+  /// A money field when it has a currency [prefix], else plain text.
+  Widget _field(String key, TextEditingController c, String label, {String? prefix, ValueChanged<String>? onChanged}) =>
       DTextField(
         key: Key(key),
         controller: c,
         label: label,
-        hint: money ? '0.00' : null,
-        prefix: money ? r'$ ' : null,
+        hint: prefix != null ? '0.00' : null,
+        prefix: prefix,
         onChanged: onChanged,
-        keyboardType: money ? const TextInputType.numberWithOptions(decimal: true) : null,
+        keyboardType: prefix != null ? const TextInputType.numberWithOptions(decimal: true) : null,
       );
 
   Future<void> _save(int amount, int fee) async {

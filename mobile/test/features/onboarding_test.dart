@@ -416,4 +416,51 @@ void main() {
     await h.pumpApp(tester);
     expect(h.bills.calls, 1);
   });
+
+  testWidgets('bill_added_after_typing_the_figure_moves_it', (tester) async {
+    final h = await atBills(tester);
+    await next(tester);
+    await enter(tester, 'fixed_field', '300');
+    await tapKey(tester, 'onboarding_back');
+    await addNetflix(tester);
+    await next(tester);
+    expect(fieldText(tester, 'fixed_field'), '307.99');
+    expect(find.text(r'Includes $7.99 for the bills you picked.'), findsOneWidget);
+    await tapKey(tester, 'onboarding_back');
+    await tapKey(tester, 'ob_bill_remove_0');
+    await addNetflix(tester);
+    await next(tester);
+    expect(fieldText(tester, 'fixed_field'), '307.99', reason: 'swapped, not added twice');
+    await enter(tester, 'income_field', '600');
+    await planToHome(tester);
+    expect(SettingsRepository(h.prefs).load().fixedExpensesCents, 30799);
+  });
+
+  testWidgets('skipping_bills_takes_them_out_of_a_typed_figure', (tester) async {
+    await atBills(tester);
+    await addNetflix(tester);
+    await next(tester);
+    await enter(tester, 'fixed_field', '100');
+    await tapKey(tester, 'onboarding_back');
+    await skip(tester);
+    expect(fieldText(tester, 'fixed_field'), '92.01');
+  });
+
+  testWidgets('bills_from_ecocash_include_their_fees', (tester) async {
+    final h = await TestHarness.create(tester, now: today);
+    await h.pumpApp(tester);
+    await tapKey(tester, 'ob_wallet_cash');
+    await next(tester);
+    await skip(tester);
+    await tapKey(tester, 'ob_add_bill');
+    await tapKey(tester, 'bill_svc_netflix');
+    await tapKey(tester, 'bill_plan_standard');
+    await enter(tester, 'bill_amount', '300');
+    await tapKey(tester, 'bill_save');
+    await next(tester);
+    expect(fieldText(tester, 'fixed_field'), '312.30');
+    await enter(tester, 'income_field', '600');
+    await planToHome(tester);
+    expect((await RecurringRepository(h.db).list()).single.planCents, 31230);
+  });
 }

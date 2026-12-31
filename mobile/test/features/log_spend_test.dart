@@ -307,6 +307,7 @@ void main() {
     await tester.tap(find.byKey(const Key('kind_send')));
     await tester.pump();
     await typeAmount(tester, '500');
+    expect(find.text('+ZiG 14.00 fee · ZiG 514.00 total'), findsOneWidget);
     await tester.tap(find.byKey(const Key('save_expense')));
     await tester.pumpAndSettle();
     expect((await onlyTxn(h)).feeCents, 1400, reason: 'ZiG 500 send: 1.3% (6.50) + IMTT 1.5% (7.50)');

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dalafin/core/money/rates.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/domain/models.dart';
@@ -106,5 +108,33 @@ void main() {
     expect(find.byKey(const Key('txn_usdspend')), findsOneWidget);
     expect(find.byKey(const Key('txn_zigspend')), findsOneWidget);
     expect(find.text('EcoCash'), findsWidgets);
+  });
+
+  group('a day with USD and ZiG spending', () {
+    Future<TestHarness> mixed(WidgetTester tester, Map<String, double> rates) async {
+      final h = await TestHarness.create(tester, now: DateTime(2026, 11, 10, 12));
+      if (rates.isNotEmpty) {
+        h.rates.perUsd = rates;
+        final c = ProviderContainer(overrides: h.overrides);
+        await c.read(ratesProvider.notifier).refreshIfStale();
+        c.dispose();
+      }
+      final rows = await AccountRepository(h.db).createWallet(
+          name: 'EcoCash', accountType: 'mobile_money', openingByCurrency: {'USD': 0, 'ZWG': 0}, now: DateTime(2026, 1, 3));
+      await TransactionRepository(h.db).add(testTxn('usd', TxnType.expense, rows[0].id, amount: 100, at: h.now));
+      await TransactionRepository(h.db).add(testTxn('zig', TxnType.expense, rows[1].id, amount: 2000, at: h.now));
+      await h.pumpScreen(tester, const HistoryScreen());
+      return h;
+    }
+
+    testWidgets('day_total_converts_zig_to_usd', (tester) async {
+      await mixed(tester, {'ZWG': 25});
+      expect(find.text('−\$1.80'), findsOneWidget, reason: r'$1.00 + ZiG 20.00 at 25');
+    });
+
+    testWidgets('day_total_keeps_zig_apart_without_a_rate', (tester) async {
+      await mixed(tester, const {});
+      expect(find.text('−\$1.00 · −ZiG 20.00'), findsOneWidget);
+    });
   });
 }

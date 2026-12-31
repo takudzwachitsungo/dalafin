@@ -361,7 +361,7 @@ class _LogSpendScreenState extends ConsumerState<LogSpendScreen> {
         ),
         const SizedBox(height: 8),
         if (tariff.feeCents > 0)
-          DChip('+${formatCents(tariff.feeCents)} fee · ${formatCents(tariff.totalCents)} total',
+          DChip('+${formatMoney(tariff.feeCents, currency)} fee · ${formatMoney(tariff.totalCents, currency)} total',
               icon: Iconsax.receipt_item_copy, color: DT.amber)
         else if (_amountCents == 0)
           Text('No fee from this wallet', style: DT.caption),

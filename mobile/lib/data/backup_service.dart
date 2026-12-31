@@ -160,9 +160,12 @@ class BackupService {
 
   Future<String> exportTransactionsCsv() async {
     final db = await _app.db;
-    final names = {for (final r in await db.query('accounts')) r['id'] as String: r['name'] as String};
+    final accounts = await db.query('accounts');
+    final names = {for (final r in accounts) r['id'] as String: r['name'] as String};
+    // A wallet's USD and ZiG balances share its name, so each row says which one it is.
+    final currencies = {for (final r in accounts) r['id'] as String: r['currency'] as String};
     final rows = (await db.query('transactions', orderBy: 'occurred_at')).map(Txn.fromMap);
-    final buf = StringBuffer('date,type,wallet,to_wallet,category,amount,fee,total,note\n');
+    final buf = StringBuffer('date,type,wallet,to_wallet,category,currency,amount,fee,total,note\n');
     for (final t in rows) {
       buf.writeln([
         _csvDate(t.occurredAt),
@@ -170,6 +173,7 @@ class BackupService {
         names[t.accountId] ?? '',
         names[t.toAccountId] ?? '',
         t.category ?? '',
+        currencies[t.accountId] ?? '',
         _plain(t.amountCents),
         _plain(t.feeCents),
         _plain(t.totalCents),

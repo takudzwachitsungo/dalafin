@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/bills/bill_catalog.dart';
+import '../../core/fees/fee_rules_provider.dart';
 import '../../core/ui/kit.dart';
 import '../../core/money/money.dart';
 import '../../core/money/rates.dart';
@@ -11,6 +13,7 @@ import '../../domain/budget_engine.dart';
 import '../../domain/models.dart';
 import '../../domain/quick_spend.dart';
 import '../../domain/recurring.dart';
+import '../../domain/wallets.dart' show defaultTariff;
 import '../quick_spends/quick_spends_row.dart' show quickSpendRepositoryProvider;
 import '../recurring/add_bill_screen.dart';
 import '../recurring/income_rule_sheet.dart' show parseMonthDay, weekdayShort;
@@ -193,10 +196,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           0, (sum, i) => sum + (rates.toUsdCents(monthlyEquivalentCents(i.cents, i.repeat), i.currency) ?? 0));
       _income.text = total == 0 ? '' : _amountText(total);
     }
-    if (!_fixedTyped) {
-      final total = _bills.fold<int>(0, (sum, b) => sum + (rates.toUsdCents(b.amountCents, b.currency) ?? 0));
-      _fixed.text = total == 0 ? '' : _amountText(total);
-    }
+    if (!_fixedTyped) _fixed.text = _billsCents == 0 ? '' : _amountText(_billsCents);
+  }
+
+  /// A bill's monthly USD cost from the first wallet, fees included; null with no rate.
+  int? _billCents(BillChoice b) => planCentsFor(
+        b.amountCents,
+        Repeat.monthly,
+        currency: b.currency,
+        tariff: defaultTariff((_enabled.firstOrNull ?? _wallets.first).accountType, b.currency),
+        fees: ref.read(feeRulesProvider),
+        rates: ref.read(ratesProvider),
+      );
+
+  int get _billsCents => _bills.fold<int>(0, (sum, b) => sum + (_billCents(b) ?? 0));
+
+  /// Changes the bills picked. A fixed-bills figure they typed moves by the same amount, since
+  /// what these bills log is left out of daily spending and has to be in the plan.
+  void _changeBills(VoidCallback change) {
+    final before = _billsCents;
+    change();
+    if (_fixedTyped) _fixed.text = _amountText(math.max(0, _optionalCents(_fixed) + _billsCents - before));
   }
 
   static String _amountText(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
@@ -211,7 +231,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _skip() {
     if (_step == _Step.income) _removeIncomes([..._incomes]);
     if (_step == _Step.bills) {
-      _bills.clear();
+      _changeBills(_bills.clear);
       for (final q in _quick) {
         q.on = false;
       }
@@ -234,7 +254,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     FocusScope.of(context).unfocus();
     final bill = await Navigator.push(
         context, MaterialPageRoute<BillChoice>(builder: (_) => const AddBillScreen(pickOnly: true)));
-    if (bill != null && mounted) setState(() => _bills.add(bill));
+    if (bill != null && mounted) setState(() => _changeBills(() => _bills.add(bill)));
   }
 
   Future<void> _finish() async {
@@ -246,7 +266,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final accounts = ref.read(accountRepositoryProvider);
     final rules = ref.read(recurringRepositoryProvider);
     final quickSpends = ref.read(quickSpendRepositoryProvider);
-    final rates = ref.read(ratesProvider);
     final now = ref.read(clockProvider)();
 
     final created = <String, List<Account>>{};
@@ -296,7 +315,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final first = _enabled.first.slug;
     for (final b in _bills) {
       final from = await balanceIn(first, b.currency);
-      final rule = RecurringRule(
+      await rules.create(RecurringRule(
         id: const Uuid().v4(),
         amountCents: b.amountCents,
         category: b.category,
@@ -306,8 +325,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         monthDay: b.monthDay,
         startDay: tomorrow,
         fixed: true,
-      );
-      await rules.create(rule.copyWith(planCents: planCentsFor(rule, b.currency, rates) ?? 0));
+        planCents: _billCents(b) ?? 0,
+      ));
     }
     final usd = await balanceIn(first, 'USD');
     for (final (i, q) in _quick.where((q) => q.on).indexed) {
@@ -596,7 +615,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     key: Key('ob_bill_remove_$i'),
                     tooltip: 'Remove ${b.name}',
                     icon: Icon(Iconsax.trash_copy, color: DT.text2, size: 20),
-                    onPressed: () => setState(() => _bills.removeAt(i)),
+                    onPressed: () => setState(() => _changeBills(() => _bills.removeAt(i))),
                   ),
                 ),
             ]),
@@ -655,6 +674,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
         _moneyField('fixed_field', _fixed, 'Fixed bills each month',
             hint: 'Rent, ZESA, school fees, data', onTyped: () => _fixedTyped = _fixed.text.trim().isNotEmpty),
+        if (_billsCents > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text('Includes ${formatCents(_billsCents)} for the bills you picked.', style: DT.caption),
+          ),
         if (noRate && _bills.any((b) => b.currency == 'ZWG'))
           Padding(
             padding: const EdgeInsets.only(bottom: 14),

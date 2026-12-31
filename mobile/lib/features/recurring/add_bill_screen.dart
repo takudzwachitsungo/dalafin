@@ -170,7 +170,9 @@ class _AddBillScreenState extends ConsumerState<AddBillScreen> {
       context,
       added == null
           ? 'No ${currencyLabel(currency)} rate yet; add it to your fixed bills in Plan'
-          : 'Added ${formatCents(added)} a month to your fixed bills',
+          : added > (ref.read(ratesProvider).toUsdCents(cents, currency) ?? added)
+              ? 'Added ${formatCents(added)} a month, fees included, to your fixed bills'
+              : 'Added ${formatCents(added)} a month to your fixed bills',
       kind: added == null ? ToastKind.info : ToastKind.success,
     );
     Navigator.pop(context);

@@ -5,6 +5,7 @@ import 'package:dalafin/core/utils/tariff_calculator.dart';
 import 'package:dalafin/data/account_repository.dart';
 import 'package:dalafin/data/transaction_repository.dart';
 import 'package:dalafin/domain/models.dart';
+import 'package:dalafin/features/wallets/money_movement_sheet.dart';
 import 'package:dalafin/features/wallets/wallets_screen.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_db.dart';
@@ -322,6 +323,35 @@ void main() {
           [('USD', 1000, TariffType.ecocashUsd), ('ZWG', 20000, TariffType.ecocashZig)]);
       expect(rows[0].account.walletId, rows[1].account.walletId);
       expect(rows[0].account.walletId, isNotNull);
+    });
+  });
+
+  group('amounts show the picked currency', () {
+    Future<TestHarness> open(WidgetTester tester, MoneyMovementSheet sheet) async {
+      final h = await TestHarness.create(tester);
+      for (final name in ['EcoCash', 'Bank']) {
+        await AccountRepository(h.db).createWallet(
+            name: name, accountType: 'mobile_money', openingByCurrency: {'USD': 1000, 'ZWG': 1000}, now: DateTime(2026, 1, 3));
+      }
+      await h.pumpScreen(tester, Scaffold(body: sheet));
+      return h;
+    }
+
+    String? prefix(WidgetTester tester, String key) => tester.widget<DTextField>(find.byKey(Key(key))).prefix;
+
+    testWidgets('income_into_zig_says_zig', (tester) async {
+      await open(tester, const MoneyMovementSheet.income());
+      expect(prefix(tester, 'mm_amount'), r'$ ');
+      await tester.tap(find.byKey(const Key('to_cur_ZWG')));
+      await tester.pumpAndSettle();
+      expect(prefix(tester, 'mm_amount'), 'ZiG ');
+    });
+
+    testWidgets('transfer_from_zig_says_zig_for_amount_and_fee', (tester) async {
+      await open(tester, const MoneyMovementSheet.transfer());
+      await tester.tap(find.byKey(const Key('from_cur_ZWG')));
+      await tester.pumpAndSettle();
+      expect((prefix(tester, 'mm_amount'), prefix(tester, 'mm_fee')), ('ZiG ', 'ZiG '));
     });
   });
 }

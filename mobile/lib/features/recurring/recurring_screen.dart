@@ -185,6 +185,13 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
           onChanged: (_) => setState(() {}),
         ),
         Text('Used from the next time it is logged. What\'s already in History stays the same.', style: DT.caption),
+        if (widget.rule.fixed && widget.rule.planCents == 0)
+          Text(
+            'There was no ${currencyLabel(widget.currency)} rate when you added this, so it isn\'t in your plan by itself. '
+            'If the amount changes, update your fixed bills in Plan.',
+            key: const Key('rec_not_in_plan'),
+            style: DT.caption,
+          ),
       ],
     );
   }

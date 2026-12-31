@@ -179,10 +179,20 @@ void main() {
   test('csv_escapes_commas_and_quotes', () async {
     final csv = await backup.exportTransactionsCsv();
     final lines = const LineSplitter().convert(csv);
-    expect(lines.first, 'date,type,wallet,to_wallet,category,amount,fee,total,note');
-    expect(lines, contains('2026-11-16 13:05,expense,eco,,Food & Dining,12.50,0.45,12.95,"Lunch, ""big"""'));
-    expect(lines, contains('2026-11-17 09:00,transfer,eco,cash,,20.00,0.45,20.45,'));
+    expect(lines.first, 'date,type,wallet,to_wallet,category,currency,amount,fee,total,note');
+    expect(lines, contains('2026-11-16 13:05,expense,eco,,Food & Dining,USD,12.50,0.45,12.95,"Lunch, ""big"""'));
+    expect(lines, contains('2026-11-17 09:00,transfer,eco,cash,,USD,20.00,0.45,20.45,'));
     expect(lines.length, 3);
+  });
+
+  test('csv_says_which_currency', () async {
+    final rows = await AccountRepository(app).createWallet(
+        name: 'EcoCash', accountType: 'mobile_money', openingByCurrency: {'USD': 0, 'ZWG': 0}, now: now);
+    await TransactionRepository(app)
+        .add(testTxn('z', TxnType.expense, rows[1].id, amount: 35000, at: DateTime(2026, 11, 18, 9)));
+    final lines = const LineSplitter().convert(await backup.exportTransactionsCsv());
+    expect(lines.last, contains(',EcoCash,'));
+    expect(lines.last, contains(',ZWG,350.00,'));
   });
 
   test('restores_a_v6_backup_without_new_columns', () async {
